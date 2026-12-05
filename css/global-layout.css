@@ -2750,23 +2750,29 @@ body.gl-wait-dragging .pc-canvas .seat-box.is-drop-target {
 }
 
 /* 검색칸 옆 도구 버튼 (교대 추천 / 근무 요약) */
+/* 검색칸은 한 줄 전체, 도구 버튼(교대 추천·근무 요약·로테이션·TV)은 다음 줄에 같은 폭으로 —
+   한 줄에 다 넣으면 패널이 좁을 때 오른쪽 버튼이 잘렸다 */
 body.page-global-layout .pc-panel .wait-search-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
 }
 
 body.page-global-layout .pc-panel .wait-search-row input {
-  flex: 1 1 auto;
+  flex: 1 1 100%;
   min-width: 0;
 }
 
 body.page-global-layout .pc-panel .wait-search-row .wait-tool-btn {
-  flex: 0 0 auto;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   height: 34px;
   min-height: 34px;
   margin: 0;
-  padding: 0 10px;
+  padding: 0 4px;
   border-radius: 10px;
   font-size: 12px;
   font-weight: 800;
