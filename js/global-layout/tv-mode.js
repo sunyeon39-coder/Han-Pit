@@ -13,6 +13,12 @@ import { escapeHtml, isEmptyPerson, seatCanvasDigitsOnly, getGlobalSeatSeatedAtM
 import { getCurrentTournamentWaiting, partitionWaitingForMobileDisplay, getWaitingDisplayStartMs } from "./waiting.js";
 import { SEAT_SWAP_REVEAL_DELAY_MS, SEAT_SWAP_SETTLE_MS } from "../shared/seat-notification-push.js";
 import { chainLetters, getRotationConfig, listChainPreviews } from "./rotation-chain.js";
+import { getDisplaySettings, onDisplaySettingsChange, setDisplaySetting } from "./display-settings.js";
+import { canManageGlobalLayoutOps } from "./ops-access.js";
+import { layoutIsMobile } from "../layout/layout-main-route-env.js";
+
+/** "바로 보이기" 때 즉시확인·확정된 교대를 "완료"로 남겨 두는 시간 */
+const DONE_SHOW_MS = 5 * 60 * 1000;
 
 const MIN = 60 * 1000;
 let root = null;
@@ -47,13 +53,16 @@ function clockText(now) {
 /** 공개된(REVEAL 지난) 교대/새 배치 — 교대 완료까지 남은 시간 순 */
 function computeUpcoming(seats, now) {
   const out = [];
+  // 관리자가 "바로 보이기"를 켜면 공개 5분을 기다리지 않는다
+  const { tvInstant } = getDisplaySettings();
+  const revealMs = tvInstant ? 0 : SEAT_SWAP_REVEAL_DELAY_MS;
   // 밀어내기 교대 — 체인 구간 하나를 한 줄로: "시작 이름 ▶ 99 › 88 › 100 › ☕ 휴식 딜러"
   const chainPreviews = listChainPreviews({ includePending: false });
   const chainHeads = new Set(chainPreviews.map((p) => p.headSeatId));
   const letters = chainLetters(getRotationConfig().chains);
   for (const p of chainPreviews) {
     const elapsed = now - p.incomingAt;
-    if (!p.incomingAt || elapsed < SEAT_SWAP_REVEAL_DELAY_MS || elapsed >= SEAT_SWAP_SETTLE_MS) continue;
+    if (!p.incomingAt || elapsed < revealMs || elapsed >= SEAT_SWAP_SETTLE_MS) continue;
     const head = seats.find((x) => String(x?.seatId || "") === p.headSeatId);
     if (!head) continue;
     out.push({
@@ -66,13 +75,25 @@ function computeUpcoming(seats, now) {
     });
   }
   for (const s of seats) {
-    if (s?.instantConfirm === true) continue;
+    if (s?.instantConfirm === true) {
+      // 즉시확인 / 서버 확정으로 방금 바뀐 자리 — "바로 보이기"면 5분 동안 "완료"로 보여준다
+      if (!tvInstant) continue;
+      const person = String(s.person || "").trim();
+      const seatedAt = getGlobalSeatSeatedAtMs(s);
+      const ago = now - seatedAt;
+      if (isEmptyPerson(person) || !seatedAt || ago < 0 || ago > DONE_SHOW_MS) continue;
+      const hist = Array.isArray(s.seatHistory) ? s.seatHistory : [];
+      const last = hist[hist.length - 1];
+      const prev = last && Math.abs(toMillis(last.leftAt) - seatedAt) < 5000 ? String(last.person || "").trim() : "";
+      out.push({ seat: seatLabel(s), next: person, prev, done: true, remainMs: SEAT_SWAP_SETTLE_MS + ago });
+      continue;
+    }
     if (chainHeads.has(String(s?.seatId || ""))) continue; // 위에서 체인 한 줄로 보여줌
     const incoming = String(s?.incomingPerson || "").trim();
     if (!isEmptyPerson(incoming)) {
       const at = toMillis(s.incomingAt);
       const elapsed = now - at;
-      if (!at || elapsed < SEAT_SWAP_REVEAL_DELAY_MS || elapsed >= SEAT_SWAP_SETTLE_MS) continue;
+      if (!at || elapsed < revealMs || elapsed >= SEAT_SWAP_SETTLE_MS) continue;
       out.push({
         seat: seatLabel(s),
         next: incoming,
@@ -86,7 +107,7 @@ function computeUpcoming(seats, now) {
     if (isEmptyPerson(person) || !isEmptyPerson(String(s?.previousPerson || "").trim())) continue;
     const seatedAt = getGlobalSeatSeatedAtMs(s);
     const elapsed = now - seatedAt;
-    if (!seatedAt || elapsed < SEAT_SWAP_REVEAL_DELAY_MS || elapsed >= SEAT_SWAP_SETTLE_MS) continue;
+    if (!seatedAt || elapsed < revealMs || elapsed >= SEAT_SWAP_SETTLE_MS) continue;
     out.push({ seat: seatLabel(s), next: person, prev: "", remainMs: seatedAt + SEAT_SWAP_SETTLE_MS - now });
   }
   return out.sort((a, b) => a.remainMs - b.remainMs);
@@ -125,12 +146,12 @@ function render() {
     ? upcoming
         .map(
           (u) => u.isChain ? chainRowHtml(u) : `
-        <li class="gl-tv-up">
+        <li class="gl-tv-up ${u.done ? "is-done" : ""}">
           <span class="gl-tv-up__seat">${escapeHtml(u.seat)}</span>
           <span class="gl-tv-up__prev ${u.prev ? "" : "is-empty"}">${u.prev ? escapeHtml(u.prev) : "빈 자리"}</span>
           <span class="gl-tv-up__arrow" aria-hidden="true">→</span>
           <b class="gl-tv-up__next">${escapeHtml(u.next)}</b>
-          <span class="gl-tv-up__time">${escapeHtml(fmtMinSec(u.remainMs))}</span>
+          <span class="gl-tv-up__time">${u.done ? "완료" : escapeHtml(fmtMinSec(u.remainMs))}</span>
         </li>`
         )
         .join("")
@@ -208,6 +229,22 @@ function fitList(list) {
   apply(cols, min);
 }
 
+/** TV 화면 오른쪽 위 관리자 토글 — 바로 보이기 / 모바일 TV */
+function renderAdminToggles() {
+  const box = root?.querySelector(".gl-tv__admin");
+  if (!box) return;
+  if (!canManageGlobalLayoutOps()) {
+    box.innerHTML = "";
+    return;
+  }
+  const st = getDisplaySettings();
+  const btn = (key, label, title) =>
+    `<button type="button" class="gl-tv__toggle ${st[key] ? "is-on" : ""}" data-tv-setting="${key}" title="${title}"><i></i>${label}</button>`;
+  box.innerHTML =
+    btn("tvInstant", "바로 보이기", "배치확인 즉시 다음 교대에 표시 · 즉시확인/확정된 교대도 5분간 '완료'로 표시") +
+    btn("mobileTv", "모바일 TV", "휴대폰에서 이 페이지를 열면 TV 화면으로 보이게");
+}
+
 function showChrome() {
   if (!root) return;
   root.classList.add("show-chrome");
@@ -248,6 +285,7 @@ export function openTvMode() {
   root.setAttribute("aria-label", "TV 모드");
   root.innerHTML = `
     <div class="gl-tv__chrome">
+      <div class="gl-tv__admin"></div>
       <button type="button" class="gl-tv__btn" data-tv-fullscreen title="전체 화면">⛶</button>
       <button type="button" class="gl-tv__btn" data-tv-close title="나가기 (Esc)">✕</button>
     </div>
@@ -267,6 +305,14 @@ export function openTvMode() {
     </main>`;
   root.addEventListener("click", (e) => {
     const el = e.target instanceof Element ? e.target : null;
+    const tg = el?.closest("[data-tv-setting]");
+    if (tg) {
+      const key = tg.getAttribute("data-tv-setting");
+      const next = !getDisplaySettings()[key];
+      void setDisplaySetting(key, next).catch((err) => console.warn("setDisplaySetting:", err));
+      showChrome();
+      return;
+    }
     if (el?.closest("[data-tv-close]")) closeTvMode();
     else if (el?.closest("[data-tv-fullscreen]")) {
       if (document.fullscreenElement) void document.exitFullscreen?.();
@@ -274,6 +320,8 @@ export function openTvMode() {
     }
   });
   root.addEventListener("pointermove", showChrome);
+  root.addEventListener("pointerdown", showChrome); // 휴대폰: 화면을 톡 치면 버튼이 나온다
+  renderAdminToggles();
   window.addEventListener("resize", render);
   document.body.appendChild(root);
   document.body.classList.add("gl-tv-open");
@@ -320,4 +368,43 @@ export function maybeOpenTvModeFromUrl() {
   } catch {
     /* noop */
   }
+}
+
+/* ---------------- 모바일: TV 버튼 · 자동 열기 ---------------- */
+
+let fab = null;
+let autoOpened = false;
+
+/** 휴대폰 화면 — 관리자에게는 항상, "모바일 TV"가 켜져 있으면 모두에게 TV 버튼. 켜져 있으면 처음 한 번 자동으로 연다 */
+export function syncMobileTvEntry() {
+  const mobile = layoutIsMobile();
+  const { mobileTv } = getDisplaySettings();
+  const show = mobile && (mobileTv || canManageGlobalLayoutOps());
+  if (!show) {
+    fab?.remove();
+    fab = null;
+  } else if (!fab) {
+    fab = document.createElement("button");
+    fab.type = "button";
+    fab.className = "gl-tv-fab";
+    fab.textContent = "TV";
+    fab.setAttribute("aria-label", "TV 화면으로 보기");
+    fab.addEventListener("click", () => openTvMode());
+    document.body.appendChild(fab);
+  }
+  if (mobile && mobileTv && !autoOpened && !root) {
+    autoOpened = true;
+    openTvMode();
+  }
+}
+
+try {
+  onDisplaySettingsChange(() => {
+    renderAdminToggles();
+    if (root) render();
+    syncMobileTvEntry();
+  });
+  window.addEventListener("resize", () => syncMobileTvEntry());
+} catch {
+  /* noop */
 }

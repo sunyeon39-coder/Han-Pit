@@ -4185,3 +4185,103 @@ body.gl-chain-picking .pc-canvas .seat-box.is-chain-picked {
   color: #8f9ab0;
   font-weight: 600;
 }
+
+/* TV 관리자 토글 (바로 보이기 · 모바일 TV) */
+.gl-tv__admin {
+  display: flex;
+  gap: 8px;
+}
+
+.gl-tv__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cfd6e4;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.gl-tv__toggle i {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  border-radius: 9px;
+  background: #3a4252;
+  transition: background 0.15s ease;
+}
+
+.gl-tv__toggle i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+
+.gl-tv__toggle.is-on {
+  border-color: #3ddbc4;
+  color: #fff;
+}
+
+.gl-tv__toggle.is-on i {
+  background: #3ddbc4;
+}
+
+.gl-tv__toggle.is-on i::after {
+  transform: translateX(12px);
+}
+
+/* TV: 즉시확인·확정 완료 줄 */
+.gl-tv-up.is-done {
+  opacity: 0.75;
+}
+
+.gl-tv-up.is-done .gl-tv-up__time {
+  color: #8ce99a;
+}
+
+/* 휴대폰 TV 버튼 */
+.gl-tv-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 9000;
+  width: 56px;
+  height: 56px;
+  border: 1px solid rgba(61, 219, 196, 0.6);
+  border-radius: 50%;
+  background: #0f2a27;
+  color: #3ddbc4;
+  font-size: 16px;
+  font-weight: 900;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+body.gl-tv-open .gl-tv-fab {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .gl-tv__chrome {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: calc(100vw - 28px);
+  }
+
+  .gl-tv__toggle {
+    height: 38px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}

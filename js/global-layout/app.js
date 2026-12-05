@@ -1,5 +1,5 @@
 import { syncTestRevealBadge } from "./test-reveal-mode.js";
-import { maybeOpenTvModeFromUrl } from "./tv-mode.js";
+import { maybeOpenTvModeFromUrl, syncMobileTvEntry } from "./tv-mode.js";
 import { bindMyDealerCallWatch } from "../shared/dealer-call.js";
 import { auth, db } from "../firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
@@ -200,6 +200,7 @@ export function startGlobalLayoutApp() {
   bindGlobalLayoutPushUiOnce();
   bindGlobalLayoutEventHandlers();
   maybeOpenTvModeFromUrl();
+  syncMobileTvEntry();
   syncTestRevealBadge();
   const flushAppBadgeIfVisible = bindAppBadgeClearOnForeground(db, auth);
   void ensureForegroundFcmBadgeListener();
@@ -217,6 +218,7 @@ export function startGlobalLayoutApp() {
     renderWaiting(getCurrentTournamentWaiting());
     renderSeatPanel();
     updateGlobalMetaToolbar();
+    syncMobileTvEntry();
     checkGlobalLayoutOptimisticSeatAlert();
     updateShiftRevealBanner();
     scheduleHealMissingWaitingFromAttendance();

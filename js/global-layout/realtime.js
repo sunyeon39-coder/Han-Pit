@@ -68,6 +68,7 @@ import { invalidateWaitingPanelFingerprint } from "./panel-ui.js";
 import { watchRemoteStagedSeats } from "./remote-staged-seats.js";
 import { watchRotationChains } from "./rotation-chain.js";
 import { scheduleChainGroupsRender } from "./chain-groups.js";
+import { watchDisplaySettings } from "./display-settings.js";
 import { resolveAttendanceWaitingJoinMs } from "../shared/attendance-operational-day.js";
 import { mergeIncomingGlobalWaiting, replaceGlobalWaitingLocal } from "./waiting.js";
 import { dedupeGlobalWaitingRows } from "../shared/tournament-waiting-queue.js";
@@ -194,6 +195,10 @@ function disposeGlobalLayoutRealtime() {
   if (GL.stopRotationChainWatch) {
     GL.stopRotationChainWatch();
     GL.stopRotationChainWatch = null;
+  }
+  if (GL.stopDisplaySettingsWatch) {
+    GL.stopDisplaySettingsWatch();
+    GL.stopDisplaySettingsWatch = null;
   }
   if (GL.stopAttendanceWatch) {
     GL.stopAttendanceWatch();
@@ -1156,6 +1161,10 @@ export function bindRealtime() {
       logFirestoreWatchError("operator picks watch error", err);
     }
   );
+
+  // 화면 표시 설정(모바일 TV · TV 바로 보이기)
+  GL.stopDisplaySettingsWatch?.();
+  GL.stopDisplaySettingsWatch = watchDisplaySettings(GL.tournamentId);
 
   // 밀어내기 교대(로테이션 체인) 설정
   GL.stopRotationChainWatch?.();
