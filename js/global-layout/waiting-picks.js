@@ -445,3 +445,11 @@ export function waitingRowPickClass(waitingId = "", selected = false) {
   if (hasRemote) classes.push("has-operator-pick-remote");
   return { classes: classes.join(" "), pickColor: primaryColor, isSelected };
 }
+
+/** 문서의 내 선택이 다른 창 것이면 이 창 선택으로 덮어쓴다(없으면 지움). 덮었으면 true */
+export async function reclaimMyPickFromOtherWindow() {
+  const other = getActiveOperatorPicks().find((p) => p.isOtherWindow);
+  if (!other) return false;
+  await syncMyWaitingPick(String(GL.selectedWaitingId || "").trim());
+  return true;
+}

@@ -39,7 +39,8 @@ import {
   buildOperatorLegendHtml,
   buildWaitingPickBadgesHtml,
   buildOperatorBadgeHtml,
-  waitingRowPickClass
+  waitingRowPickClass,
+  getWaitingRowPickState
 } from "./waiting-picks.js";
 import { updateTabUi, updateGlobalMetaToolbar } from "./toolbar.js";
 import {
@@ -60,7 +61,8 @@ import {
   getRemoteStagedForWaiting,
   remoteStagedFingerprint,
   remoteStagedLabel,
-  isRemoteStagedOwnOnly
+  isRemoteStagedOwnOnly,
+  countOwnOtherSessionStaged
 } from "./remote-staged-seats.js";
 
 function buildGlobalSeatsByIdMap() {
@@ -84,7 +86,27 @@ function waitingPanelFingerprint(waiting = []) {
     })
     .join(";");
   const pendingKey = [...GL.pendingSeatAssignments.keys()].sort().join(",");
-  return `S:${seatedKey}|W:${waitingKey}|M:${GL.waitingViewMode}|P:${pendingKey}|R:${remoteStagedFingerprint()}`;
+  return `S:${seatedKey}|W:${waitingKey}|M:${GL.waitingViewMode}|P:${pendingKey}|R:${remoteStagedFingerprint()}|Q:${normalizeWaitSearch(GL.waitSearchQuery)}|DD:${canDragWaitingRows() ? 1 : 0}`;
+}
+
+/** 대기 검색어 정규화 — 공백 무시, 대소문자 무시 */
+export function normalizeWaitSearch(q = "") {
+  return String(q || "").replace(/\s+/g, "").toLowerCase();
+}
+
+function waitingMatchesSearch(w, q) {
+  if (!q) return true;
+  return normalizeWaitSearch(w?.name || w?.uid || "").includes(q);
+}
+
+/** 대기 행을 Seat 로 끌어다 놓기 — 마우스(정밀 포인터) 기기의 관리자 화면에서만 */
+function canDragWaitingRows() {
+  if (!canManageGlobalLayoutOps()) return false;
+  try {
+    return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  } catch {
+    return false;
+  }
 }
 
 export function invalidateWaitingPanelFingerprint() {
@@ -456,6 +478,7 @@ export function renderWaiting(_waiting) {
   );
 
   const isAdminViewForWaiting = canManageGlobalLayoutOps();
+  const canDragRows = canDragWaitingRows();
   const buildWaitRowHtml = (w) => {
     const wid = String(w.id || "");
     const pickUi = waitingRowPickClass(wid);
@@ -492,6 +515,7 @@ export function renderWaiting(_waiting) {
     <div
       class="seat-manage-row wait-panel-row gl-panel-list-row ${selected ? "selected" : ""} ${blocked ? "is-blocked" : ""} ${isStagedForSeat ? "is-staged-for-seat" : ""} ${remoteStagedWait.length ? "is-remote-staged-for-seat" : ""} ${isRemoteStagedOwnOnly(remoteStagedWait) ? "is-remote-own" : ""} ${pickUi.classes}"
       style="--wait-pick-color:${escapeHtml(pickUi.pickColor)}"
+      ${canDragRows && !blocked ? `draggable="true" title="Seat로 끌어다 놓으면 임시 배치"` : ""}
       data-wid="${escapeHtml(wid)}"
       data-wait-join-ms="${joinedAtMs}"
       data-block-accum-ms="${blockAccumulatedMs}"
@@ -524,16 +548,32 @@ export function renderWaiting(_waiting) {
     (w) => !isPersonInPostSwapGrace(GL.globalSeats, { uid: w.uid, name: w.name })
   );
   if (GL.waitingViewMode !== "block") GL.waitingViewMode = "wait";
-  const activeGroup = GL.waitingViewMode === "block" ? blockedWaiting : normalWaiting;
+  const activeGroupAll = GL.waitingViewMode === "block" ? blockedWaiting : normalWaiting;
+  const searchQ = normalizeWaitSearch(GL.waitSearchQuery);
+  const activeGroup = searchQ ? activeGroupAll.filter((w) => waitingMatchesSearch(w, searchQ)) : activeGroupAll;
   const waitingRows = activeGroup.map(buildWaitRowHtml).join("");
   const pendingCount = GL.pendingSeatAssignments.size;
   // 배치확인/즉시확인은 탭이 아니라 "실행" 버튼 — 대기/BLOCK 탭 줄에서 떼어 목록 아래에 고정하고,
   // 임시 배치가 있을 때만 보여준다 (비활성 상태로 탭처럼 보여 헷갈리던 문제).
-  const waitActionBarHtml = canManageGlobalLayoutOps() && pendingCount
-    ? `<div class="wait-action-bar">
+  // 같은 계정의 다른 창/기기에 남은 임시 배치·선택 — 한 번에 정리하는 줄 (있을 때만)
+  const ownOtherCount = countOwnOtherSessionStaged(isAdminViewForWaiting);
+  const ownOtherPickRows = isAdminViewForWaiting
+    ? activeGroupAll.filter((w) => getWaitingRowPickState(String(w.id || "")).otherWindowPick).length
+    : 0;
+  const ownOtherBarHtml = ownOtherCount || ownOtherPickRows
+    ? `<div class="wait-own-other-bar">
+        <span class="wait-own-other-bar__text">내 다른 창 ${ownOtherCount ? `임시 배치 ${ownOtherCount}건` : "선택 1건"}</span>
+        <button id="clearOwnOtherStagedBtn" class="pill-inline" type="button" title="같은 계정으로 열린 다른 창/기기의 임시 배치와 선택을 지웁니다">정리</button>
+      </div>`
+    : "";
+  const confirmButtonsHtml = canManageGlobalLayoutOps() && pendingCount
+    ? `<div class="wait-action-bar__buttons">
         <button id="waitConfirmAssignBtn" class="pill-inline primary" type="button">배치확인 (${pendingCount})</button>
         <button id="waitConfirmAssignNowBtn" class="pill-inline warn" type="button">즉시확인 (${pendingCount})</button>
       </div>`
+    : "";
+  const waitActionBarHtml = ownOtherBarHtml || confirmButtonsHtml
+    ? `<div class="wait-action-bar">${ownOtherBarHtml}${confirmButtonsHtml}</div>`
     : `<div class="wait-action-bar is-empty" aria-hidden="true"></div>`;
   const waitTabRowHtml = `
     <div class="wait-tab-row">
@@ -542,7 +582,11 @@ export function renderWaiting(_waiting) {
     </div>
   `;
 
-  const emptyMessage = GL.waitingViewMode === "block" ? "BLOCK된 인원이 없습니다." : "현재 대기자가 없습니다.";
+  const emptyMessage = searchQ && activeGroupAll.length
+    ? `"${escapeHtml(String(GL.waitSearchQuery || "").trim())}" 검색 결과가 없습니다.`
+    : GL.waitingViewMode === "block"
+      ? "BLOCK된 인원이 없습니다."
+      : "현재 대기자가 없습니다.";
   const listHtml = waitingRows || `<div class="empty-panel">${emptyMessage}</div>`;
   if (existingList && existingManual) {
     existingList.innerHTML = listHtml;
@@ -568,6 +612,9 @@ export function renderWaiting(_waiting) {
       <button id="addManualWaitingBtn" class="pill-inline full" type="button">+ 대기</button>
     </div>
     ${buildOperatorLegendHtml()}
+    <div class="wait-search-row">
+      <input id="waitSearchInput" type="search" placeholder="대기자 검색" autocomplete="off" enterkeyhint="search" value="${escapeHtml(String(GL.waitSearchQuery || ""))}" />
+    </div>
     ${waitTabRowHtml}
     <div class="global-pc-ops-scroll" data-pc-scroll="wait">
       <div class="global-list">

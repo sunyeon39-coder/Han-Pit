@@ -225,12 +225,99 @@ function calibrateClock(staged, meta, isFirstSnapshot) {
   }
 }
 
+/** 마지막으로 처리한 "이 창 임시 배치 정리" 요청 시각 — 같은 요청을 두 번 처리하지 않게 */
+let handledClearRequestMs = 0;
+
+/**
+ * 같은 계정의 다른 창에서 "내 다른 창 정리"를 누르면 clearRequests.<내 세션 키> 가 생긴다.
+ * 이 창이 살아 있으면 로컬 임시 배치를 비우고 요청을 지운다 — 안 그러면 reconcile 이
+ * 지워진 항목을 곧바로 다시 써서 정리가 되지 않는다.
+ */
+function handleClearRequest(data = {}) {
+  const mine = mySessionKey();
+  if (!mine) return;
+  const req = data?.clearRequests?.[mine];
+  if (!req) return;
+  const reqMs = tsToMs(req) || 1;
+  if (reqMs === handledClearRequestMs) return;
+  handledClearRequestMs = reqMs;
+  const hadPending = GL.pendingSeatAssignments.size > 0;
+  GL.pendingSeatAssignments.clear();
+  if (publishTimer) clearTimeout(publishTimer);
+  publishTimer = 0;
+  syncHeartbeat(false);
+  const tid = watchTid;
+  if (tid) {
+    writeChain = writeChain
+      .then(() =>
+        updateDoc(stagedDocRef(tid), new FieldPath("clearRequests", mine), deleteField(), new FieldPath("staged", mine), deleteField())
+      )
+      .catch((err) => console.warn("ack clear request:", err?.code || err));
+  }
+  if (hadPending) {
+    onRemoteChange?.();
+    void import("../shared/toast.js")
+      .then(({ showToast }) => showToast("다른 창에서 이 창의 임시 배치를 정리했습니다.", { tone: "warn" }))
+      .catch(() => {});
+  }
+}
+
 function applyStagedDoc(data = {}, meta = {}, isFirstSnapshot = false) {
   const staged = data?.staged && typeof data.staged === "object" ? data.staged : {};
   lastDocStaged = staged;
+  lastDocClearRequests = data?.clearRequests && typeof data.clearRequests === "object" ? data.clearRequests : {};
+  handleClearRequest(data);
   calibrateClock(staged, meta, isFirstSnapshot);
   recomputeRemote();
   reconcileMyEntry();
+}
+
+let lastDocClearRequests = {};
+
+/** 같은 계정의 다른 창/기기가 올려 둔 임시 배치 건수 (오래된 항목 제외) */
+export function countOwnOtherSessionStaged(canView = canManageGlobalLayoutOps()) {
+  if (!canView) return 0;
+  let n = 0;
+  for (const list of remoteBySeat.values()) n += list.filter((i) => i.isOwnSession).length;
+  return n;
+}
+
+/**
+ * "내 다른 창 정리" — 같은 계정의 다른 세션 임시 배치 항목을 문서에서 지우고, 그 창이 살아 있으면
+ * 스스로 로컬 임시 배치도 비우도록 clearRequests 를 남긴다. 지운 건수를 반환.
+ */
+export async function clearOwnOtherSessionStaged() {
+  const uid = myUid();
+  const mine = mySessionKey();
+  const tid = watchTid;
+  if (!uid || !mine || !tid || !canManageGlobalLayoutOps()) return 0;
+  const args = [];
+  let count = 0;
+  for (const [key, entry] of Object.entries(lastDocStaged || {})) {
+    if (key === mine) continue;
+    const entryUid = String(entry?.uid || key.split("__")[0] || "").trim();
+    if (entryUid !== uid) continue;
+    count += Object.keys(entry?.seats || {}).length;
+    args.push(new FieldPath("staged", key), deleteField());
+    args.push(new FieldPath("clearRequests", key), serverTimestamp());
+  }
+  // 처리되지 않은 채 남은 오래된 정리 요청(창이 이미 닫힌 경우) 청소
+  const now = Date.now();
+  for (const [key, req] of Object.entries(lastDocClearRequests || {})) {
+    if (lastDocStaged?.[key]) continue;
+    const ms = tsToMs(req);
+    if (ms && clockOffset !== null && now + clockOffset - ms > STALE_MS) {
+      args.push(new FieldPath("clearRequests", key), deleteField());
+    }
+  }
+  if (!args.length) return 0;
+  await new Promise((resolve, reject) => {
+    writeChain = writeChain.then(() => updateDoc(stagedDocRef(tid), ...args)).then(resolve, reject);
+  }).catch((err) => {
+    console.warn("clearOwnOtherSessionStaged:", err?.code || err);
+    throw err;
+  });
+  return count;
 }
 
 function recomputeRemote() {

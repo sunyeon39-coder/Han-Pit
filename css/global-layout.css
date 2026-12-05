@@ -742,6 +742,7 @@ body.page-global-layout .pc-panel .wait-tab-row {
 body.page-global-layout .pc-panel .wait-action-bar {
   flex-shrink: 0;
   display: flex;
+  flex-direction: column;
   gap: 6px;
   padding: 8px 0 2px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -751,7 +752,12 @@ body.page-global-layout .pc-panel .wait-action-bar.is-empty {
   display: none;
 }
 
-body.page-global-layout .pc-panel .wait-action-bar .pill-inline {
+body.page-global-layout .pc-panel .wait-action-bar__buttons {
+  display: flex;
+  gap: 6px;
+}
+
+body.page-global-layout .pc-panel .wait-action-bar__buttons .pill-inline {
   flex: 1 1 0;
   min-width: 0;
   height: 40px;
@@ -2655,4 +2661,90 @@ body.page-global-layout .wait-panel-row .wait-call-btn:disabled {
 .wait-pick-badge--split .wait-pick-badge__suffix {
   flex: 0 0 auto;
   opacity: 0.85;
+}
+
+/* 내 다른 창 임시 배치/선택 정리 줄 (js/global-layout/panel-ui.js) */
+body.page-global-layout .pc-panel .wait-own-other-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  border: 1px dashed #8b97ab;
+  border-radius: 10px;
+  background: rgba(139, 151, 171, 0.1);
+  color: #d5dbe6;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+body.page-global-layout .pc-panel .wait-own-other-bar__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.page-global-layout .pc-panel .wait-own-other-bar .pill-inline {
+  flex: 0 0 auto;
+  height: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 8px;
+  border-color: #8b97ab;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* 대기자 검색 */
+body.page-global-layout .pc-panel .wait-search-row {
+  flex-shrink: 0;
+  margin-bottom: 6px;
+}
+
+body.page-global-layout .pc-panel .wait-search-row input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  margin: 0;
+  padding: 0 12px 0 34px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23aab4c8' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E")
+    no-repeat 11px center / 15px 15px;
+  color: #eef3ff;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+}
+
+body.page-global-layout .pc-panel .wait-search-row input:focus {
+  border-color: var(--accent, #3ddbc4);
+  box-shadow: 0 0 0 2px rgba(61, 219, 196, 0.2);
+}
+
+/* 대기 → Seat 드래그 앤 드롭 (js/global-layout/waiting-drag-drop.js) */
+body.page-global-layout .wait-panel-row[draggable="true"] {
+  cursor: grab;
+}
+
+body.page-global-layout .wait-panel-row[draggable="true"] :is(button, input, label) {
+  cursor: pointer;
+}
+
+body.page-global-layout .wait-panel-row.is-dragging {
+  opacity: 0.45;
+}
+
+body.gl-wait-dragging .pc-canvas .seat-box {
+  transition: box-shadow 0.08s ease, transform 0.08s ease;
+}
+
+body.gl-wait-dragging .pc-canvas .seat-box.is-drop-target {
+  z-index: 6;
+  transform: scale(1.06);
+  border-color: var(--accent, #3ddbc4) !important;
+  box-shadow: 0 0 0 3px rgba(61, 219, 196, 0.55), 0 8px 22px rgba(0, 0, 0, 0.45) !important;
 }

@@ -1,5 +1,8 @@
 import { GL } from "./state.js";
 import { showToast } from "../shared/toast.js";
+import { bindWaitingDragDrop } from "./waiting-drag-drop.js";
+import { clearOwnOtherSessionStaged } from "./remote-staged-seats.js";
+import { reclaimMyPickFromOtherWindow } from "./waiting-picks.js";
 import { sendDealerCall } from "../shared/dealer-call.js";
 import { getOperatorDisplayName } from "./waiting-picks.js";
 import { layoutIsMobile } from "../layout/layout-main-route-env.js";
@@ -142,6 +145,23 @@ export function bindGlobalLayoutEventHandlers() {
   initGlobalSeatEditModal();
   initGlobalSeatHistoryModal();
   initGlobalMobileSeatAddModal();
+  bindWaitingDragDrop();
+
+  // 대기자 검색 — 입력칸은 목록 갱신 때 다시 그려지지 않으므로(포커스 유지) 값만 GL 에 두고 다시 그린다
+  GL.panelContent?.addEventListener("input", (e) => {
+    const input = e.target instanceof Element ? e.target.closest("#waitSearchInput") : null;
+    if (!input) return;
+    GL.waitSearchQuery = String(input.value || "");
+    renderWaiting(getCurrentTournamentWaiting());
+  });
+  GL.panelContent?.addEventListener("keydown", (e) => {
+    const input = e.target instanceof Element ? e.target.closest("#waitSearchInput") : null;
+    if (!input || e.key !== "Escape") return;
+    e.stopPropagation();
+    input.value = "";
+    GL.waitSearchQuery = "";
+    renderWaiting(getCurrentTournamentWaiting());
+  });
 
   // 캔버스 좌석은 길게 누르기 대신 우측 상단 버튼으로 이력을 연다(드래그 이동과 충돌 방지).
   if (GL.panelContent) {
@@ -224,6 +244,23 @@ export function bindGlobalLayoutEventHandlers() {
     if (waitTabBlockBtn) {
       GL.waitingViewMode = "block";
       renderWaiting(getCurrentTournamentWaiting());
+      return;
+    }
+
+    const clearOwnOtherBtn = e.target.closest("#clearOwnOtherStagedBtn");
+    if (clearOwnOtherBtn) {
+      if (!canManageGlobalLayoutOps()) return;
+      if (!confirm("같은 계정으로 열린 다른 창/기기의 임시 배치와 선택을 지울까요?\n(그 창이 열려 있으면 그 창의 임시 배치도 함께 취소됩니다)")) return;
+      clearOwnOtherBtn.disabled = true;
+      try {
+        const [count] = await Promise.all([clearOwnOtherSessionStaged(), reclaimMyPickFromOtherWindow()]);
+        showToast(count ? `내 다른 창 임시 배치 ${count}건을 정리했습니다.` : "내 다른 창 선택을 정리했습니다.");
+      } catch (err) {
+        console.error("clearOwnOtherSessionStaged error:", err);
+        alert("정리에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+      } finally {
+        clearOwnOtherBtn.disabled = false;
+      }
       return;
     }
 
