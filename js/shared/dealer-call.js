@@ -8,7 +8,7 @@
  * 배치 알림 문서(layout_notifications)와 섞으면 배치 상태가 지워지므로 별도 문서를 쓴다.
  */
 import { db } from "../firebase.js";
-import { doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { holdAlertAudioSession, playIosMediaBeep } from "./alert-audio-session.js";
 
 /** 이 시간 지난 호출은 화면에 띄우지 않는다(서버 푸시도 같은 기준) */

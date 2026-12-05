@@ -4,7 +4,7 @@ import {
   signInWithRedirect,
   onAuthStateChanged,
   signOut
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { createGoogleAuthProvider } from "./shared/google-auth-provider.js";
 import { clearLoginProfileCache } from "./shared/login-profile-cache.js";
 import { clearAuthLaunchHint } from "./shared/auth-launch-hint.js";

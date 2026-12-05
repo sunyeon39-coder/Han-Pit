@@ -25,8 +25,8 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { GL } from "./state.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { getOperatorDisplayName, normalizeOperatorIdentity } from "./waiting-picks.js";

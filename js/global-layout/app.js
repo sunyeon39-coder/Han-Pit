@@ -1,7 +1,7 @@
 import { maybeOpenTvModeFromUrl } from "./tv-mode.js";
 import { bindMyDealerCallWatch } from "../shared/dealer-call.js";
 import { auth, db } from "../firebase.js";
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { GL, initGlFromUrl, initGlDomRefs } from "./state.js";
 import { isGlobalWaitingWriteInFlight } from "./global-waiting-write-lock.js";
 import { setAuthLaunchHint, clearAuthLaunchHint } from "../shared/auth-launch-hint.js";

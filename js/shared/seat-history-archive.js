@@ -8,7 +8,7 @@ import {
   where,
   setDoc,
   serverTimestamp
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 /**
  * 좌석을 삭제했다가 같은 카드ID(eventId)+박스+라벨로 다시 만들면 배치 이력을 이어받도록,

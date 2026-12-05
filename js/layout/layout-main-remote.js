@@ -8,7 +8,7 @@ import {
   setDoc,
   serverTimestamp,
   where
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { getEventCardIdFromRecord } from "../shared/tournament-event-instance.js";
 import { normalizeAndPersistUserRole } from "../login/user-sync.js";
 import { loadUserProfileForTournamentOps } from "../shared/load-user-profile.js";

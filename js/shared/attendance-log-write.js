@@ -1,5 +1,5 @@
 import { db } from "../firebase.js";
-import { doc, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 /** Firestore Timestamp / number 혼재 시 ms 로 통일 */
 export function attendanceLogCreatedAtMs(value) {

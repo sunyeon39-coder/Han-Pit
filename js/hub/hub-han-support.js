@@ -9,8 +9,8 @@ import {
   orderBy,
   query,
   setDoc
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 import { closeModal, escapeHtml, openModal } from "../shared/dom-utils.js";
 import { getIsAdminUser } from "./hub-helpers.js";

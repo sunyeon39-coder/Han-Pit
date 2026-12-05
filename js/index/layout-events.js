@@ -6,7 +6,7 @@ import {
   getDocs,
   query,
   where
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 /**
  * layout_events 문서는 `${eventId}__${boxId}` ID 로 만들어진다 — 예전엔 매번 컬렉션 전체(모든 대회)를

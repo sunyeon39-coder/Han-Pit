@@ -4,7 +4,7 @@ import {
   signInWithRedirect,
   getRedirectResult,
   onAuthStateChanged
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { createGoogleAuthProvider } from "../shared/google-auth-provider.js";
 import {
   doc,
@@ -13,7 +13,7 @@ import {
   setDoc,
   updateDoc,
   serverTimestamp
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { resolveStoredUserRole } from "../shared/auth-helpers.js";
 import { isAppDebugEnabled } from "../shared/app-debug.js";
 import {

@@ -2,7 +2,7 @@ import { auth, db } from "../firebase.js";
 import {
   collection,
   onSnapshot
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import {
   dealerAttendanceQueryForTournament,
   filterAttendanceDocsForTournament

@@ -1,7 +1,7 @@
 /**
  * Firestore SDK 치명 오류 자동 복구.
  *
- * "FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state" 가 한 번 나면 그 페이지의
+ * "FIRESTORE (<버전>) INTERNAL ASSERTION FAILED: Unexpected state" 가 한 번 나면 그 페이지의
  * Firestore 인스턴스(AsyncQueue)는 영구히 고장 나, 이후 모든 읽기·쓰기(강제 퇴근, 배치 등)가 같은
  * 오류로 실패한다. 주로 여러 탭이 IndexedDB 캐시를 함께 쓰는(multi-tab) 상태에서 생긴다.
  * 고칠 방법은 새 인스턴스뿐이라:

@@ -7,7 +7,7 @@ import {
   query,
   where,
   writeBatch
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 /** tournaments/{tid} 아래 하위 컬렉션 — 대회 문서만 지우면 이것들이 남아 같은 ID로 다시 만들 때 예전 내용이 보였다 */
 const TOURNAMENT_SUBCOLLECTIONS = [

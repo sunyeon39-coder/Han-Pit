@@ -17,7 +17,7 @@ import {
   onSnapshot,
   serverTimestamp,
   setDoc
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const LONG_PRESS_MS = 550;
 const MOVE_TOLERANCE_PX = 12;

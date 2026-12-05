@@ -1,4 +1,4 @@
-import { runTransaction } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { runTransaction } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const RETRYABLE = new Set(["failed-precondition", "aborted"]);
 // global_waiting_meta/operatorPicks 처럼 여러 운영자가 동시에 같은 문서를 트랜잭션으로

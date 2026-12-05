@@ -3,7 +3,7 @@
  * 백그라운드 OS 알림은 FCM(service worker)만 사용 — onSnapshot 중복 방지.
  */
 import { db } from "../firebase.js";
-import { doc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { buildSeatAssignedNotifyMessage } from "./seat-notification-label.js";
 import {
   buildSeatNotifyTag,

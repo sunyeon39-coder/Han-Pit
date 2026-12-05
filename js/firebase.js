@@ -1,16 +1,16 @@
-import { initializeApp, onLog } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { initializeApp, onLog } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {
   initializeFirestore,
   memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
   persistentSingleTabManager
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import {
   getMessaging,
   isSupported
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging.js";
 import { installFirestoreFatalRecovery, shouldUseMemoryFirestoreCache } from "./shared/firestore-fatal-recovery.js";
 
 const firebaseConfig = {
