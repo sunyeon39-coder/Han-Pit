@@ -93,7 +93,7 @@ function render() {
           (u) => `
         <li class="gl-tv-up">
           <span class="gl-tv-up__seat">${escapeHtml(u.seat)}</span>
-          <span class="gl-tv-up__names"><b>${escapeHtml(u.next)}</b>${u.prev ? `<small>← ${escapeHtml(u.prev)}</small>` : `<small>착석</small>`}</span>
+          <span class="gl-tv-up__names"><small class="gl-tv-up__prev">${u.prev ? escapeHtml(u.prev) : "빈 자리"}</small><span class="gl-tv-up__arrow" aria-hidden="true">→</span><b class="gl-tv-up__next">${escapeHtml(u.next)}</b></span>
           <span class="gl-tv-up__time">${escapeHtml(fmtMinSec(u.remainMs))}</span>
         </li>`
         )

@@ -3212,10 +3212,26 @@ body.gl-tv-open {
   text-overflow: ellipsis;
 }
 
-.gl-tv-up__names small {
+/* 왼쪽 = 지금 근무 중(나가는 사람, 회색) → 오른쪽 = 교대 들어가는 사람(크게) */
+.gl-tv-up__names .gl-tv-up__prev {
+  /* 고정 폭 — 이름 길이가 달라도 화살표·들어가는 사람 이름이 세로로 줄 맞게 */
+  flex: 0 0 4.6em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: #8f9ab0;
-  font-size: 0.8em;
+  font-size: 0.95em;
   font-weight: 700;
+}
+
+.gl-tv-up__arrow {
+  flex: 0 0 auto;
+  color: #3ddbc4;
+  font-weight: 900;
+}
+
+.gl-tv-up__names .gl-tv-up__next {
+  flex: 0 1 auto;
 }
 
 .gl-tv-up__time {
