@@ -12,7 +12,7 @@ import { GL } from "./state.js";
 import { escapeHtml, isEmptyPerson, seatCanvasDigitsOnly, getGlobalSeatSeatedAtMs, isPersonInPostSwapGrace, toMillis } from "./utils.js";
 import { getCurrentTournamentWaiting, partitionWaitingForMobileDisplay, getWaitingDisplayStartMs } from "./waiting.js";
 import { SEAT_SWAP_REVEAL_DELAY_MS, SEAT_SWAP_SETTLE_MS } from "../shared/seat-notification-push.js";
-import { listChainPreviews } from "./rotation-chain.js";
+import { chainLetters, getRotationConfig, listChainPreviews } from "./rotation-chain.js";
 
 const MIN = 60 * 1000;
 let root = null;
@@ -47,8 +47,27 @@ function clockText(now) {
 /** 공개된(REVEAL 지난) 교대/새 배치 — 교대 완료까지 남은 시간 순 */
 function computeUpcoming(seats, now) {
   const out = [];
+  // 밀어내기 교대 — 체인 구간 하나를 한 줄로: "시작 이름 ▶ 99 › 88 › 100 › ☕ 휴식 딜러"
+  const chainPreviews = listChainPreviews({ includePending: false });
+  const chainHeads = new Set(chainPreviews.map((p) => p.headSeatId));
+  const letters = chainLetters(getRotationConfig().chains);
+  for (const p of chainPreviews) {
+    const elapsed = now - p.incomingAt;
+    if (!p.incomingAt || elapsed < SEAT_SWAP_REVEAL_DELAY_MS || elapsed >= SEAT_SWAP_SETTLE_MS) continue;
+    const head = seats.find((x) => String(x?.seatId || "") === p.headSeatId);
+    if (!head) continue;
+    out.push({
+      isChain: true,
+      letter: letters[String(head.rotationChain?.chainId || "")] || "",
+      start: String(head.incomingPerson || "").trim(),
+      seatNos: [head, ...p.moves.map((m) => m.seat)].map((x) => seatCanvasDigitsOnly(x?.label, x?.no)),
+      rest: p.rest?.name || "",
+      remainMs: Math.max(0, p.incomingAt + SEAT_SWAP_SETTLE_MS - now)
+    });
+  }
   for (const s of seats) {
     if (s?.instantConfirm === true) continue;
+    if (chainHeads.has(String(s?.seatId || ""))) continue; // 위에서 체인 한 줄로 보여줌
     const incoming = String(s?.incomingPerson || "").trim();
     if (!isEmptyPerson(incoming)) {
       const at = toMillis(s.incomingAt);
@@ -70,18 +89,19 @@ function computeUpcoming(seats, now) {
     if (!seatedAt || elapsed < SEAT_SWAP_REVEAL_DELAY_MS || elapsed >= SEAT_SWAP_SETTLE_MS) continue;
     out.push({ seat: seatLabel(s), next: person, prev: "", remainMs: seatedAt + SEAT_SWAP_SETTLE_MS - now });
   }
-  // 밀어내기 교대 — 머리 Seat 교대가 공개된 뒤부터 뒤로 밀리는 이동과 휴식도 같이 보여준다
-  for (const p of listChainPreviews({ includePending: false })) {
-    const elapsed = now - p.incomingAt;
-    if (!p.incomingAt || elapsed < SEAT_SWAP_REVEAL_DELAY_MS) continue;
-    const remainMs = Math.max(0, p.incomingAt + SEAT_SWAP_SETTLE_MS - now);
-    for (const m of p.moves) {
-      const prev = String(m.seat?.person || "").trim();
-      out.push({ seat: seatLabel(m.seat), next: m.name, prev: isEmptyPerson(prev) ? "" : prev, remainMs });
-    }
-    if (p.rest) out.push({ seat: "휴식", next: "휴식", prev: p.rest.name, remainMs, isRest: true });
-  }
   return out.sort((a, b) => a.remainMs - b.remainMs);
+}
+
+function chainRowHtml(u) {
+  const flow = u.seatNos.map((n) => `<span class="gl-tv-chain__seat">${escapeHtml(n)}</span>`).join('<i class="gl-tv-chain__sep">›</i>');
+  return `
+        <li class="gl-tv-up gl-tv-up--chain">
+          ${u.letter ? `<span class="gl-tv-chain__letter">${escapeHtml(u.letter)}</span>` : ""}
+          <span class="gl-tv-chain__flow">
+            <b class="gl-tv-chain__start">${escapeHtml(u.start)}</b><i class="gl-tv-chain__go">▶</i>${flow}${u.rest ? `<i class="gl-tv-chain__sep">›</i><span class="gl-tv-chain__rest">☕ ${escapeHtml(u.rest)}</span>` : ""}
+          </span>
+          <span class="gl-tv-up__time">${escapeHtml(fmtMinSec(u.remainMs))}</span>
+        </li>`;
 }
 
 function render() {
@@ -104,8 +124,8 @@ function render() {
   root.querySelector(".gl-tv__upcoming").innerHTML = upcoming.length
     ? upcoming
         .map(
-          (u) => `
-        <li class="gl-tv-up ${u.isRest ? "is-rest" : ""}">
+          (u) => u.isChain ? chainRowHtml(u) : `
+        <li class="gl-tv-up">
           <span class="gl-tv-up__seat">${escapeHtml(u.seat)}</span>
           <span class="gl-tv-up__prev ${u.prev ? "" : "is-empty"}">${u.prev ? escapeHtml(u.prev) : "빈 자리"}</span>
           <span class="gl-tv-up__arrow" aria-hidden="true">→</span>
@@ -158,7 +178,7 @@ const FIT_STEPS = [
 /** 칸을 넘치거나, 이름(교대 들어가는 사람·지금 근무자·대기자)이 "…"로 잘리면 넘친 것으로 본다 */
 function overflows(el) {
   if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) return true;
-  for (const name of el.querySelectorAll(".gl-tv-up__next, .gl-tv-up__prev, .gl-tv-w__name")) {
+  for (const name of el.querySelectorAll(".gl-tv-up__next, .gl-tv-up__prev, .gl-tv-w__name, .gl-tv-chain__flow")) {
     if (name.scrollWidth > name.clientWidth + 1) return true;
   }
   return false;

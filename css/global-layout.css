@@ -4077,3 +4077,62 @@ body.gl-chain-picking .pc-canvas .seat-box.is-chain-picked {
   color: #aab4c8;
   box-shadow: none;
 }
+
+/* TV: 밀어내기 교대 체인 한 줄 — "준털 ▶ 99 › 88 › 100 › ☕ 균리" */
+.gl-tv-up.gl-tv-up--chain {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  background: rgba(112, 72, 232, 0.12);
+  box-shadow: inset 3px 0 0 #9775fa;
+}
+
+.gl-tv-chain__letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5em;
+  height: 1.5em;
+  padding: 0 0.3em;
+  border-radius: 0.75em;
+  background: #7048e8;
+  color: #fff;
+  font-size: 0.85em;
+  font-weight: 900;
+}
+
+.gl-tv-chain__flow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.gl-tv-chain__start {
+  font-size: 1.2em;
+  font-weight: 800;
+  color: #fff;
+}
+
+.gl-tv-chain__go {
+  color: #b197fc;
+  font-style: normal;
+  font-size: 0.8em;
+}
+
+.gl-tv-chain__seat {
+  color: #ffd43b;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.gl-tv-chain__sep {
+  color: #6f7a90;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.gl-tv-chain__rest {
+  color: #8ce99a;
+  font-weight: 800;
+}
