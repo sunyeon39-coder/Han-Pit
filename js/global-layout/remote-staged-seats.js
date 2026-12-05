@@ -30,6 +30,7 @@ import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/f
 import { GL } from "./state.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { getOperatorDisplayName, normalizeOperatorIdentity } from "./waiting-picks.js";
+import { GL_SESSION_ID } from "./session-id.js";
 
 const STALE_MS = 30 * 60 * 1000;
 const HEARTBEAT_MS = 5 * 60 * 1000;
@@ -39,18 +40,7 @@ const REEVALUATE_MS = 60 * 1000;
 /** 관리자 권한 확인(서버 검증)이 늦게 끝나는 경우 구독 시작을 기다리는 간격 */
 const OPS_POLL_MS = 2000;
 
-const SESSION_ID = (() => {
-  try {
-    const KEY = "hanpit_gl_staged_session_v1";
-    const existing = sessionStorage.getItem(KEY);
-    if (existing) return existing;
-    const next = Math.random().toString(36).slice(2, 10);
-    sessionStorage.setItem(KEY, next);
-    return next;
-  } catch {
-    return Math.random().toString(36).slice(2, 10);
-  }
-})();
+const SESSION_ID = GL_SESSION_ID;
 
 /** seatId → [{ key, uid, displayName, color, waitingId, name, seatId }] (내 세션 제외) */
 let remoteBySeat = new Map();
@@ -258,13 +248,15 @@ function recomputeRemote() {
     if (entryTid && tid && entryTid !== tid) continue;
     const uid = String(entry.uid || key.split("__")[0] || "").trim();
     const { displayName, color } = normalizeOperatorIdentity(uid, entry);
+    // 같은 계정의 다른 창/기기 — 남(다른 관리자)과 구분해 "내 다른 창"으로 보여준다
+    const isOwnSession = Boolean(uid) && uid === myUid();
     const seats = entry.seats && typeof entry.seats === "object" ? entry.seats : {};
     for (const [seatId, s] of Object.entries(seats)) {
       const sid = String(seatId || "").trim();
       if (!sid) continue;
       const waitingId = String(s?.waitingId || "").trim();
       const name = String(s?.name || "").trim();
-      const item = { key, uid, displayName, color, waitingId, name, seatId: sid };
+      const item = { key, uid, displayName, color, waitingId, name, seatId: sid, isOwnSession };
       if (!bySeat.has(sid)) bySeat.set(sid, []);
       bySeat.get(sid).push(item);
       if (waitingId) {
@@ -277,7 +269,7 @@ function recomputeRemote() {
   remoteBySeat = bySeat;
   remoteByWaiting = byWaiting;
   const nextFp = [...bySeat.entries()]
-    .map(([sid, list]) => `${sid}:${list.map((i) => `${i.key}/${i.waitingId}/${i.name}/${i.color}`).join("+")}`)
+    .map(([sid, list]) => `${sid}:${list.map((i) => `${i.key}/${i.waitingId}/${i.name}/${i.color}/${i.isOwnSession ? 1 : 0}`).join("+")}`)
     .sort()
     .join(",");
   if (nextFp !== remoteFingerprint) {
@@ -368,12 +360,21 @@ export function remoteStagedFingerprint(canView = canManageGlobalLayoutOps()) {
  * 표시용 라벨. 기본 "홍길동 배치중" (여럿이면 "홍길동·김철수 배치중").
  * withName 이면 "홍길동 → 김딜러" — 이미 사람이 앉아 있는 seat 에서 누구를 넣으려는지 보여줄 때.
  */
+export function remoteStagedWho(item) {
+  return item?.isOwnSession ? "내 다른 창" : String(item?.displayName || "");
+}
+
+/** 목록이 전부 내 계정의 다른 창 것인지 (표시 색을 남의 것과 다르게) */
+export function isRemoteStagedOwnOnly(list = []) {
+  return list.length > 0 && list.every((i) => i.isOwnSession);
+}
+
 export function remoteStagedLabel(list = [], { withName = false } = {}) {
   if (!list.length) return "";
   if (withName) {
-    return list.map((i) => `${i.displayName} → ${i.name || "-"}`).join(" / ");
+    return list.map((i) => `${remoteStagedWho(i)} → ${i.name || "-"}`).join(" / ");
   }
-  const names = [...new Set(list.map((i) => i.displayName))];
+  const names = [...new Set(list.map((i) => remoteStagedWho(i)))];
   return `${names.join("·")} 배치중`;
 }
 
@@ -393,12 +394,21 @@ export function confirmStageAgainstRemote(seatId, waiting) {
   };
   const lines = [];
   for (const i of seatList) {
+    if (i.isOwnSession) {
+      lines.push(`· 내 다른 창(같은 계정)에서 이 Seat에 "${i.name || "-"}" 을(를) 배치 중입니다.`);
+      continue;
+    }
     lines.push(`· ${i.displayName} 님이 이 Seat에 "${i.name || "-"}" 을(를) 배치 중입니다.`);
   }
   for (const i of waitList) {
+    if (i.isOwnSession) {
+      lines.push(`· 내 다른 창(같은 계정)에서 "${i.name || waiting?.name || "-"}" 을(를) ${seatLabel(i.seatId)}에 배치 중입니다.`);
+      continue;
+    }
     lines.push(`· ${i.displayName} 님이 "${i.name || waiting?.name || "-"}" 을(를) ${seatLabel(i.seatId)}에 배치 중입니다.`);
   }
-  return confirm(`다른 관리자가 배치 중입니다.\n\n${lines.join("\n")}\n\n그래도 진행할까요?`);
+  const head = isRemoteStagedOwnOnly([...seatList, ...waitList]) ? "내 다른 창에서 배치 중입니다." : "다른 관리자가 배치 중입니다.";
+  return confirm(`${head}\n\n${lines.join("\n")}\n\n그래도 진행할까요?`);
 }
 
 /** 내 항목 즉시 삭제 (페이지 닫기·로그아웃). 실패해도 STALE_MS 뒤 무시됨 */

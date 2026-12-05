@@ -58,7 +58,8 @@ import {
   getRemoteStagedForSeat,
   getRemoteStagedForWaiting,
   remoteStagedFingerprint,
-  remoteStagedLabel
+  remoteStagedLabel,
+  isRemoteStagedOwnOnly
 } from "./remote-staged-seats.js";
 
 function buildGlobalSeatsByIdMap() {
@@ -149,6 +150,7 @@ function buildGlobalSeatBoxState(s, idx, paletteMap) {
     alertClass,
     pending ? "is-pending-assign" : "",
     remote ? "is-remote-pending-assign" : "",
+    remote && isRemoteStagedOwnOnly(remoteStaged) ? "is-remote-own" : "",
     isBlinkOn ? "is-confirm-blink" : ""
   ]
     .filter(Boolean)
@@ -473,7 +475,7 @@ export function renderWaiting(_waiting) {
       : "";
     return `
     <div
-      class="seat-manage-row wait-panel-row gl-panel-list-row ${selected ? "selected" : ""} ${blocked ? "is-blocked" : ""} ${isStagedForSeat ? "is-staged-for-seat" : ""} ${remoteStagedWait.length ? "is-remote-staged-for-seat" : ""} ${pickUi.classes}"
+      class="seat-manage-row wait-panel-row gl-panel-list-row ${selected ? "selected" : ""} ${blocked ? "is-blocked" : ""} ${isStagedForSeat ? "is-staged-for-seat" : ""} ${remoteStagedWait.length ? "is-remote-staged-for-seat" : ""} ${isRemoteStagedOwnOnly(remoteStagedWait) ? "is-remote-own" : ""} ${pickUi.classes}"
       style="--wait-pick-color:${escapeHtml(pickUi.pickColor)}"
       data-wid="${escapeHtml(wid)}"
       data-wait-join-ms="${joinedAtMs}"
@@ -486,7 +488,7 @@ export function renderWaiting(_waiting) {
           <div class="seat-manage-namecol">
             <span class="seat-manage-name">${escapeHtml(w.name || w.uid || "-")}</span>
             ${buildWaitingPickBadgesHtml(wid)}
-            ${remoteStagedWait.length ? `<span class="wait-pick-badges"><span class="wait-pick-badge" style="--pick-color:${escapeHtml(remoteStagedWait[0].color)}">${escapeHtml(remoteStagedLabel(remoteStagedWait))}</span></span>` : ""}
+            ${remoteStagedWait.length ? `<span class="wait-pick-badges"><span class="wait-pick-badge ${isRemoteStagedOwnOnly(remoteStagedWait) ? "wait-pick-badge--other-window" : ""}" style="--pick-color:${escapeHtml(remoteStagedWait[0].color)}">${escapeHtml(remoteStagedLabel(remoteStagedWait))}</span></span>` : ""}
             ${blockBadge}
           </div>
         </div>
@@ -689,7 +691,7 @@ export function renderSeatPanel() {
       const isBlinkOn = swapDisplay?.highlight === true;
       const ebMeta = !occupied ? formatSeatPanelEventBoxMeta(s) : "";
       return `
-      <div class="seat-manage-row gl-panel-list-row ${paletteClass} ${selectedRowClass} ${seatAlertClass(s, isAdminViewForPanel)} ${pending ? "is-pending-assign" : ""} ${remote ? "is-remote-pending-assign" : ""} ${isBlinkOn ? "is-confirm-blink" : ""}" style="${remote ? `--op-color:${escapeHtml(remote.color)}` : ""}" data-select-seat="${escapeHtml(rowKey)}" data-firestore-doc="${escapeHtml(firestoreDocId)}">
+      <div class="seat-manage-row gl-panel-list-row ${paletteClass} ${selectedRowClass} ${seatAlertClass(s, isAdminViewForPanel)} ${pending ? "is-pending-assign" : ""} ${remote ? "is-remote-pending-assign" : ""} ${remote && isRemoteStagedOwnOnly(remoteStaged) ? "is-remote-own" : ""} ${isBlinkOn ? "is-confirm-blink" : ""}" style="${remote ? `--op-color:${escapeHtml(remote.color)}` : ""}" data-select-seat="${escapeHtml(rowKey)}" data-firestore-doc="${escapeHtml(firestoreDocId)}">
         <div class="seat-manage-main seat-manage-main--oneline">
           <div class="seat-manage-namewrap seat-manage-namewrap--with-num">
             <span class="seat-manage-num">${escapeHtml(seatCanvasDigitsOnly(s.label, s.no))}</span>

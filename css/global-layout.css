@@ -2533,10 +2533,37 @@ body.page-global-layout .gl-dock-toggle__grip {
   vertical-align: middle;
 }
 
-.wait-panel-row.is-remote-staged-for-seat {
+/* 대기 행: 다른 관리자가 임시 배치해 둔 사람 — 빨간 점선.
+   이 창에서 고른 행(금색 "내 선택")은 실선 금색이 우선 — 예전엔 금색 테두리 색 + 빨간 점선 모양이
+   섞여 "금색 점선"이라는 제3의 모양이 생겼다. "OOO 배치중" 배지는 그대로 남는다. */
+body.page-global-layout .wait-panel-row.is-remote-staged-for-seat:not(.is-operator-pick-self):not(.selected) {
   border-style: dashed;
   border-color: #ff5a5a;
   opacity: 0.8;
+}
+
+/* 같은 계정의 다른 창/기기에서 임시 배치·선택한 것 — 남(빨강)과 구분되게 회색 점선 + "내 다른 창" */
+body.page-global-layout .wait-panel-row.is-remote-staged-for-seat.is-remote-own:not(.is-operator-pick-self):not(.selected) {
+  border-color: #8b97ab;
+}
+
+.pc-canvas .seat-box.is-remote-pending-assign.is-remote-own {
+  border-color: #8b97ab;
+  box-shadow: 0 0 0 2px rgba(139, 151, 171, 0.35);
+}
+
+.seat-manage-row.is-remote-pending-assign.is-remote-own {
+  border-color: #8b97ab;
+}
+
+.pc-canvas .seat-box.is-remote-own .seat-remote-stage,
+.seat-manage-row.is-remote-own .seat-remote-stage {
+  background: #5d6878;
+}
+
+.wait-pick-badge.wait-pick-badge--other-window {
+  --pick-color: #8b97ab !important;
+  color: #d5dbe6;
 }
 
 /* 대기 딜러 호출 버튼 (js/shared/dealer-call.js) */

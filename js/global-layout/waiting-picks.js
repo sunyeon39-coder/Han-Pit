@@ -15,6 +15,7 @@ import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { releaseStuckGlobalLayoutMutationFlags } from "./layout-mutation-guard.js";
 import { runSerializedGlobalWaitingWrite } from "./global-waiting-write-lock.js";
 import { operatorPicksDocRef } from "../shared/tournament-waiting-queue.js";
+import { GL_SESSION_ID } from "./session-id.js";
 
 const WAITING_REF = () => operatorPicksDocRef(db, GL.tournamentId);
 
@@ -227,7 +228,9 @@ export function syncSelectedWaitingFromMyOperatorPick() {
   const mine = GL.operatorPicks?.[myUid];
   const pickWid = mine?.waitingId ? String(mine.waitingId).trim() : "";
   const cur = String(GL.selectedWaitingId || "").trim();
-  if (pickWid && !cur) {
+  // 같은 계정의 다른 창이 고른 대기자는 이 창의 선택으로 가져오지 않는다 — 가져오면
+  // 이 창 선택과 다른 창 선택이 각각 "내 선택"(금색)으로 두 줄이 칠해졌다.
+  if (pickWid && !cur && !isPickFromOtherWindow(mine)) {
     GL.selectedWaitingId = pickWid;
   }
 }
@@ -250,6 +253,7 @@ export function applyOptimisticMyWaitingPick(waitingId = "") {
       tournamentId: String(GL.tournamentId || "").trim(),
       displayName: getOperatorDisplayName(GL.userProfile, GL.currentUser),
       color: GL.layoutAccentColor,
+      sessionId: GL_SESSION_ID,
       updatedAt: Date.now()
     }
   };
@@ -290,6 +294,12 @@ export function normalizeOperatorIdentity(uid = "", entry = {}) {
   return { displayName, color };
 }
 
+/** 내 계정 항목인데 다른 창(세션)이 쓴 것 — sessionId 없는 예전 항목은 이 창 것으로 본다 */
+function isPickFromOtherWindow(pick) {
+  const sid = String(pick?.sessionId || "").trim();
+  return Boolean(sid) && sid !== GL_SESSION_ID;
+}
+
 export function getActiveOperatorPicks() {
   const tid = String(GL.tournamentId || "").trim();
   const myUid = String(GL.currentUser?.uid || auth.currentUser?.uid || "").trim();
@@ -308,7 +318,8 @@ export function getActiveOperatorPicks() {
       waitingId,
       displayName,
       color,
-      isSelf: uid === myUid
+      isSelf: uid === myUid,
+      isOtherWindow: uid === myUid && isPickFromOtherWindow(pick)
     });
   }
 
@@ -319,12 +330,14 @@ export function getWaitingRowPickState(waitingId = "") {
   const wid = String(waitingId || "").trim();
   const myUid = String(GL.currentUser?.uid || "").trim();
   const onRow = getActiveOperatorPicks().filter((p) => p.waitingId === wid);
-  const selfPick = onRow.find((p) => p.uid === myUid);
+  const selfPick = onRow.find((p) => p.uid === myUid && !p.isOtherWindow);
+  const otherWindowPick = onRow.find((p) => p.uid === myUid && p.isOtherWindow) || null;
   const others = onRow.filter((p) => p.uid !== myUid);
   const primary = selfPick || others[0] || null;
 
   return {
     selfPick,
+    otherWindowPick,
     others,
     primaryColor: primary?.color || GL.layoutAccentColor || "#4DA3FF",
     hasRemote: others.length > 0
@@ -338,7 +351,11 @@ export function buildOperatorLegendHtml() {
 
   const chips = picks
     .map((p) => {
-      const label = p.isSelf ? `${escapeHtml(p.displayName)} (나)` : escapeHtml(p.displayName);
+      const label = p.isOtherWindow
+        ? `${escapeHtml(p.displayName)} (내 다른 창)`
+        : p.isSelf
+          ? `${escapeHtml(p.displayName)} (나)`
+          : escapeHtml(p.displayName);
       return `<span class="gl-operator-chip" style="--op-color:${escapeHtml(p.color)}" title="대기 선택 중">${label}</span>`;
     })
     .join("");
@@ -352,13 +369,16 @@ export function buildOperatorLegendHtml() {
 }
 
 export function buildWaitingPickBadgesHtml(waitingId = "") {
-  const { selfPick, others } = getWaitingRowPickState(waitingId);
+  const { selfPick, otherWindowPick, others } = getWaitingRowPickState(waitingId);
   const parts = [];
 
   if (selfPick) {
     parts.push(
       `<span class="wait-pick-badge wait-pick-badge--self" style="--pick-color:${escapeHtml(selfPick.color)}">내 선택</span>`
     );
+  }
+  if (otherWindowPick) {
+    parts.push(`<span class="wait-pick-badge wait-pick-badge--other-window" title="같은 계정으로 열린 다른 창에서 선택">내 다른 창 선택</span>`);
   }
   for (const p of others) {
     parts.push(
@@ -390,6 +410,7 @@ export async function syncMyWaitingPick(waitingId = "") {
           tournamentId: String(GL.tournamentId || "").trim(),
           displayName: getOperatorDisplayName(GL.userProfile, GL.currentUser),
           color: GL.layoutAccentColor,
+          sessionId: GL_SESSION_ID,
           updatedAt: Date.now()
         }),
         { merge: true }
@@ -410,7 +431,8 @@ export function waitingRowPickClass(waitingId = "", selected = false) {
   const isSelected = selected || (wid && cur === wid);
   const { primaryColor, hasRemote, selfPick } = getWaitingRowPickState(waitingId);
   const classes = [];
-  if (isSelected || selfPick) classes.push("is-operator-pick-self");
+  // 금색 "내 선택"은 한 줄만 — 이 창의 선택(GL.selectedWaitingId)이 기준, 없을 때만 문서의 내 항목
+  if (isSelected || (selfPick && !cur)) classes.push("is-operator-pick-self");
   if (hasRemote) classes.push("has-operator-pick-remote");
   return { classes: classes.join(" "), pickColor: primaryColor, isSelected };
 }
