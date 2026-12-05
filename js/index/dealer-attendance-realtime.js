@@ -80,6 +80,9 @@ function maybeTriggerOptimisticSeatAlertFromDealerSeatMap(user, previousSeatKey 
   if (!nextKey || nextKey === previousSeatKey) return previousSeatKey;
 
   const tournamentId = getTournamentId();
+  // 교대 확정·즉시확인으로 정착된 좌석은 이미 알림이 나갔다 — seatedAt 이 확정 시각으로 다시 찍혀
+  // "방금 배치"처럼 보여도 다시 울리지 않는다 (optimistic-seat-assigned-notify.js 와 같은 규칙).
+  if (mine.instantConfirm === true) return nextKey;
   const seatedAt = Number(mine.seatedAt || 0);
   const elapsed = seatedAt > 0 ? Date.now() - seatedAt : 0;
   // global_seats(통합 배치도)는 seatedAt이 즉시 갱신되므로, 교대 공개 시점(REVEAL) 전에는
@@ -126,7 +129,8 @@ export function applyIndexOpsSeatsFromGlRows(rows = [], { scheduleRender = true 
       boxId: String(data?.boxId || "").trim(),
       seatId: String(data?.seatId || "").trim(),
       seatLabel: String(data?.label || data?.no || "").trim(),
-      seatedAt: Number(data?.seatedAt || 0) || 0
+      seatedAt: Number(data?.seatedAt || 0) || 0,
+      instantConfirm: data?.instantConfirm === true
     });
   }
 
@@ -222,7 +226,8 @@ export function applyIndexGlobalSeatsSnapshot(snap) {
       boxId: String(data.boxId || "").trim(),
       seatId: String(data.seatId || "").trim(),
       seatLabel: String(data.label || data.no || "").trim(),
-      seatedAt: Number(data.seatedAt || 0) || 0
+      seatedAt: Number(data.seatedAt || 0) || 0,
+      instantConfirm: data.instantConfirm === true
     });
   });
 

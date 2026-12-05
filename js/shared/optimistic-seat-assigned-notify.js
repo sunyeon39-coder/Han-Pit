@@ -97,6 +97,11 @@ export function maybeShowOptimisticSeatAlertFromSeats(seats = [], options = {}) 
 
   const seat = findCurrentUserSeat(seats, user, profile);
   if (!seat) return false;
+  // instantConfirm = 이미 알림이 끝난 "정착된" 배치 — (1) 교대(스왑)가 10분 뒤 서버에서 확정된 좌석
+  // (finalizeIncomingSeatSwaps 가 seatedAt 을 확정 시각으로 새로 찍는다) (2) 즉시확인.
+  // 이걸 안 거르면 seatedAt 기준 "공개 시점(5분)"이 확정 5분 뒤에 한 번 더 와서, 교대가 끝난
+  // 근무자에게 같은 좌석 배치 알림이 다시 울렸다. 실제 배치 알림은 layout_notifications 가 이미 보냈다.
+  if (seat.instantConfirm === true) return false;
 
   const seatId = String(seat.id || seat.seatId || "").trim();
   if (!seatId) return false;
