@@ -614,6 +614,10 @@ export function renderWaiting(_waiting) {
     ${buildOperatorLegendHtml()}
     <div class="wait-search-row">
       <input id="waitSearchInput" type="search" placeholder="대기자 검색" autocomplete="off" enterkeyhint="search" value="${escapeHtml(String(GL.waitSearchQuery || ""))}" />
+      ${canManageGlobalLayoutOps()
+        ? `<button id="openRotationSuggestBtn" class="pill-inline wait-tool-btn" type="button" title="빈 Seat·오래 앉은 Seat 에 오래 기다린 대기자 짝짓기">교대 추천</button>
+           <button id="openWorkSummaryBtn" class="pill-inline wait-tool-btn" type="button" title="오늘 사람별 근무 시간·배치 횟수">근무 요약</button>`
+        : ""}
     </div>
     ${waitTabRowHtml}
     <div class="global-pc-ops-scroll" data-pc-scroll="wait">

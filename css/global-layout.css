@@ -2748,3 +2748,315 @@ body.gl-wait-dragging .pc-canvas .seat-box.is-drop-target {
   border-color: var(--accent, #3ddbc4) !important;
   box-shadow: 0 0 0 3px rgba(61, 219, 196, 0.55), 0 8px 22px rgba(0, 0, 0, 0.45) !important;
 }
+
+/* 검색칸 옆 도구 버튼 (교대 추천 / 근무 요약) */
+body.page-global-layout .pc-panel .wait-search-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+body.page-global-layout .pc-panel .wait-search-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+body.page-global-layout .pc-panel .wait-search-row .wait-tool-btn {
+  flex: 0 0 auto;
+  height: 34px;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* 운영 보조 모달 (js/global-layout/ops-insights.js) */
+.gl-insight-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.gl-insight-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 6, 14, 0.62);
+  backdrop-filter: blur(2px);
+}
+
+.gl-insight-modal__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: min(82vh, 760px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: #11161f;
+  color: #eef3ff;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.gl-insight-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 8px;
+}
+
+.gl-insight-modal__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.gl-insight-modal__x {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #aab4c8;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.gl-insight-modal__x:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.gl-insight-modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 16px 12px;
+}
+
+.gl-insight-modal__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gl-insight-modal__foot .pill-inline {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.gl-insight-hint {
+  margin: 0 0 10px;
+  color: #9aa6bb;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.gl-insight-empty {
+  margin: 24px 0;
+  color: #aab4c8;
+  text-align: center;
+  font-size: 14px;
+}
+
+/* 교대 추천 목록 */
+.gl-rot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gl-rot-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+}
+
+.gl-rot-row:has(input:checked) {
+  border-color: rgba(61, 219, 196, 0.55);
+  background: rgba(61, 219, 196, 0.07);
+}
+
+.gl-rot-row input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #3ddbc4;
+}
+
+.gl-rot-left,
+.gl-rot-right {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.gl-rot-seat {
+  color: #ffd43b;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.gl-rot-cur,
+.gl-rot-next {
+  font-weight: 800;
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gl-rot-cur.is-empty {
+  color: #7f8aa0;
+  font-weight: 600;
+}
+
+.gl-rot-time,
+.gl-rot-wait {
+  color: #9aa6bb;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gl-rot-time.is-long {
+  color: #ff8a65;
+}
+
+.gl-rot-arrow {
+  color: #3ddbc4;
+  font-weight: 900;
+}
+
+/* 오늘 근무 요약 표 */
+.gl-ws-wrap {
+  overflow-x: auto;
+}
+
+.gl-ws-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.gl-ws-table th {
+  position: sticky;
+  top: 0;
+  padding: 6px 8px;
+  background: #11161f;
+  color: #9aa6bb;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.gl-ws-sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gl-ws-sort.is-active {
+  color: #3ddbc4;
+}
+
+.gl-ws-sort.is-active::after {
+  content: " ▾";
+}
+
+.gl-ws-table td {
+  padding: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+}
+
+.gl-ws-name {
+  font-weight: 800;
+}
+
+.gl-ws-flag {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 138, 101, 0.18);
+  color: #ff8a65;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.gl-ws-total {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 150px;
+}
+
+.gl-ws-bar {
+  flex: 1 1 auto;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.gl-ws-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #3ddbc4;
+}
+
+tr.is-heavy .gl-ws-bar > span {
+  background: #ff8a65;
+}
+
+.gl-ws-num {
+  flex: 0 0 auto;
+  min-width: 5.5em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.gl-ws-n {
+  font-variant-numeric: tabular-nums;
+  color: #cfd6e4;
+}
+
+.gl-ws-status.is-seated {
+  color: #8ce99a;
+}
+
+.gl-ws-status.is-waiting {
+  color: #ffd43b;
+}
+
+.gl-ws-status.is-off {
+  color: #7f8aa0;
+}
+
+.gl-ws-status-time {
+  color: #9aa6bb;
+  font-size: 12px;
+}

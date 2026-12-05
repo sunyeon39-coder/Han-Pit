@@ -1,6 +1,7 @@
 import { GL } from "./state.js";
 import { showToast } from "../shared/toast.js";
 import { bindWaitingDragDrop } from "./waiting-drag-drop.js";
+import { openRotationSuggestModal, openWorkSummaryModal } from "./ops-insights.js";
 import { clearOwnOtherSessionStaged } from "./remote-staged-seats.js";
 import { reclaimMyPickFromOtherWindow } from "./waiting-picks.js";
 import { sendDealerCall } from "../shared/dealer-call.js";
@@ -244,6 +245,15 @@ export function bindGlobalLayoutEventHandlers() {
     if (waitTabBlockBtn) {
       GL.waitingViewMode = "block";
       renderWaiting(getCurrentTournamentWaiting());
+      return;
+    }
+
+    if (e.target.closest("#openRotationSuggestBtn")) {
+      openRotationSuggestModal();
+      return;
+    }
+    if (e.target.closest("#openWorkSummaryBtn")) {
+      openWorkSummaryModal();
       return;
     }
 
