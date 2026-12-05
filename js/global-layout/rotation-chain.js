@@ -591,7 +591,21 @@ export async function mergeSeatIntoChain(targetSeatId, draggedSeatId) {
   const letters = chainLetters(chains);
 
   let targetChainId = Object.keys(chains).find((id) => (chains[id].seatIds || []).includes(target)) || "";
-  if (targetChainId && (chains[targetChainId].seatIds || []).includes(dragged)) return { error: "already" };
+  if (targetChainId && (chains[targetChainId].seatIds || []).includes(dragged)) {
+    // 같은 체인 안 — 순서 바꾸기: 끌던 Seat 를 대상 Seat 자리로 옮긴다(대상과 그 뒤는 한 칸씩 밀림)
+    const ch = chains[targetChainId];
+    const ids = (ch.seatIds || []).filter((x) => x !== dragged);
+    const origIdx = (ch.seatIds || []).indexOf(dragged);
+    let at = ids.indexOf(target);
+    if (origIdx >= 0 && origIdx <= (ch.seatIds || []).indexOf(target)) at += 1; // 뒤로 옮길 땐 대상 뒤로
+    ids.splice(at, 0, dragged);
+    ch.seatIds = ids;
+    if (!ch.letter) ch.letter = letters[targetChainId];
+    ch.updatedAt = Date.now();
+    await saveRotationConfig({ enabled: cfg.enabled, chains });
+    GL.rotationConfig = { enabled: cfg.enabled, chains };
+    return { letter: ch.letter, seatIds: ch.seatIds, reordered: true };
+  }
 
   // 끌어온 Seat 를 원래 체인에서 뺀다 (2개 미만이 되면 그 체인은 없앤다)
   for (const [id, ch] of Object.entries(chains)) {
@@ -629,4 +643,34 @@ export async function removeSeatFromChain(chainId, seatId) {
   if (ch.seatIds.length < 2) delete chains[chainId];
   await saveRotationConfig({ enabled: cfg.enabled, chains });
   GL.rotationConfig = { enabled: cfg.enabled, chains };
+}
+
+/** 설정 일부만 바꿔 즉시 저장 (설정 창 자동 저장용) — mutate(cfgCopy) 가 고친 값을 저장 */
+export async function updateRotationConfig(mutate) {
+  const cfg = getRotationConfig();
+  const next = { enabled: cfg.enabled === true, chains: JSON.parse(JSON.stringify(cfg.chains || {})) };
+  mutate(next);
+  for (const [id, ch] of Object.entries(next.chains)) {
+    if (!Array.isArray(ch.seatIds) || ch.seatIds.length < 2) delete next.chains[id];
+  }
+  GL.rotationConfig = next;
+  await saveRotationConfig(next);
+  return next;
+}
+
+/** 새 체인 만들기 — 이미 다른 체인에 있던 Seat 는 거기서 빠진다 */
+export async function createChain(seatIds, name = "") {
+  const ids = [...new Set((seatIds || []).map((x) => String(x || "").trim()).filter(Boolean))];
+  if (ids.length < 2) throw new Error("need_two");
+  let made = null;
+  await updateRotationConfig((cfg) => {
+    for (const ch of Object.values(cfg.chains)) ch.seatIds = (ch.seatIds || []).filter((x) => !ids.includes(x));
+    const letter = nextFreeLetter(cfg.chains);
+    const now = Date.now();
+    const id = `c${now.toString(36)}`;
+    made = { id, letter, name: String(name || "").trim().slice(0, 40) || `체인 ${letter}`, seatIds: ids, enabled: true, createdAt: now, updatedAt: now };
+    cfg.chains[id] = { name: made.name, letter, seatIds: ids, enabled: true, createdAt: now, updatedAt: now };
+    cfg.enabled = true;
+  });
+  return made;
 }

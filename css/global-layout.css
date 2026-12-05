@@ -3675,3 +3675,351 @@ body.page-global-layout .pc-panel .wait-search-row .wait-tool-btn.is-on {
 .pc-canvas .gl-chain-order.gl-chain-head:hover {
   filter: brightness(1.15);
 }
+
+/* ── 밀어내기 교대 설정 창 (간소화) ── */
+.gl-rc-modal .gl-insight-modal__card {
+  width: min(520px, 100%);
+}
+
+.gl-rc-modal .gl-insight-modal__head {
+  gap: 10px;
+}
+
+.gl-rc-modal .gl-insight-modal__title {
+  flex: 1 1 auto;
+}
+
+.gl-rc-help {
+  margin: 0 0 12px;
+  color: #8f9ab0;
+  font-size: 12px;
+}
+
+.gl-rc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.gl-rc-row {
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.gl-rc-row.is-off {
+  opacity: 0.55;
+}
+
+.gl-rc-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.gl-rc-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: #7048e8;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.gl-rc-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #eef3ff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.gl-rc-del {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 14px;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.gl-rc-del:hover {
+  background: rgba(255, 107, 107, 0.18);
+  opacity: 1;
+}
+
+/* 토글 스위치 */
+.gl-rc-switch {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 20px;
+  cursor: pointer;
+}
+
+.gl-rc-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.gl-rc-switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: #3a4252;
+  transition: background 0.15s ease;
+}
+
+.gl-rc-switch span::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+
+.gl-rc-switch input:checked + span {
+  background: #7048e8;
+}
+
+.gl-rc-switch input:checked + span::after {
+  transform: translateX(16px);
+}
+
+.gl-rc-switch--lg {
+  width: 44px;
+  height: 24px;
+}
+
+.gl-rc-switch--lg span {
+  border-radius: 12px;
+}
+
+.gl-rc-switch--lg span::after {
+  width: 20px;
+  height: 20px;
+}
+
+.gl-rc-switch--lg input:checked + span::after {
+  transform: translateX(20px);
+}
+
+/* Seat 칩 — 꾹 눌러 끌면 순서 변경 */
+.gl-rc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.gl-rc-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: #1c2130;
+  color: #eef3ff;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gl-rc-chip.is-head {
+  border-color: #7048e8;
+  background: #2b2152;
+}
+
+.gl-rc-chip.is-rest {
+  padding: 0 10px;
+  cursor: default;
+}
+
+.gl-rc-chip.is-dragging {
+  z-index: 3;
+  cursor: grabbing;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  opacity: 0.9;
+}
+
+.gl-rc-chip.drop-before {
+  box-shadow: -3px 0 0 #9775fa;
+}
+
+.gl-rc-chip.drop-after {
+  box-shadow: 3px 0 0 #9775fa;
+}
+
+.gl-rc-chip-x {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #7f8aa0;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.gl-rc-chip-x:hover {
+  background: rgba(255, 107, 107, 0.25);
+  color: #fff;
+}
+
+.gl-rc-arrow {
+  color: #5f6a80;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.gl-rc-pick-btn {
+  width: 100%;
+  height: 44px;
+  border: 1px dashed rgba(151, 117, 250, 0.6);
+  border-radius: 12px;
+  background: rgba(112, 72, 232, 0.1);
+  color: #d0bfff;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.gl-rc-pick-btn:hover {
+  background: rgba(112, 72, 232, 0.2);
+}
+
+.gl-rc-tip {
+  margin: 8px 0 0;
+  color: #6f7a90;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* ── 배치도에서 선택 모드 ── */
+.gl-pick-bar {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  z-index: 10060;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px 10px 16px;
+  border: 1px solid rgba(151, 117, 250, 0.6);
+  border-radius: 14px;
+  background: #171230;
+  color: #eef3ff;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.gl-pick-bar__title {
+  flex: 0 0 auto;
+  color: #b197fc;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.gl-pick-bar__seq {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.gl-pick-bar__name {
+  width: 220px;
+  max-width: 50vw;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #7048e8;
+  border-radius: 10px;
+  background: #0e0b1e;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  outline: none;
+}
+
+.gl-pick-bar .pill-inline {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+body.gl-chain-picking .pc-canvas .seat-box {
+  cursor: pointer;
+}
+
+body.gl-chain-picking .pc-canvas .seat-box:not(.is-chain-picked) {
+  opacity: 0.7;
+}
+
+body.gl-chain-picking .pc-canvas .seat-box.is-chain-picked {
+  border-color: #9775fa !important;
+  box-shadow: 0 0 0 3px rgba(151, 117, 250, 0.6) !important;
+}
+
+.pc-canvas .gl-pick-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pc-canvas .gl-pick-num {
+  position: absolute;
+  z-index: 9;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: #7048e8;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 24px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}

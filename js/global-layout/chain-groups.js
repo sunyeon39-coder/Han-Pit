@@ -100,6 +100,7 @@ export function renderChainGroups() {
   const chains = Object.entries(cfg.chains || {});
   if (!canManageGlobalLayoutOps() || !chains.length) {
     layer?.remove();
+    afterRender();
     return;
   }
   if (!layer) {
@@ -149,6 +150,20 @@ export function renderChainGroups() {
   }
   const html = parts.join("");
   if (layer.innerHTML !== html) layer.innerHTML = html;
+  afterRender();
+}
+
+/** 배치도에서 선택 모드(rotation-settings.js)가 다시 그릴 때마다 선택 번호를 다시 붙이도록 */
+let afterRenderHook = null;
+export function setChainGroupsAfterRender(fn) {
+  afterRenderHook = typeof fn === "function" ? fn : null;
+}
+function afterRender() {
+  try {
+    afterRenderHook?.();
+  } catch (err) {
+    console.warn("chain groups after-render:", err);
+  }
 }
 
 /** Seat 를 끄는 중 등 — 다음 프레임에 한 번만 다시 그림 */

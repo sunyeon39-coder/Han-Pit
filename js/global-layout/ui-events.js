@@ -931,7 +931,7 @@ export function bindGlobalLayoutEventHandlers() {
         if (r?.error === "already") showToast("이미 같은 체인입니다.", { tone: "warn" });
         else if (r?.seatIds) {
           showToast(
-            `체인 ${r.letter}: ${r.seatIds.map(name).join(" → ")} → 휴식${r.enabledNow ? " (밀어내기 교대 켜짐)" : ""}`,
+            `체인 ${r.letter}${r.reordered ? " 순서 변경" : ""}: ${r.seatIds.map(name).join(" → ")} → 휴식${r.enabledNow ? " (밀어내기 교대 켜짐)" : ""}`,
             { durationMs: 4000 }
           );
         }
