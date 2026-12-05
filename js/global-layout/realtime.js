@@ -66,6 +66,7 @@ import {
 } from "../shared/tournament-waiting-queue.js";
 import { invalidateWaitingPanelFingerprint } from "./panel-ui.js";
 import { watchRemoteStagedSeats } from "./remote-staged-seats.js";
+import { watchRotationChains } from "./rotation-chain.js";
 import { resolveAttendanceWaitingJoinMs } from "../shared/attendance-operational-day.js";
 import { mergeIncomingGlobalWaiting, replaceGlobalWaitingLocal } from "./waiting.js";
 import { dedupeGlobalWaitingRows } from "../shared/tournament-waiting-queue.js";
@@ -135,7 +136,9 @@ function globalSeatsUiFingerprint(seats = []) {
         Number(s?.incomingAt || 0) || 0,
         s?.instantConfirm === true ? 1 : 0,
         String(s?.alertKind || "").trim(),
-        s?.alertActive === true ? 1 : 0
+        s?.alertActive === true ? 1 : 0,
+        // 밀어내기 교대 계획(배치확인 후 기록) — 미리보기 라벨이 바로 바뀌게
+        Number(s?.rotationChain?.plannedAt || 0) || 0
       ].join(":")
     )
     .join("|");
@@ -186,6 +189,10 @@ function disposeGlobalLayoutRealtime() {
   if (GL.stopOperatorStagedWatch) {
     GL.stopOperatorStagedWatch();
     GL.stopOperatorStagedWatch = null;
+  }
+  if (GL.stopRotationChainWatch) {
+    GL.stopRotationChainWatch();
+    GL.stopRotationChainWatch = null;
   }
   if (GL.stopAttendanceWatch) {
     GL.stopAttendanceWatch();
@@ -1148,6 +1155,13 @@ export function bindRealtime() {
       logFirestoreWatchError("operator picks watch error", err);
     }
   );
+
+  // 밀어내기 교대(로테이션 체인) 설정
+  GL.stopRotationChainWatch?.();
+  GL.stopRotationChainWatch = watchRotationChains(GL.tournamentId, () => {
+    invalidateWaitingPanelFingerprint();
+    scheduleGlobalLayoutRealtimeUi({ seats: true, seatPanel: true, waiting: true });
+  });
 
   // 다른 관리자의 "배치확인" 전 임시 배치 표시
   GL.stopOperatorStagedWatch = watchRemoteStagedSeats(GL.tournamentId, () => {

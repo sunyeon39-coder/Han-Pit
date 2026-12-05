@@ -12,6 +12,8 @@ import { waitForSeatMutationIdle } from "./layout-mutation-guard.js";
 import { waitForSerializedGlobalWaitingWrites } from "./global-waiting-write-lock.js";
 import { scheduleGlobalLayoutResyncAfterBatch } from "./realtime.js";
 import { confirmStageAgainstRemote, publishMyStagedSeats } from "./remote-staged-seats.js";
+import { describeChainPlan, planChainForStaging, recordChainPlanAfterConfirm } from "./rotation-chain.js";
+import { showToast } from "../shared/toast.js";
 
 /** 배치확인 일괄 저장 동시 실행 수 — 너무 크면 같은 문서 충돌·재시도가 늘어난다 */
 const BATCH_CONCURRENCY = 6;
@@ -23,6 +25,9 @@ export function stagePendingSeatAssignment(seatId, waiting) {
   // 다른 관리자가 이미 이 Seat / 이 대기자를 임시 배치해 두었으면 먼저 확인
   if (!confirmStageAgainstRemote(sid, waiting)) return false;
   GL.pendingSeatAssignments.set(sid, { waiting, stagedAt: Date.now() });
+  // 밀어내기 교대 체인에 걸리는 Seat 이면 누가 어디로 밀리는지 바로 알려 준다
+  const chainPlan = planChainForStaging(sid);
+  if (chainPlan) showToast(`로테이션: ${describeChainPlan(chainPlan)}`, { durationMs: 5000 });
   GL.selectedWaitingId = "";
   applyOptimisticMyWaitingPick("");
   publishMyStagedSeats();
@@ -62,6 +67,11 @@ export function hasPendingSeatAssignments() {
 export async function confirmAllPendingSeatAssignments({ immediate = false } = {}) {
   const entries = [...GL.pendingSeatAssignments.entries()];
   const now = Date.now();
+  // 밀어내기 교대 체인 머리 Seat — 즉시확인이어도 일반 예약으로 저장한 뒤 체인 계획에서 예약 시각을
+  // 앞당긴다(서버가 체인 전체를 한 번에 확정). 낙관적 반영도 예약 형태로 해야 기존 딜러가 대기로
+  // 잘못 보이지 않는다.
+  const chainHeads = new Set(entries.filter(([sid]) => planChainForStaging(sid)).map(([sid]) => sid));
+  const immediateFor = (sid) => immediate && !chainHeads.has(sid);
 
   // 실패한 항목의 낙관적 화면 반영을 되돌리기 위한 배치 시작 전 스냅샷.
   // (assignSelectedWaitingToSeat 은 skipOptimistic:true 일 때 자기 롤백을 하지 않으므로
@@ -78,7 +88,7 @@ export async function confirmAllPendingSeatAssignments({ immediate = false } = {
   for (const [seatId, pending] of entries) {
     const seat = GL.globalSeats.find((s) => String(s?.seatId || "").trim() === seatId);
     if (!seat) continue;
-    applyOptimisticAssign({ targetSeatId: seatId, waiting: pending.waiting, seat, now, immediate });
+    applyOptimisticAssign({ targetSeatId: seatId, waiting: pending.waiting, seat, now, immediate: immediateFor(seatId) });
     // immediate("즉시확인")는 확정을 기다리는 흰색 "배치 대기 중" 표시를 거칠 이유가 없다 —
     // 낙관적 반영이 이미 최종 상태이므로 여기서 바로 지워 그 프레임부터 실제 좌석으로 보이게 한다.
     if (immediate) GL.pendingSeatAssignments.delete(seatId);
@@ -122,11 +132,20 @@ export async function confirmAllPendingSeatAssignments({ immediate = false } = {
               // 제대로 찾아 지울 수 있다(안 그러면 문서가 안 지워진 채 대기열에 잔상으로 남는다).
               await assignSelectedWaitingToSeat(seatId, pending.waiting, now, {
                 skipOptimistic: true,
-                immediate,
+                immediate: immediateFor(seatId),
                 batchParallel: true,
                 waitingSnapshot: preBatchSnapshot?.globalWaiting
               });
               doneSeatIds.add(seatId);
+              if (chainHeads.has(seatId)) {
+                try {
+                  await recordChainPlanAfterConfirm(seatId, { immediate });
+                } catch (chainErr) {
+                  // 계획 기록이 실패하면 일반 교대(기존 딜러 → 대기)로 확정된다 — 알려만 준다
+                  console.error("recordChainPlanAfterConfirm:", seatId, chainErr);
+                  showToast("로테이션 계획 저장 실패 — 이 Seat 은 일반 교대로 처리됩니다.", { tone: "warn" });
+                }
+              }
             } catch (err) {
               const msg = String(err?.message || "").trim();
               if (msg === "same_person_noop") {
@@ -176,7 +195,7 @@ export async function confirmAllPendingSeatAssignments({ immediate = false } = {
       if (failedSeatIds.has(seatId)) continue;
       const seat = GL.globalSeats.find((s) => String(s?.seatId || "").trim() === seatId);
       if (!seat) continue;
-      applyOptimisticAssign({ targetSeatId: seatId, waiting: pending.waiting, seat, now, immediate });
+      applyOptimisticAssign({ targetSeatId: seatId, waiting: pending.waiting, seat, now, immediate: immediateFor(seatId) });
     }
     flushOptimisticGlobalLayoutUi();
   }

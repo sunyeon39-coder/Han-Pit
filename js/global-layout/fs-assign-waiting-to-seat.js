@@ -1175,6 +1175,16 @@ export async function cancelIncomingSeatSwap(seatId = "") {
     GL.seatMutationInFlight = false;
   }
 
+  // 밀어내기 교대 계획이 있었으면 지우고, 미리 "이동" 알림을 받은 딜러들 알림을 원래 자리로
+  if (seat?.rotationChain) {
+    try {
+      const { clearChainPlanOnCancel } = await import("./rotation-chain.js");
+      await clearChainPlanOnCancel(seat);
+    } catch (err) {
+      console.warn("clearChainPlanOnCancel:", err);
+    }
+  }
+
   if (cancelLogMeta) {
     logGlobalLayoutAttendance({
       uid: cancelLogMeta.uid,

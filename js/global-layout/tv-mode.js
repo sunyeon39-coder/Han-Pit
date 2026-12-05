@@ -12,6 +12,7 @@ import { GL } from "./state.js";
 import { escapeHtml, isEmptyPerson, seatCanvasDigitsOnly, getGlobalSeatSeatedAtMs, isPersonInPostSwapGrace, toMillis } from "./utils.js";
 import { getCurrentTournamentWaiting, partitionWaitingForMobileDisplay, getWaitingDisplayStartMs } from "./waiting.js";
 import { SEAT_SWAP_REVEAL_DELAY_MS, SEAT_SWAP_SETTLE_MS } from "../shared/seat-notification-push.js";
+import { listChainPreviews } from "./rotation-chain.js";
 
 const MIN = 60 * 1000;
 let root = null;
@@ -69,6 +70,17 @@ function computeUpcoming(seats, now) {
     if (!seatedAt || elapsed < SEAT_SWAP_REVEAL_DELAY_MS || elapsed >= SEAT_SWAP_SETTLE_MS) continue;
     out.push({ seat: seatLabel(s), next: person, prev: "", remainMs: seatedAt + SEAT_SWAP_SETTLE_MS - now });
   }
+  // 밀어내기 교대 — 머리 Seat 교대가 공개된 뒤부터 뒤로 밀리는 이동과 휴식도 같이 보여준다
+  for (const p of listChainPreviews({ includePending: false })) {
+    const elapsed = now - p.incomingAt;
+    if (!p.incomingAt || elapsed < SEAT_SWAP_REVEAL_DELAY_MS) continue;
+    const remainMs = Math.max(0, p.incomingAt + SEAT_SWAP_SETTLE_MS - now);
+    for (const m of p.moves) {
+      const prev = String(m.seat?.person || "").trim();
+      out.push({ seat: seatLabel(m.seat), next: m.name, prev: isEmptyPerson(prev) ? "" : prev, remainMs });
+    }
+    if (p.rest) out.push({ seat: "휴식", next: "휴식", prev: p.rest.name, remainMs, isRest: true });
+  }
   return out.sort((a, b) => a.remainMs - b.remainMs);
 }
 
@@ -93,7 +105,7 @@ function render() {
     ? upcoming
         .map(
           (u) => `
-        <li class="gl-tv-up">
+        <li class="gl-tv-up ${u.isRest ? "is-rest" : ""}">
           <span class="gl-tv-up__seat">${escapeHtml(u.seat)}</span>
           <span class="gl-tv-up__prev ${u.prev ? "" : "is-empty"}">${u.prev ? escapeHtml(u.prev) : "빈 자리"}</span>
           <span class="gl-tv-up__arrow" aria-hidden="true">→</span>

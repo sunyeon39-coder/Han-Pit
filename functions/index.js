@@ -508,6 +508,89 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
     // 같은 시각으로 미리 계산해 보여주므로 확정 순간 시간이 튀지 않는다.
     const now = Math.min(Date.now(), incomingAtMs + SEAT_SWAP_SETTLE_MS);
 
+    // ── 밀어내기 교대(로테이션 체인) ──────────────────────────────────────────────
+    // 배치확인 때 클라이언트가 이 좌석에 rotationChain(뒤로 밀릴 좌석 순서)을 남겼으면, 이 좌석의
+    // 기존 점유자는 대기로 가지 않고 다음 좌석으로, 그 좌석 점유자는 그다음으로… 밀리고, 끝에서
+    // 밀려난 사람만 대기(휴식)로 간다. 빈 좌석을 만나면 거기서 멈춘다. 모든 이동을 이 트랜잭션
+    // 하나로 처리해 좌석별 확정 순서가 꼬여 사람이 대기로 잘못 빠지는 일이 없게 한다.
+    // 계획은 "지금 이 예약"(incomingAt·incomingPerson 이 같은)에만 적용한다 — 취소·비우기 등으로
+    // 남은 예전 계획이 다음 교대에 잘못 붙지 않게.
+    const rc = fresh.rotationChain && typeof fresh.rotationChain === "object" ? fresh.rotationChain : null;
+    const chainSeatDefs =
+      rc &&
+      Number(rc.forIncomingAt) === incomingAtMs &&
+      String(rc.forIncomingName || "").trim() === incomingName &&
+      Array.isArray(rc.seats)
+        ? rc.seats
+            .map((x) => ({
+              path: String((x && x.path) || "").trim(),
+              seatId: String((x && x.seatId) || "").trim()
+            }))
+            .filter((x) => x.path.startsWith(`tournaments/${tournamentId}/global_seats/`) && x.path !== seatRef.path)
+            .slice(0, 30)
+        : [];
+    const useChain = chainSeatDefs.length > 0 && !!prevName && prevName !== "비어있음";
+    const chainSeatWrites = [];
+    const chainMoved = [];
+    let chainRest = null;
+    if (useChain) {
+      const chainSnaps = await Promise.all(chainSeatDefs.map((x) => tx.get(db.doc(x.path))));
+      let carry = {name: prevName, uid: prevUid, email: prevEmail};
+      for (let ci = 0; ci < chainSnaps.length; ci += 1) {
+        const snap = chainSnaps[ci];
+        if (!carry) break;
+        if (!snap.exists) break; // 좌석이 삭제됐으면 거기서 끝 → 남은 사람은 휴식
+        const d = snap.data() || {};
+        // 그 좌석에 따로 교대 예약이 걸려 있으면 덮어쓰지 않고 거기서 끝낸다
+        if (String(d.incomingPerson || "").trim()) break;
+        const occName = String(d.person || "").trim();
+        const occEmpty = !occName || occName === "비어있음";
+        const hist = Array.isArray(d.seatHistory) ? d.seatHistory.filter(Boolean) : [];
+        if (!occEmpty) {
+          hist.push({
+            person: occName,
+            personUid: String(d.personUid || "").trim(),
+            personEmail: String(d.personEmail || "").trim(),
+            seatedAt: Number(d.seatedAt) || now,
+            leftAt: now,
+            reason: "replace"
+          });
+        }
+        chainSeatWrites.push({
+          ref: snap.ref,
+          data: {
+            person: carry.name,
+            personUid: carry.uid,
+            personEmail: carry.email,
+            seatedAt: now,
+            status: "occupied",
+            // 이동은 5분 공개 알림으로 이미 알렸다 — 확정 후 다시 강조/알림하지 않게 정착 상태로
+            instantConfirm: true,
+            seatHistory: hist.length <= 40 ? hist : hist.slice(hist.length - 40),
+            updatedAt: now
+          }
+        });
+        chainMoved.push({
+          ...carry,
+          seatId: chainSeatDefs[ci].seatId || String(d.seatId || snap.id || "").trim(),
+          seatLabel: String(d.label || d.no || "").trim(),
+          eventId: String(d.currentEventId || d.mappedEventId || "").trim(),
+          boxId: String(d.boxId || "").trim()
+        });
+        carry = occEmpty ? null : {
+          name: occName,
+          uid: String(d.personUid || "").trim(),
+          email: String(d.personEmail || "").trim()
+        };
+      }
+      chainRest = carry;
+    }
+    // 이동한 사람의 알림 문서 — 배치확인 때 미리 보낸 "이동" 알림의 좌석과 실제 도착 좌석이
+    // 다르면(그사이 좌석 상태가 바뀐 경우) 새로 알린다. (트랜잭션은 읽기를 쓰기보다 먼저 해야 한다)
+    const movedNotifySnaps = await Promise.all(
+      chainMoved.map((m) => (m.uid ? tx.get(db.doc(`layout_notifications/${m.uid}`)) : Promise.resolve(null)))
+    );
+
     // 클라이언트(seat-history.js)와 동일한 형태로 "교체" 이력을 남긴다 — 배치 이력 보기에
     // 스왑이 빠지지 않게.
     const seatHistory = Array.isArray(fresh.seatHistory) ? fresh.seatHistory.filter(Boolean) : [];
@@ -543,11 +626,81 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
         incomingPersonUid: FieldValue.delete(),
         incomingPersonEmail: FieldValue.delete(),
         incomingAt: FieldValue.delete(),
+        rotationChain: FieldValue.delete(),
         seatHistory: cappedHistory,
         updatedAt: now
       },
       {merge: true}
     );
+
+    if (useChain) {
+      for (const w of chainSeatWrites) tx.set(w.ref, w.data, {merge: true});
+      chainMoved.forEach((m, i) => {
+        if (!m.uid) return;
+        tx.set(
+          db.doc(`dealer_attendance/${tournamentId}__${m.uid}`),
+          {uid: m.uid, email: m.email, name: m.name, tournamentId, status: "assigned", statusChangedAt: now, updatedAt: now},
+          {merge: true}
+        );
+        const cur = movedNotifySnaps[i] && movedNotifySnaps[i].exists ? movedNotifySnaps[i].data() || {} : {};
+        const alreadyToldThisSeat =
+          String(cur.type || "") === "seat_assigned" && String(cur.seatId || "").trim() === m.seatId;
+        if (!alreadyToldThisSeat) {
+          tx.set(
+            db.doc(`layout_notifications/${m.uid}`),
+            {
+              type: "seat_assigned",
+              acknowledged: false,
+              seatChanged: true,
+              tournamentId,
+              eventId: m.eventId,
+              boxId: m.boxId,
+              seatId: m.seatId,
+              seatLabel: m.seatLabel,
+              createdAt: now,
+              notifyAt: now,
+              supersededAt: now,
+              fcmSeatNotifyDedupKey: "",
+              fcmSeatNotifySending: "",
+              updatedAt: now
+            },
+            {merge: true}
+          );
+        }
+      });
+      if (chainRest) {
+        // 끝에서 밀려난 사람 → 대기(휴식)
+        const restDocId = chainRest.uid ? `w_${chainRest.uid}` : manualWaitingIdForName(chainRest.name);
+        tx.set(
+          db.doc(`tournaments/${tournamentId}/global_waiting/${restDocId}`),
+          {
+            id: restDocId,
+            uid: chainRest.uid,
+            email: chainRest.email,
+            name: chainRest.name,
+            tournamentId,
+            joinedAt: now,
+            createdAt: now,
+            carryOverConfirmAt: null,
+            source: "rotation_chain_rest"
+          },
+          {merge: true}
+        );
+        if (chainRest.uid) {
+          tx.set(
+            db.doc(`dealer_attendance/${tournamentId}__${chainRest.uid}`),
+            {uid: chainRest.uid, email: chainRest.email, name: chainRest.name, tournamentId, status: "waiting", statusChangedAt: now, updatedAt: now},
+            {merge: true}
+          );
+          tx.set(
+            db.doc(`layout_notifications/${chainRest.uid}`),
+            {type: "seat_cleared", acknowledged: true, updatedAt: now},
+            {merge: true}
+          );
+        }
+      }
+      console.info("[finalizeIncomingSeatSwaps] rotation chain", seatRef.path, "moved", chainMoved.length, "rest", chainRest ? chainRest.name : "-");
+    }
 
     if (incomingUid) {
       tx.set(
@@ -565,7 +718,7 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
       );
     }
 
-    if (prevName && prevName !== "비어있음") {
+    if (!useChain && prevName && prevName !== "비어있음") {
       if (!prevHasOtherSeat) {
         const waitingDocId = prevUid ? `w_${prevUid}` : manualWaitingIdForName(prevName);
         tx.set(

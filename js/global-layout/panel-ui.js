@@ -35,6 +35,7 @@ import {
   getCurrentTournamentWaiting,
   partitionWaitingForMobileDisplay
 } from "./waiting.js";
+import { chainPreviewLabelForSeat, listChainPreviews, getRotationConfig } from "./rotation-chain.js";
 import {
   buildOperatorLegendHtml,
   buildWaitingPickBadgesHtml,
@@ -109,6 +110,13 @@ function canDragWaitingRows() {
   }
 }
 
+function rotationConfigFingerprint() {
+  const c = getRotationConfig();
+  return `${c.enabled ? 1 : 0}:${Object.entries(c.chains || {})
+    .map(([id, ch]) => `${id}=${ch?.enabled === false ? 0 : 1}/${(ch?.seatIds || []).join(",")}`)
+    .join(";")}`;
+}
+
 export function invalidateWaitingPanelFingerprint() {
   GL._waitingPanelFp = null;
 }
@@ -123,9 +131,9 @@ function seatPanelFingerprint(seats = []) {
       const selected = GL.selectedSeatIds.has(getGlobalSeatRowKey(s)) ? 1 : 0;
       // 스왑(incomingPerson)만 새로 생기는 변화는 person/status가 그대로라 이 필드들
       // 만으로는 안 잡힌다 — 캔버스 fingerprint와 같은 이유로 여기도 포함시킨다.
-      return `${sid}|${String(s.person || "").trim()}|${occupied ? 1 : 0}|${selected}|${String(s.label ?? s.no ?? "")}|${String(s.incomingPerson || "").trim()}|${Number(s.incomingAt || 0) || 0}|${s.instantConfirm === true ? 1 : 0}`;
+      return `${sid}|${String(s.person || "").trim()}|${occupied ? 1 : 0}|${selected}|${String(s.label ?? s.no ?? "")}|${String(s.incomingPerson || "").trim()}|${Number(s.incomingAt || 0) || 0}|${s.instantConfirm === true ? 1 : 0}|${Number(s.rotationChain?.plannedAt || 0) || 0}`;
     })
-    .join(";")}`;
+    .join(";")}|RC:${rotationConfigFingerprint()}`;
 }
 
 /** 대기 행 "OOO 배치중" 배지 — 이름만 말줄임, "배치"는 항상 보이게 (전체 문구는 title) */
@@ -140,6 +148,24 @@ function buildRemoteStagedWaitBadgeHtml(list = []) {
   });
   // title 은 줄이지 않은 원래 라벨로
   return html.replace(/title="[^"]*"/, `title="${escapeHtml(remoteStagedLabel(list))}"`);
+}
+
+/** 밀어내기 교대 미리보기 — 한 번 그릴 때(같은 마이크로태스크) 한 번만 계산 */
+let chainPreviewMemo = null;
+function chainPreviewsForRender() {
+  if (!chainPreviewMemo) {
+    chainPreviewMemo = canManageGlobalLayoutOps() ? listChainPreviews() : [];
+    queueMicrotask(() => {
+      chainPreviewMemo = null;
+    });
+  }
+  return chainPreviewMemo;
+}
+
+function chainPreviewHtml(seatId, tag = "div") {
+  const p = chainPreviewLabelForSeat(seatId, chainPreviewsForRender());
+  if (!p) return "";
+  return `<${tag} class="seat-chain-stage ${p.kind === "planned" ? "is-planned" : ""}" title="밀어내기 교대 ${p.kind === "planned" ? "확정 대기" : "임시 배치"}">${escapeHtml(p.text)}</${tag}>`;
 }
 
 function buildGlobalSeatBoxState(s, idx, paletteMap) {
@@ -212,6 +238,7 @@ function buildGlobalSeatBoxState(s, idx, paletteMap) {
         <div class="seat-title">SEAT ${escapeHtml(canvasLabel)}</div>
         <div class="${personClass}">${escapeHtml(name)}</div>
         ${remote ? `<div class="seat-remote-stage" style="--op-color:${escapeHtml(remote.color)}">${escapeHtml(remoteLabel)}</div>` : ""}
+        ${remote ? "" : chainPreviewHtml(seatId)}
       `
   };
 }
@@ -617,6 +644,7 @@ export function renderWaiting(_waiting) {
       ${canManageGlobalLayoutOps()
         ? `<button id="openRotationSuggestBtn" class="pill-inline wait-tool-btn" type="button" title="빈 Seat·오래 앉은 Seat 에 오래 기다린 대기자 짝짓기">교대 추천</button>
            <button id="openWorkSummaryBtn" class="pill-inline wait-tool-btn" type="button" title="오늘 사람별 근무 시간·배치 횟수 · 엑셀 내보내기">근무 요약</button>
+           <button id="openRotationSettingsBtn" class="pill-inline wait-tool-btn ${getRotationConfig().enabled ? "is-on" : ""}" type="button" title="밀어내기 교대(로테이션 체인) 설정">로테이션</button>
            <button id="openTvModeBtn" class="pill-inline wait-tool-btn" type="button" title="대기실 모니터용 전체 화면 (주소 끝에 ?tv=1 을 붙여 바로 열 수도 있음)">TV</button>`
         : ""}
     </div>
@@ -770,7 +798,7 @@ export function renderSeatPanel() {
           <div class="seat-manage-namewrap seat-manage-namewrap--with-num">
             <span class="seat-manage-num">${escapeHtml(seatCanvasDigitsOnly(s.label, s.no))}</span>
             <div class="seat-manage-namecol">
-              <span class="seat-manage-name ${occupied || pending || remote ? "" : "is-empty"} ${isSelf ? "is-self" : ""}">${escapeHtml(name)}</span>${remote ? `<span class="seat-remote-stage" style="--op-color:${escapeHtml(remote.color)}">${escapeHtml(remoteLabel)}</span>` : ""}
+              <span class="seat-manage-name ${occupied || pending || remote ? "" : "is-empty"} ${isSelf ? "is-self" : ""}">${escapeHtml(name)}</span>${remote ? `<span class="seat-remote-stage" style="--op-color:${escapeHtml(remote.color)}">${escapeHtml(remoteLabel)}</span>` : chainPreviewHtml(seatId, "span")}
               ${ebMeta ? `<span class="seat-manage-eb-meta muted">${escapeHtml(ebMeta)}</span>` : ""}
             </div>
           </div>

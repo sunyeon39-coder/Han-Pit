@@ -3321,3 +3321,168 @@ body.gl-tv-open {
 .gl-tv__count:empty {
   display: none;
 }
+
+/* 밀어내기 교대 미리보기 라벨 (js/global-layout/rotation-chain.js) — 관리자 화면 */
+.pc-canvas .seat-box .seat-chain-stage {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  transform: translateX(-50%);
+  z-index: 3;
+  max-width: 160%;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #7048e8;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.pc-canvas .seat-box .seat-chain-stage:not(.is-planned) {
+  background: repeating-linear-gradient(135deg, #7048e8 0 6px, #5f3dc4 6px 12px);
+}
+
+.seat-manage-row .seat-chain-stage {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0 6px;
+  min-height: 16px;
+  border-radius: 6px;
+  background: #7048e8;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+body.page-global-layout .pc-panel .wait-search-row .wait-tool-btn.is-on {
+  border-color: #9775fa;
+  color: #d0bfff;
+}
+
+/* TV: 체인 끝에서 휴식으로 가는 줄 */
+.gl-tv-up.is-rest .gl-tv-up__seat {
+  color: #9aa6bb;
+}
+
+.gl-tv-up.is-rest .gl-tv-up__next {
+  color: #8ce99a;
+}
+
+/* 로테이션 설정 창 */
+.gl-rot-cfg-master {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 10px;
+  padding: 12px;
+  border: 1px solid rgba(151, 117, 250, 0.45);
+  border-radius: 12px;
+  background: rgba(112, 72, 232, 0.1);
+  cursor: pointer;
+}
+
+.gl-rot-cfg-master input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: #9775fa;
+}
+
+.gl-rot-cfg-master span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gl-rot-cfg-master small {
+  color: #9aa6bb;
+  font-size: 12px;
+}
+
+.gl-rot-cfg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.gl-rot-cfg-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.gl-rot-cfg-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: #9775fa;
+}
+
+.gl-rot-cfg-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gl-rot-cfg-main span {
+  color: #cfd6e4;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.gl-rot-cfg-add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+}
+
+.gl-rot-cfg-add-row {
+  display: flex;
+  gap: 8px;
+}
+
+.gl-rot-cfg-add input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #eef3ff;
+  font-size: 14px;
+}
+
+.gl-rot-cfg-add .pill-inline {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.gl-rot-cfg-err {
+  margin: 0;
+  min-height: 1em;
+  color: #ff8a65;
+  font-size: 12px;
+  font-weight: 700;
+}
