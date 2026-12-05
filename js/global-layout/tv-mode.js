@@ -87,13 +87,17 @@ function render() {
     <span><b>${seats.length - occupied}</b> 빈 Seat</span>
     <span><b>${waiting.length}</b> 대기</span>`;
 
+  root.querySelector('[data-tv-count="up"]').textContent = upcoming.length ? String(upcoming.length) : "";
+  root.querySelector('[data-tv-count="wait"]').textContent = waiting.length ? String(waiting.length) : "";
   root.querySelector(".gl-tv__upcoming").innerHTML = upcoming.length
     ? upcoming
         .map(
           (u) => `
         <li class="gl-tv-up">
           <span class="gl-tv-up__seat">${escapeHtml(u.seat)}</span>
-          <span class="gl-tv-up__names"><small class="gl-tv-up__prev">${u.prev ? escapeHtml(u.prev) : "빈 자리"}</small><span class="gl-tv-up__arrow" aria-hidden="true">→</span><b class="gl-tv-up__next">${escapeHtml(u.next)}</b></span>
+          <span class="gl-tv-up__prev ${u.prev ? "" : "is-empty"}">${u.prev ? escapeHtml(u.prev) : "빈 자리"}</span>
+          <span class="gl-tv-up__arrow" aria-hidden="true">→</span>
+          <b class="gl-tv-up__next">${escapeHtml(u.next)}</b>
           <span class="gl-tv-up__time">${escapeHtml(fmtMinSec(u.remainMs))}</span>
         </li>`
         )
@@ -112,6 +116,64 @@ function render() {
         )
         .join("")
     : `<li class="gl-tv-empty">대기자가 없습니다</li>`;
+
+  // 두 칸 너비를 개수에 맞게 나누고(많은 쪽을 넓게), 각 목록을 화면 안에 전부 들어가게 맞춘다
+  const upFr = upcoming.length && waiting.length
+    ? Math.min(2.6, Math.max(0.6, Math.sqrt(upcoming.length / waiting.length)))
+    : upcoming.length
+      ? 2.6
+      : waiting.length
+        ? 0.6
+        : 1;
+  root.style.setProperty("--tv-split", `minmax(0, ${upFr.toFixed(2)}fr) minmax(0, 1fr)`);
+  fitList(root.querySelector(".gl-tv__upcoming"));
+  fitList(root.querySelector(".gl-tv__waiting"));
+}
+
+/**
+ * 목록이 칸 높이를 넘지 않게 — 항목 수가 적으면 크게, 많으면 글자를 줄이고 2~3열로 나눈다.
+ * 모든 크기·여백이 em 단위라 글자 크기(scale) 하나로 행 높이까지 같이 줄어든다.
+ * 세로 순서(1열 위→아래, 다음 열)로 채워 읽는 순서가 자연스럽다.
+ */
+const FIT_STEPS = [
+  // [열 수, 시작 배율, 최소 배율]
+  [1, 1.5, 0.8],
+  [2, 1.1, 0.62],
+  [3, 0.9, 0.5],
+  [4, 0.75, 0.4]
+];
+
+/** 칸을 넘치거나, 이름(교대 들어가는 사람·지금 근무자·대기자)이 "…"로 잘리면 넘친 것으로 본다 */
+function overflows(el) {
+  if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) return true;
+  for (const name of el.querySelectorAll(".gl-tv-up__next, .gl-tv-up__prev, .gl-tv-w__name")) {
+    if (name.scrollWidth > name.clientWidth + 1) return true;
+  }
+  return false;
+}
+
+function fitList(list) {
+  if (!list) return;
+  const n = list.children.length;
+  const apply = (cols, scale) => {
+    list.style.setProperty("--cols", String(cols));
+    list.style.setProperty("--rows", String(Math.max(1, Math.ceil(n / cols))));
+    list.style.fontSize = `${scale}em`;
+  };
+  if (!n || list.firstElementChild?.classList.contains("gl-tv-empty")) {
+    apply(1, 1);
+    return;
+  }
+  for (const [cols, start, min] of FIT_STEPS) {
+    if (cols > 1 && n < cols * 2) continue; // 열을 나눌 만큼 많지 않으면 건너뜀
+    for (let scale = start; scale >= min - 1e-9; scale -= 0.05) {
+      apply(cols, Number(scale.toFixed(2)));
+      if (!overflows(list)) return;
+    }
+  }
+  // 그래도 넘치면 가장 촘촘한 설정으로 둔다
+  const [cols, , min] = FIT_STEPS[FIT_STEPS.length - 1];
+  apply(cols, min);
 }
 
 function showChrome() {
@@ -163,11 +225,11 @@ export function openTvMode() {
     </header>
     <main class="gl-tv__grid">
       <section class="gl-tv__col">
-        <h2 class="gl-tv__h">다음 교대</h2>
+        <h2 class="gl-tv__h">다음 교대 <span class="gl-tv__count" data-tv-count="up"></span></h2>
         <ul class="gl-tv__upcoming"></ul>
       </section>
       <section class="gl-tv__col">
-        <h2 class="gl-tv__h">대기 순서</h2>
+        <h2 class="gl-tv__h">대기 순서 <span class="gl-tv__count" data-tv-count="wait"></span></h2>
         <ol class="gl-tv__waiting"></ol>
       </section>
     </main>`;
@@ -180,6 +242,7 @@ export function openTvMode() {
     }
   });
   root.addEventListener("pointermove", showChrome);
+  window.addEventListener("resize", render);
   document.body.appendChild(root);
   document.body.classList.add("gl-tv-open");
   document.addEventListener("keydown", onKeydown, true);
@@ -197,6 +260,7 @@ export function closeTvMode() {
   if (hideChromeTimer) clearTimeout(hideChromeTimer);
   hideChromeTimer = 0;
   if (document.fullscreenElement) void document.exitFullscreen?.().catch?.(() => {});
+  window.removeEventListener("resize", render);
   root.remove();
   root = null;
   document.body.classList.remove("gl-tv-open");

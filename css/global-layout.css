@@ -3144,28 +3144,35 @@ body.gl-tv-open {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2.5vw;
+  /* 교대가 많으면 왼쪽 칸이 넓어진다 (tv-mode.js 가 --tv-split 계산, 예: "1.4fr 1fr") */
+  grid-template-columns: var(--tv-split, 1fr 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 2vw;
 }
 
 .gl-tv__col {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
-  padding: 2.2vh 1.6vw;
+  padding: 2vh 1.4vw;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 20px;
   background: rgba(255, 255, 255, 0.03);
 }
 
 .gl-tv__h {
-  margin: 0 0 1.4vh;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  margin: 0 0 1.2vh;
   color: #3ddbc4;
   font-size: 1.15em;
   font-weight: 800;
   letter-spacing: 0.04em;
 }
 
+/* 목록: 세로로 채우고 넘치면 열을 늘린다 (--cols/--rows, font-size 배율은 tv-mode.js fitList) */
 .gl-tv__upcoming,
 .gl-tv__waiting {
   flex: 1 1 auto;
@@ -3174,76 +3181,81 @@ body.gl-tv-open {
   padding: 0;
   list-style: none;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 1vh;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows, 1), max-content);
+  align-content: start;
+  gap: 0.35em 0.6em;
 }
 
 .gl-tv-up,
 .gl-tv-w {
-  display: flex;
+  display: grid;
   align-items: center;
-  gap: 1.2vw;
-  padding: 1.1vh 1.2vw;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.04);
+  column-gap: 0.55em;
+  min-width: 0;
+  padding: 0.42em 0.7em;
+  border-radius: 0.55em;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* SEAT | 지금 근무(나감) | → | 교대 들어감 | 남은 시간 — 칸 폭 고정으로 모든 줄이 세로 정렬 */
+.gl-tv-up {
+  grid-template-columns: 4.7em minmax(0, 4.4em) 1em minmax(max-content, 1fr) auto;
 }
 
 .gl-tv-up__seat {
-  flex: 0 0 auto;
   color: #ffd43b;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-}
-
-.gl-tv-up__names {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 0.7em;
-  overflow: hidden;
   white-space: nowrap;
 }
 
-.gl-tv-up__names b {
-  font-size: 1.25em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* 왼쪽 = 지금 근무 중(나가는 사람, 회색) → 오른쪽 = 교대 들어가는 사람(크게) */
-.gl-tv-up__names .gl-tv-up__prev {
-  /* 고정 폭 — 이름 길이가 달라도 화살표·들어가는 사람 이름이 세로로 줄 맞게 */
-  flex: 0 0 4.6em;
+.gl-tv-up__prev {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
   color: #8f9ab0;
-  font-size: 0.95em;
+  font-size: 0.85em;
   font-weight: 700;
 }
 
-.gl-tv-up__arrow {
-  flex: 0 0 auto;
-  color: #3ddbc4;
-  font-weight: 900;
+.gl-tv-up__prev.is-empty {
+  color: #5f6a80;
 }
 
-.gl-tv-up__names .gl-tv-up__next {
-  flex: 0 1 auto;
+.gl-tv-up__arrow {
+  color: #3ddbc4;
+  font-weight: 900;
+  text-align: center;
+}
+
+.gl-tv-up__next {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.2em;
+  font-weight: 800;
+  color: #fff;
 }
 
 .gl-tv-up__time {
-  flex: 0 0 auto;
   color: #ff8a65;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gl-tv-w {
+  grid-template-columns: 1.8em minmax(0, 1fr) auto;
 }
 
 .gl-tv-w__n {
-  flex: 0 0 2em;
-  height: 2em;
+  width: 1.8em;
+  height: 1.8em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3264,20 +3276,19 @@ body.gl-tv-open {
 }
 
 .gl-tv-w__name {
-  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 1.2em;
+  font-size: 1.15em;
   font-weight: 800;
 }
 
 .gl-tv-w__time {
-  flex: 0 0 auto;
   color: #aab4c8;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .gl-tv-empty {
@@ -3293,6 +3304,20 @@ body.gl-tv-open {
   }
 
   .gl-tv__grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--tv-split, 1fr 1fr);
   }
+}
+
+.gl-tv__count {
+  padding: 0 0.45em;
+  border-radius: 0.5em;
+  background: rgba(61, 219, 196, 0.16);
+  color: #3ddbc4;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+}
+
+.gl-tv__count:empty {
+  display: none;
 }
