@@ -59,11 +59,13 @@ body.page-global-layout.has-topic-bar #app {
   text-shadow: none;
 }
 
+/* 이력(시계) 버튼 — 예전엔 카드 안 오른쪽 위에 있어 "SEAT 29" 글자를 덮었다.
+   카드 모서리 바깥으로 빼고, 마우스가 있는 기기에선 카드에 올렸을 때만 보인다. */
 .pc-canvas .seat-box .seat-history-btn {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  z-index: 3;
+  top: -8px;
+  right: -8px;
+  z-index: 4;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -71,14 +73,37 @@ body.page-global-layout.has-topic-bar #app {
   height: 20px;
   padding: 0;
   margin: 0;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 6px;
-  background: rgba(8, 14, 28, 0.55);
-  color: rgba(238, 242, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: rgba(8, 14, 28, 0.92);
+  color: rgba(238, 242, 255, 0.85);
   cursor: pointer;
   touch-action: manipulation;
-  opacity: 0.62;
+  opacity: 0.55;
   transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.pc-canvas .seat-box .seat-history-btn svg {
+  width: 11px;
+  height: 11px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pc-canvas .seat-box .seat-history-btn {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* 카드가 backdrop-filter 로 자기 쌓임 맥락을 만들어, 모서리 버튼이 옆 카드에 가려지지 않게 올린다 */
+  .pc-canvas .seat-box:hover {
+    z-index: 6;
+  }
+
+  .pc-canvas .seat-box:hover .seat-history-btn,
+  .pc-canvas .seat-box:focus-within .seat-history-btn {
+    opacity: 0.9;
+    pointer-events: auto;
+  }
 }
 
 .pc-canvas .seat-box .seat-history-btn:hover,
@@ -713,10 +738,36 @@ body.page-global-layout .pc-panel .wait-tab-row {
   margin-bottom: 10px;
 }
 
-/* 배치확인/즉시확인 — 대기/BLOCK 탭과 같은 줄이 아니라 그 아래 한 줄로 내려서 보여준다 */
-body.page-global-layout .pc-panel .wait-tab-row #waitConfirmAssignBtn,
-body.page-global-layout .pc-panel .wait-tab-row #waitConfirmAssignNowBtn {
-  flex-basis: calc(50% - 2px);
+/* 배치확인/즉시확인 — 탭 줄이 아니라 대기 목록 아래 고정 줄 (임시 배치가 있을 때만 보임) */
+body.page-global-layout .pc-panel .wait-action-bar {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  padding: 8px 0 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+body.page-global-layout .pc-panel .wait-action-bar.is-empty {
+  display: none;
+}
+
+body.page-global-layout .pc-panel .wait-action-bar .pill-inline {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 40px;
+  margin: 0;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.page-global-layout .pc-panel .wait-action-bar #waitConfirmAssignBtn {
+  flex-grow: 2;
 }
 
 body.page-global-layout .pc-panel .wait-tab-row .pill-inline {
@@ -1723,8 +1774,17 @@ body.page-global-layout .pc-panel .wait-panel-row .wait-pick-badges {
   align-items: center;
   gap: 4px;
   margin-top: 0;
-  flex: 0 0 auto;
-  flex-shrink: 0;
+  /* 공간이 모자라면 배지가 줄어들고(이름만 말줄임), 행 밖으로 잘리지 않게 */
+  flex: 0 1 auto;
+  /* 아무리 좁아도 "배치"/"선택" 뒷말 + 운영자 색은 남게 */
+  min-width: 34px;
+  overflow: hidden;
+}
+
+body.page-global-layout .pc-panel .wait-panel-row .wait-pick-badge {
+  min-width: 34px;
+  max-width: 100%;
+  flex: 0 1 auto;
 }
 
 body.page-global-layout .pc-panel .wait-panel-row .wait-pick-badge {
@@ -2249,9 +2309,7 @@ body.page-global-layout .layout-canvas-viewport {
     margin-bottom: 6px;
   }
 
-  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .wait-tab-row .pill-inline,
-  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .wait-tab-row #waitConfirmAssignBtn,
-  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .wait-tab-row #waitConfirmAssignNowBtn {
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .wait-tab-row .pill-inline {
     flex: 1 1 0;
     min-width: 0;
     height: 34px;
@@ -2577,4 +2635,24 @@ body.page-global-layout .wait-panel-row .wait-call-btn {
 
 body.page-global-layout .wait-panel-row .wait-call-btn:disabled {
   opacity: 0.55;
+}
+
+/* 운영자 배지: 이름(말줄임) + 뒷말(항상 보임) — js/global-layout/waiting-picks.js buildOperatorBadgeHtml */
+.wait-pick-badge--split {
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.wait-pick-badge--split .wait-pick-badge__name {
+  min-width: 0;
+  max-width: 4.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wait-pick-badge--split .wait-pick-badge__suffix {
+  flex: 0 0 auto;
+  opacity: 0.85;
 }

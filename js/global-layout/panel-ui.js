@@ -38,6 +38,7 @@ import {
 import {
   buildOperatorLegendHtml,
   buildWaitingPickBadgesHtml,
+  buildOperatorBadgeHtml,
   waitingRowPickClass
 } from "./waiting-picks.js";
 import { updateTabUi, updateGlobalMetaToolbar } from "./toolbar.js";
@@ -103,6 +104,20 @@ function seatPanelFingerprint(seats = []) {
       return `${sid}|${String(s.person || "").trim()}|${occupied ? 1 : 0}|${selected}|${String(s.label ?? s.no ?? "")}|${String(s.incomingPerson || "").trim()}|${Number(s.incomingAt || 0) || 0}|${s.instantConfirm === true ? 1 : 0}`;
     })
     .join(";")}`;
+}
+
+/** 대기 행 "OOO 배치중" 배지 — 이름만 말줄임, "배치"는 항상 보이게 (전체 문구는 title) */
+function buildRemoteStagedWaitBadgeHtml(list = []) {
+  const ownOnly = isRemoteStagedOwnOnly(list);
+  const names = [...new Set(list.map((i) => (i.isOwnSession ? "다른 창" : i.displayName)))];
+  const html = buildOperatorBadgeHtml({
+    name: ownOnly ? "다른 창" : names.join("·"),
+    suffix: "배치",
+    color: list[0]?.color || "",
+    extraClass: ownOnly ? "wait-pick-badge--other-window" : ""
+  });
+  // title 은 줄이지 않은 원래 라벨로
+  return html.replace(/title="[^"]*"/, `title="${escapeHtml(remoteStagedLabel(list))}"`);
 }
 
 function buildGlobalSeatBoxState(s, idx, paletteMap) {
@@ -488,7 +503,7 @@ export function renderWaiting(_waiting) {
           <div class="seat-manage-namecol">
             <span class="seat-manage-name">${escapeHtml(w.name || w.uid || "-")}</span>
             ${buildWaitingPickBadgesHtml(wid)}
-            ${remoteStagedWait.length ? `<span class="wait-pick-badges"><span class="wait-pick-badge ${isRemoteStagedOwnOnly(remoteStagedWait) ? "wait-pick-badge--other-window" : ""}" style="--pick-color:${escapeHtml(remoteStagedWait[0].color)}">${escapeHtml(remoteStagedLabel(remoteStagedWait))}</span></span>` : ""}
+            ${remoteStagedWait.length ? `<span class="wait-pick-badges">${buildRemoteStagedWaitBadgeHtml(remoteStagedWait)}</span>` : ""}
             ${blockBadge}
           </div>
         </div>
@@ -512,15 +527,18 @@ export function renderWaiting(_waiting) {
   const activeGroup = GL.waitingViewMode === "block" ? blockedWaiting : normalWaiting;
   const waitingRows = activeGroup.map(buildWaitRowHtml).join("");
   const pendingCount = GL.pendingSeatAssignments.size;
-  const confirmAssignBtnHtml = canManageGlobalLayoutOps()
-    ? `<button id="waitConfirmAssignBtn" class="pill-inline primary" type="button" ${pendingCount ? "" : "disabled"}>배치확인${pendingCount ? ` (${pendingCount})` : ""}</button>
-       <button id="waitConfirmAssignNowBtn" class="pill-inline warn" type="button" ${pendingCount ? "" : "disabled"}>즉시확인${pendingCount ? ` (${pendingCount})` : ""}</button>`
-    : "";
+  // 배치확인/즉시확인은 탭이 아니라 "실행" 버튼 — 대기/BLOCK 탭 줄에서 떼어 목록 아래에 고정하고,
+  // 임시 배치가 있을 때만 보여준다 (비활성 상태로 탭처럼 보여 헷갈리던 문제).
+  const waitActionBarHtml = canManageGlobalLayoutOps() && pendingCount
+    ? `<div class="wait-action-bar">
+        <button id="waitConfirmAssignBtn" class="pill-inline primary" type="button">배치확인 (${pendingCount})</button>
+        <button id="waitConfirmAssignNowBtn" class="pill-inline warn" type="button">즉시확인 (${pendingCount})</button>
+      </div>`
+    : `<div class="wait-action-bar is-empty" aria-hidden="true"></div>`;
   const waitTabRowHtml = `
     <div class="wait-tab-row">
       <button id="waitTabNormalBtn" class="pill-inline ${GL.waitingViewMode === "wait" ? "active" : ""}" type="button">대기</button>
       <button id="waitTabBlockBtn" class="pill-inline ${GL.waitingViewMode === "block" ? "active" : ""}" type="button">BLOCK</button>
-      ${confirmAssignBtnHtml}
     </div>
   `;
 
@@ -535,6 +553,9 @@ export function renderWaiting(_waiting) {
     const existingTabRow = waitCol.querySelector(".wait-tab-row");
     if (existingTabRow) existingTabRow.outerHTML = waitTabRowHtml.trim();
     else existingList.insertAdjacentHTML("beforebegin", waitTabRowHtml);
+    const existingActionBar = waitCol.querySelector(".wait-action-bar");
+    if (existingActionBar) existingActionBar.outerHTML = waitActionBarHtml.trim();
+    else waitCol.insertAdjacentHTML("beforeend", waitActionBarHtml);
     restorePanelScroll();
     updateGlobalMetaToolbar();
     refreshGlobalLayoutAlignButtonState();
@@ -553,6 +574,7 @@ export function renderWaiting(_waiting) {
         ${listHtml}
       </div>
     </div>
+    ${waitActionBarHtml}
   `;
   restorePanelScroll();
   updateGlobalMetaToolbar();

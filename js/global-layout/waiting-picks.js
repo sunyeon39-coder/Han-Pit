@@ -368,6 +368,15 @@ export function buildOperatorLegendHtml() {
   `;
 }
 
+/**
+ * 운영자 배지 — 좁은 대기 행에서 "김종욱 배치ㅈ"처럼 뒤가 잘리지 않게, 이름만 말줄임하고
+ * "선택"/"배치" 같은 뒷말은 항상 보이게 나눠 그린다. 전체 문구는 title(마우스 올림)로.
+ */
+export function buildOperatorBadgeHtml({ name = "", suffix = "", color = "", extraClass = "" } = {}) {
+  const full = `${name} ${suffix}`.trim();
+  return `<span class="wait-pick-badge wait-pick-badge--split ${escapeHtml(extraClass)}" style="--pick-color:${escapeHtml(color)}" title="${escapeHtml(full)}"><span class="wait-pick-badge__name">${escapeHtml(name)}</span><span class="wait-pick-badge__suffix">${escapeHtml(suffix)}</span></span>`;
+}
+
 export function buildWaitingPickBadgesHtml(waitingId = "") {
   const { selfPick, otherWindowPick, others } = getWaitingRowPickState(waitingId);
   const parts = [];
@@ -378,11 +387,11 @@ export function buildWaitingPickBadgesHtml(waitingId = "") {
     );
   }
   if (otherWindowPick) {
-    parts.push(`<span class="wait-pick-badge wait-pick-badge--other-window" title="같은 계정으로 열린 다른 창에서 선택">내 다른 창 선택</span>`);
+    parts.push(`<span class="wait-pick-badge wait-pick-badge--other-window" title="같은 계정으로 열린 다른 창에서 선택">다른 창</span>`);
   }
   for (const p of others) {
     parts.push(
-      `<span class="wait-pick-badge" style="--pick-color:${escapeHtml(p.color)}">${escapeHtml(p.displayName)} 선택</span>`
+      buildOperatorBadgeHtml({ name: p.displayName, suffix: "선택", color: p.color })
     );
   }
 
