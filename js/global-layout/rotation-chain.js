@@ -23,8 +23,12 @@ import {
   setDoc
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { GL } from "./state.js";
+import { runFirestoreTransactionWithRetry } from "../shared/firestore-transaction-retry.js";
+import { globalWaitingDocRef } from "../shared/tournament-waiting-queue.js";
+import { findGlobalWaitingEntryRefs, diffGlobalWaitingRows } from "./waiting-entry-refs.js";
+import { rebuildWaitingAfterSeatToWait, resolveCanonicalWaitingDocId } from "./fs-waiting-merge.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
-import { getGlobalSeatDocRef, isEmptyPerson, seatCanvasDigitsOnly, toMillis } from "./utils.js";
+import { getAttendanceRef, getGlobalSeatDocRef, isEmptyPerson, seatCanvasDigitsOnly, toMillis } from "./utils.js";
 import {
   SEAT_SWAP_SETTLE_MS,
   buildSeatAssignedNotificationWrite,
@@ -210,9 +214,9 @@ export function chainPreviewLabelForSeat(seatId, previews = null) {
  * 배치확인(assign)이 끝난 머리 Seat 에 체인 계획을 남기고, 이동할 딜러들에게 미리 알린다.
  * immediate(즉시확인)면 예약 시각을 10분 앞당겨 서버가 다음 주기(1분 안)에 확정하게 한다.
  */
-export async function recordChainPlanAfterConfirm(seatId, { immediate = false } = {}) {
+export async function recordChainPlanAfterConfirm(seatId, { immediate = false, plan: givenPlan = null } = {}) {
   const tid = String(GL.tournamentId || "").trim();
-  const plan = planChainForStaging(seatId);
+  const plan = givenPlan || planChainForStaging(seatId);
   if (!tid || !plan) return null;
   const head = seatById(seatId);
   const headRef = head ? getGlobalSeatDocRef(head, tid) : null;
@@ -341,4 +345,203 @@ export async function clearChainPlanOnCancel(seat) {
     }
   }
   await Promise.allSettled(jobs);
+}
+
+/* ---------------- 즉시확인: 체인 전체를 지금 바로 확정 ---------------- */
+
+function moverNotificationWrite(tid, uid, seat, now) {
+  const eventId = String(seat.currentEventId || seat.mappedEventId || "").trim();
+  const boxId = String(seat.boxId || "").trim();
+  return {
+    ...buildSeatAssignedNotificationWrite(uid, {
+      tournamentId: tid,
+      eventId,
+      boxId,
+      seatId: String(seat.seatId || ""),
+      seatLabel: String(seat.label ?? seat.no ?? ""),
+      targetUrl: buildSeatAssignedTargetUrl(tid, eventId, boxId),
+      createdAt: now,
+      notifyAt: now,
+      seatChanged: true,
+      updatedAt: now,
+      updatedAtServer: serverTimestamp()
+    })
+  };
+}
+
+/**
+ * 즉시확인 — 서버의 1분 주기 확정을 기다리지 않고, 이 화면에서 트랜잭션 한 번으로 체인 전체를 확정한다.
+ * (머리 Seat 은 방금 assign 이 교대 예약(incomingPerson)으로 저장해 둔 상태) 규칙은 서버와 같다.
+ * 성공하면 true. 실패하면 호출측이 recordChainPlanAfterConfirm(immediate) 로 서버 확정에 맡긴다.
+ */
+export async function finalizeChainImmediately(seatId, plan) {
+  const tid = String(GL.tournamentId || "").trim();
+  if (!tid || !plan?.successorIds?.length) return false;
+  const head = seatById(seatId);
+  const headRef = head ? getGlobalSeatDocRef(head, tid) : null;
+  const succ = plan.successorIds
+    .map((sid) => {
+      const s = seatById(sid);
+      const ref = s ? getGlobalSeatDocRef(s, tid) : null;
+      return ref ? { sid, ref } : null;
+    })
+    .filter(Boolean);
+  if (!headRef || !succ.length) return false;
+
+  const now = Date.now();
+  const notify = [];
+  const done = await runFirestoreTransactionWithRetry(db, async (tx) => {
+    notify.length = 0;
+    const headSnap = await tx.get(headRef);
+    if (!headSnap.exists()) return false;
+    const hd = headSnap.data() || {};
+    const incomingName = String(hd.incomingPerson || "").trim();
+    const prevName = String(hd.person || "").trim();
+    if (isEmptyPerson(incomingName) || isEmptyPerson(prevName)) return false;
+    const succSnaps = await Promise.all(succ.map((x) => tx.get(x.ref)));
+
+    // 서버 finalize 와 같은 규칙으로 이동 계산
+    let carry = { name: prevName, uid: String(hd.personUid || "").trim(), email: String(hd.personEmail || "").trim() };
+    const seatWrites = [];
+    const moved = [];
+    for (let i = 0; i < succSnaps.length && carry; i += 1) {
+      const snap = succSnaps[i];
+      if (!snap.exists()) break;
+      const d = snap.data() || {};
+      if (!isEmptyPerson(String(d.incomingPerson || "").trim())) break;
+      const occ = String(d.person || "").trim();
+      const occEmpty = isEmptyPerson(occ);
+      const hist = Array.isArray(d.seatHistory) ? d.seatHistory.filter(Boolean) : [];
+      if (!occEmpty) {
+        hist.push({
+          person: occ,
+          personUid: String(d.personUid || "").trim(),
+          personEmail: String(d.personEmail || "").trim(),
+          seatedAt: Number(d.seatedAt) || now,
+          leftAt: now,
+          reason: "replace"
+        });
+      }
+      seatWrites.push({
+        ref: succ[i].ref,
+        data: {
+          person: carry.name,
+          personUid: carry.uid,
+          personEmail: carry.email,
+          seatedAt: now,
+          status: "occupied",
+          instantConfirm: true,
+          seatHistory: hist.length <= 40 ? hist : hist.slice(hist.length - 40),
+          updatedAt: now,
+          updatedAtServer: serverTimestamp()
+        }
+      });
+      moved.push({ ...carry, seat: { ...d, seatId: succ[i].sid } });
+      carry = occEmpty
+        ? null
+        : { name: occ, uid: String(d.personUid || "").trim(), email: String(d.personEmail || "").trim() };
+    }
+    const rest = carry;
+
+    // 휴식으로 가는 사람의 기존 대기 문서(있으면) — 읽기는 쓰기보다 먼저
+    let restRows = [];
+    let restRefs = [];
+    if (rest) {
+      const canonical = globalWaitingDocRef(db, tid, resolveCanonicalWaitingDocId({ uid: rest.uid, name: rest.name }));
+      const found = findGlobalWaitingEntryRefs(db, tid, GL.globalWaiting, rest);
+      restRefs = found.some((r) => r.path === canonical.path) ? found : [canonical, ...found];
+      const snaps = await Promise.all(restRefs.map((r) => tx.get(r)));
+      restRows = snaps.map((sn, i) => (sn.exists() ? { id: restRefs[i].id, ...sn.data() } : null)).filter(Boolean);
+    }
+
+    // ── 쓰기 ──
+    const headHist = Array.isArray(hd.seatHistory) ? hd.seatHistory.filter(Boolean) : [];
+    headHist.push({
+      person: prevName,
+      personUid: String(hd.personUid || "").trim(),
+      personEmail: String(hd.personEmail || "").trim(),
+      seatedAt: Number(hd.seatedAt) || now,
+      leftAt: now,
+      reason: "replace"
+    });
+    const incomingUid = String(hd.incomingPersonUid || "").trim();
+    const incomingEmail = String(hd.incomingPersonEmail || "").trim();
+    tx.set(
+      headRef,
+      {
+        person: incomingName,
+        personUid: incomingUid,
+        personEmail: incomingEmail,
+        seatedAt: now,
+        status: "occupied",
+        instantConfirm: true,
+        incomingPerson: "",
+        incomingPersonUid: "",
+        incomingPersonEmail: "",
+        incomingAt: null,
+        rotationChain: deleteField(),
+        seatHistory: headHist.length <= 40 ? headHist : headHist.slice(headHist.length - 40),
+        updatedAt: now,
+        updatedAtServer: serverTimestamp()
+      },
+      { merge: true }
+    );
+    for (const w of seatWrites) tx.set(w.ref, w.data, { merge: true });
+
+    const attendance = (p, status) =>
+      tx.set(
+        getAttendanceRef(db, tid, p.uid),
+        { uid: p.uid, email: p.email, name: p.name, tournamentId: tid, status, statusChangedAt: now, updatedAt: now, updatedAtServer: serverTimestamp() },
+        { merge: true }
+      );
+    if (incomingUid) attendance({ uid: incomingUid, email: incomingEmail, name: incomingName }, "assigned");
+    for (const m of moved) {
+      if (!m.uid) continue;
+      attendance(m, "assigned");
+      notify.push({ uid: m.uid, seat: m.seat });
+    }
+    if (rest) {
+      const nextRows = rebuildWaitingAfterSeatToWait(restRows, tid, rest, now, {
+        source: "rotation_chain_rest",
+        resetJoinedAt: true
+      });
+      const { toSet, toDelete } = diffGlobalWaitingRows(restRows, nextRows);
+      for (const { id, data } of toSet) tx.set(globalWaitingDocRef(db, tid, id), data, { merge: true });
+      for (const id of toDelete) tx.delete(globalWaitingDocRef(db, tid, id));
+      if (rest.uid) {
+        attendance(rest, "waiting");
+        tx.set(doc(db, "layout_notifications", rest.uid), buildSeatClearedNotificationWrite({ createdAt: now, updatedAtServer: serverTimestamp() }), { merge: true });
+      }
+    }
+    notify.incomingUid = incomingUid;
+    return true;
+  });
+  if (!done) return false;
+
+  // 알림(푸시)은 확정 뒤에 병렬로 — 이동한 딜러 "[배치 변경] Seat N", 들어간 딜러는 지금 공개
+  const jobs = notify.map((n) => setDoc(doc(db, "layout_notifications", n.uid), moverNotificationWrite(tid, n.uid, n.seat, now), { merge: true }));
+  if (notify.incomingUid) {
+    jobs.push(setDoc(doc(db, "layout_notifications", notify.incomingUid), { notifyAt: now, updatedAt: now }, { merge: true }));
+  }
+  await Promise.allSettled(jobs);
+  return true;
+}
+
+/** 즉시확인 낙관적 반영 — 누르는 순간 화면에서 체인 전체가 바로 바뀌게 (실시간 스냅샷이 곧 덮어쓴다) */
+export function applyOptimisticChainImmediate(seatId, plan, waiting, now = Date.now()) {
+  if (!plan) return;
+  const update = (sid, patch) => {
+    const idx = (GL.globalSeats || []).findIndex((s) => String(s?.seatId || "").trim() === String(sid));
+    if (idx >= 0) GL.globalSeats[idx] = { ...GL.globalSeats[idx], ...patch };
+  };
+  const settled = { seatedAt: now, status: "occupied", instantConfirm: true, incomingPerson: "", incomingPersonUid: "", incomingPersonEmail: "", incomingAt: null, rotationChain: null };
+  update(seatId, {
+    ...settled,
+    person: String(waiting?.name || "").trim(),
+    personUid: String(waiting?.uid || "").trim(),
+    personEmail: String(waiting?.email || "").trim()
+  });
+  for (const m of plan.moves) {
+    update(m.seat.seatId, { ...settled, person: m.name, personUid: m.uid, personEmail: m.email });
+  }
 }
