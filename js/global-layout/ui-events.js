@@ -4,6 +4,8 @@ import { bindWaitingDragDrop } from "./waiting-drag-drop.js";
 import { openRotationSuggestModal, openWorkSummaryModal } from "./ops-insights.js";
 import { openTvMode } from "./tv-mode.js";
 import { openRotationSettingsModal } from "./rotation-settings.js";
+import { scheduleChainGroupsRender } from "./chain-groups.js";
+import { mergeSeatIntoChain, seatLabelText } from "./rotation-chain.js";
 import { clearOwnOtherSessionStaged } from "./remote-staged-seats.js";
 import { reclaimMyPickFromOtherWindow } from "./waiting-picks.js";
 import { sendDealerCall } from "../shared/dealer-call.js";
@@ -849,7 +851,51 @@ export function bindGlobalLayoutEventHandlers() {
       b.style.left = `${Math.round(nextLeft)}px`;
       b.style.top = `${Math.round(nextTop)}px`;
     }
+    scheduleChainGroupsRender();
+    updateSeatMergeHover(st, e);
   });
+
+  // ── 아이폰 폴더처럼 합치기: Seat 하나를 끌어 다른 Seat 위에 잠깐(MERGE_HOLD_MS) 올려두면 그 Seat 가
+  // 커지며 "합치기" 준비 — 그 상태로 놓으면 밀어내기 교대 체인으로 묶는다(끌던 Seat 는 제자리로).
+  const MERGE_HOLD_MS = 450;
+  function clearMergeHover(st) {
+    if (st?.mergeTimer) clearTimeout(st.mergeTimer);
+    if (st) {
+      st.mergeTimer = 0;
+      st.hoverTargetId = "";
+      st.mergeTargetId = "";
+    }
+    GL.app?.querySelectorAll(".seat-box.is-merge-target").forEach((el) => el.classList.remove("is-merge-target"));
+    GL.app?.querySelectorAll(".seat-box.is-merging").forEach((el) => el.classList.remove("is-merging"));
+  }
+  function updateSeatMergeHover(st, e) {
+    if (!st.moved || st.seatIds.length !== 1 || !canManageGlobalLayoutOps()) return;
+    const dragged = st.boxesById.get(st.seatIds[0]);
+    let target = null;
+    for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
+      const box = el.closest?.(".pc-canvas .seat-box[data-seat-id]");
+      if (box && box !== dragged) {
+        target = box;
+        break;
+      }
+    }
+    const tid = String(target?.getAttribute("data-seat-id") || "");
+    if (tid === st.hoverTargetId) return;
+    clearMergeHover(st);
+    if (!tid) return;
+    st.hoverTargetId = tid;
+    st.mergeTimer = window.setTimeout(() => {
+      if (GL.dragState !== st || st.hoverTargetId !== tid) return;
+      st.mergeTargetId = tid;
+      target.classList.add("is-merge-target");
+      dragged?.classList.add("is-merging");
+      try {
+        navigator.vibrate?.(15);
+      } catch {
+        /* noop */
+      }
+    }, MERGE_HOLD_MS);
+  }
 
   GL.app?.addEventListener("pointerup", async (e) => {
     if (!GL.dragState) return;
@@ -867,6 +913,36 @@ export function bindGlobalLayoutEventHandlers() {
       return;
     }
     GL.suppressSeatClickUntil = Date.now() + 220;
+    const mergeTargetId = current.mergeTargetId;
+    clearMergeHover(current);
+    if (mergeTargetId) {
+      // 합치기 — 끌던 Seat 는 원래 자리로 되돌리고(위치 저장 안 함) 체인으로 묶는다
+      const draggedId = current.seatIds[0];
+      const b = current.boxesById.get(draggedId);
+      const p = current.startPositions.get(draggedId);
+      if (b && p) {
+        b.style.left = `${p.left}px`;
+        b.style.top = `${p.top}px`;
+      }
+      scheduleChainGroupsRender();
+      try {
+        const r = await mergeSeatIntoChain(mergeTargetId, draggedId);
+        const name = (sid) => seatLabelText((GL.globalSeats || []).find((s) => String(s.seatId) === String(sid)));
+        if (r?.error === "already") showToast("이미 같은 체인입니다.", { tone: "warn" });
+        else if (r?.seatIds) {
+          showToast(
+            `체인 ${r.letter}: ${r.seatIds.map(name).join(" → ")} → 휴식${r.enabledNow ? " (밀어내기 교대 켜짐)" : ""}`,
+            { durationMs: 4000 }
+          );
+        }
+        scheduleChainGroupsRender();
+        renderSeats(GL.globalSeats);
+      } catch (err) {
+        console.error("mergeSeatIntoChain:", err);
+        alert("체인 묶기에 실패했습니다.");
+      }
+      return;
+    }
     try {
       await Promise.all(
         current.seatIds.map(async (sid) => {
@@ -884,11 +960,19 @@ export function bindGlobalLayoutEventHandlers() {
 
   GL.app?.addEventListener("pointercancel", (e) => {
     if (!GL.dragState) return;
+    clearMergeHover(GL.dragState);
     GL.dragState.captureBox?.releasePointerCapture?.(e.pointerId);
     GL.dragState = null;
+    scheduleChainGroupsRender();
   });
 
   GL.app?.addEventListener("click", async (e) => {
+    if (e.target.closest(".gl-chain-tab")) {
+      e.preventDefault();
+      e.stopPropagation();
+      openRotationSettingsModal();
+      return;
+    }
     const historyBtn = e.target.closest(".seat-history-btn");
     if (historyBtn) {
       e.preventDefault();

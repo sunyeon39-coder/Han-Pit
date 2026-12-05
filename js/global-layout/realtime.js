@@ -67,6 +67,7 @@ import {
 import { invalidateWaitingPanelFingerprint } from "./panel-ui.js";
 import { watchRemoteStagedSeats } from "./remote-staged-seats.js";
 import { watchRotationChains } from "./rotation-chain.js";
+import { scheduleChainGroupsRender } from "./chain-groups.js";
 import { resolveAttendanceWaitingJoinMs } from "../shared/attendance-operational-day.js";
 import { mergeIncomingGlobalWaiting, replaceGlobalWaitingLocal } from "./waiting.js";
 import { dedupeGlobalWaitingRows } from "../shared/tournament-waiting-queue.js";
@@ -1160,6 +1161,7 @@ export function bindRealtime() {
   GL.stopRotationChainWatch?.();
   GL.stopRotationChainWatch = watchRotationChains(GL.tournamentId, () => {
     invalidateWaitingPanelFingerprint();
+    scheduleChainGroupsRender();
     scheduleGlobalLayoutRealtimeUi({ seats: true, seatPanel: true, waiting: true });
   });
 

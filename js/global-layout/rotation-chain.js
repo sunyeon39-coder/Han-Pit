@@ -545,3 +545,88 @@ export function applyOptimisticChainImmediate(seatId, plan, waiting, now = Date.
     update(m.seat.seatId, { ...settled, person: m.name, personUid: m.uid, personEmail: m.email });
   }
 }
+
+/* ---------------- 체인 글자(A, B, C…) · Seat 합치기(폴더 만들기) ---------------- */
+
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+/** 체인마다 글자 — 저장된 letter 가 있으면 그것, 없으면 만든 순서대로 남는 글자 */
+export function chainLetters(chains = getRotationConfig().chains) {
+  const entries = Object.entries(chains || {}).sort(
+    (a, b) => Number(a[1]?.createdAt || a[1]?.updatedAt || 0) - Number(b[1]?.createdAt || b[1]?.updatedAt || 0)
+  );
+  const used = new Set(entries.map(([, c]) => String(c?.letter || "")).filter(Boolean));
+  const out = {};
+  let i = 0;
+  for (const [id, c] of entries) {
+    if (c?.letter) {
+      out[id] = String(c.letter);
+      continue;
+    }
+    while (i < LETTERS.length && used.has(LETTERS[i])) i += 1;
+    out[id] = LETTERS[i] || `${i + 1}`;
+    used.add(out[id]);
+    i += 1;
+  }
+  return out;
+}
+
+export function nextFreeLetter(chains = {}) {
+  const used = new Set(Object.values(chainLetters(chains)));
+  for (const ch of LETTERS) if (!used.has(ch)) return ch;
+  return `${used.size + 1}`;
+}
+
+/**
+ * 아이폰 폴더처럼 Seat 를 다른 Seat 위에 놓아 합치기 — draggedSeatId 를 targetSeatId 의 체인 맨 뒤에 붙인다.
+ * 대상이 체인에 없으면 [대상, 끌어온 Seat] 새 체인. 끌어온 Seat 가 다른 체인에 있었으면 거기서 빠진다.
+ * 기능이 꺼져 있었으면 켠다(합치기 자체가 설정 행위). → { letter, seatIds, enabledNow } 또는 { error }
+ */
+export async function mergeSeatIntoChain(targetSeatId, draggedSeatId) {
+  const target = String(targetSeatId || "").trim();
+  const dragged = String(draggedSeatId || "").trim();
+  if (!target || !dragged || target === dragged) return { error: "same" };
+  const cfg = getRotationConfig();
+  const chains = JSON.parse(JSON.stringify(cfg.chains || {}));
+  const letters = chainLetters(chains);
+
+  let targetChainId = Object.keys(chains).find((id) => (chains[id].seatIds || []).includes(target)) || "";
+  if (targetChainId && (chains[targetChainId].seatIds || []).includes(dragged)) return { error: "already" };
+
+  // 끌어온 Seat 를 원래 체인에서 뺀다 (2개 미만이 되면 그 체인은 없앤다)
+  for (const [id, ch] of Object.entries(chains)) {
+    if (id === targetChainId) continue;
+    if (!(ch.seatIds || []).includes(dragged)) continue;
+    ch.seatIds = ch.seatIds.filter((x) => x !== dragged);
+    if (ch.seatIds.length < 2) delete chains[id];
+  }
+
+  const now = Date.now();
+  if (!targetChainId) {
+    targetChainId = `c${now.toString(36)}`;
+    const letter = nextFreeLetter(chains);
+    chains[targetChainId] = { name: `체인 ${letter}`, letter, seatIds: [target, dragged], enabled: true, createdAt: now, updatedAt: now };
+  } else {
+    const ch = chains[targetChainId];
+    if (!ch.letter) ch.letter = letters[targetChainId];
+    ch.seatIds = [...(ch.seatIds || []), dragged];
+    ch.updatedAt = now;
+  }
+  const enabledNow = cfg.enabled !== true;
+  await saveRotationConfig({ enabled: true, chains });
+  GL.rotationConfig = { enabled: true, chains };
+  const ch = chains[targetChainId];
+  return { letter: ch.letter, seatIds: ch.seatIds, enabledNow };
+}
+
+/** 체인에서 Seat 하나 빼기 (2개 미만이 되면 체인 삭제) */
+export async function removeSeatFromChain(chainId, seatId) {
+  const cfg = getRotationConfig();
+  const chains = JSON.parse(JSON.stringify(cfg.chains || {}));
+  const ch = chains[chainId];
+  if (!ch) return;
+  ch.seatIds = (ch.seatIds || []).filter((x) => x !== seatId);
+  if (ch.seatIds.length < 2) delete chains[chainId];
+  await saveRotationConfig({ enabled: cfg.enabled, chains });
+  GL.rotationConfig = { enabled: cfg.enabled, chains };
+}

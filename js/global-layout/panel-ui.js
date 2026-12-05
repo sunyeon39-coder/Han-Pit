@@ -36,6 +36,7 @@ import {
   partitionWaitingForMobileDisplay
 } from "./waiting.js";
 import { chainPreviewLabelForSeat, listChainPreviews, getRotationConfig } from "./rotation-chain.js";
+import { renderChainGroups } from "./chain-groups.js";
 import {
   buildOperatorLegendHtml,
   buildWaitingPickBadgesHtml,
@@ -403,6 +404,8 @@ function canvasViewportHint() {
 
 export function renderSeats(seats = []) {
   if (!GL.app) return;
+  // 그리기가 끝난 직후(같은 틱) 체인 묶음 테두리도 Seat 위치에 맞춰 다시 그린다
+  queueMicrotask(renderChainGroups);
   updateGlobalLayoutMetaCounts(seats);
   if (layoutIsMobile()) {
     updateGlobalLayoutMetaCounts(GL.globalSeats);

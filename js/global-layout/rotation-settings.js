@@ -5,7 +5,7 @@
 import { GL } from "./state.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { escapeHtml, getGlobalSeatRowKey, seatCanvasDigitsOnly } from "./utils.js";
-import { getRotationConfig, saveRotationConfig, seatLabelText } from "./rotation-chain.js";
+import { chainLetters, getRotationConfig, nextFreeLetter, saveRotationConfig, seatLabelText } from "./rotation-chain.js";
 import { showToast } from "../shared/toast.js";
 
 let root = null;
@@ -15,12 +15,14 @@ function seatById(sid) {
   return (GL.globalSeats || []).find((s) => String(s?.seatId || "").trim() === String(sid || "").trim()) || null;
 }
 
-function chainText(seatIds = []) {
-  const parts = seatIds.map((sid) => {
+/** 순서대로 Seat 칩 + 빼기(✕) — 마지막 다음은 휴식 */
+function chainChips(chainId, seatIds = []) {
+  const chips = seatIds.map((sid, i) => {
     const s = seatById(sid);
-    return s ? seatLabelText(s) : "(삭제된 Seat)";
+    const label = s ? seatLabelText(s) : "(삭제된 Seat)";
+    return `<span class="gl-rot-chip ${i === 0 ? "is-head" : ""}">${i === 0 ? "▶ " : ""}${escapeHtml(label)}<button type="button" class="gl-rot-chip-x" data-rc-rm="${escapeHtml(chainId)}|${escapeHtml(sid)}" aria-label="이 Seat 빼기" title="체인에서 빼기">✕</button></span>`;
   });
-  return `${parts.join(" → ")} → 휴식`;
+  return `${chips.join('<span class="gl-rot-arrow">→</span>')}<span class="gl-rot-arrow">→</span><span class="gl-rot-chip is-rest">☕ 휴식</span>`;
 }
 
 function close() {
@@ -83,6 +85,7 @@ function validateNewChain(ids, exceptChainId = "") {
 function render() {
   if (!root || !draft) return;
   const chains = Object.entries(draft.chains);
+  const letters = chainLetters(draft.chains);
   const selCount = selectedSeatIdsInOrder().length;
   const rows = chains.length
     ? chains
@@ -91,8 +94,8 @@ function render() {
         <li class="gl-rot-cfg-row">
           <label class="gl-rot-cfg-check"><input type="checkbox" data-rc-toggle="${escapeHtml(id)}" ${ch.enabled === false ? "" : "checked"} /></label>
           <div class="gl-rot-cfg-main">
-            <b>${escapeHtml(ch.name || "체인")}</b>
-            <span>${escapeHtml(chainText(ch.seatIds || []))}</span>
+            <b><span class="gl-rot-letter">${escapeHtml(letters[id] || "?")}</span> ${escapeHtml(ch.name || "체인")}</b>
+            <span class="gl-rot-chips">${chainChips(id, ch.seatIds || [])}</span>
           </div>
           <button type="button" class="pill-inline danger" data-rc-del="${escapeHtml(id)}">삭제</button>
         </li>`
@@ -104,6 +107,7 @@ function render() {
       <input type="checkbox" id="rcEnabled" ${draft.enabled ? "checked" : ""} />
       <span><b>밀어내기 교대 사용</b><small>끄면 모든 Seat 가 일반 교대(기존 딜러 → 대기)로 동작합니다.</small></span>
     </label>
+    <p class="gl-insight-hint"><b>빠른 방법:</b> 배치도에서 Seat 를 끌어 다른 Seat 위에 잠깐 올려두면(커지면 놓기) 그 체인 맨 뒤에 붙습니다 — 아이폰 폴더 만들기처럼.</p>
     <p class="gl-insight-hint">체인의 Seat 에 교대를 넣으면 그 Seat 딜러가 다음 Seat 로, 그 딜러가 또 다음으로 밀리고, 마지막 Seat(브레이크 앞)에서 밀려난 딜러만 대기(휴식)로 갑니다. 중간에 빈 Seat 가 있으면 거기서 멈춥니다. 이동은 일반 교대와 같이 배치확인 10분 뒤(즉시확인은 1분 안) 한꺼번에 이뤄지고, 이동하는 딜러에게도 5분에 알림이 갑니다.</p>
     <ul class="gl-rot-cfg-list">${rows}</ul>
     <div class="gl-rot-cfg-add">
@@ -130,9 +134,10 @@ function addChain(ids) {
     setErr(err);
     return;
   }
-  const name = String(root.querySelector("#rcName")?.value || "").trim() || `체인 ${Object.keys(draft.chains).length + 1}`;
+  const letter = nextFreeLetter(draft.chains);
+  const name = String(root.querySelector("#rcName")?.value || "").trim() || `체인 ${letter}`;
   const id = `c${Date.now().toString(36)}`;
-  draft.chains[id] = { name: name.slice(0, 40), seatIds: ids, enabled: true, updatedAt: Date.now() };
+  draft.chains[id] = { name: name.slice(0, 40), letter, seatIds: ids, enabled: true, createdAt: Date.now(), updatedAt: Date.now() };
   if (!draft.enabled) draft.enabled = true;
   render();
 }
@@ -181,6 +186,16 @@ export function openRotationSettingsModal() {
     if (!el) return;
     if (el.closest("[data-rc-close]")) return close();
     if (el.closest("#rcSave")) return void save();
+    const rm = el.closest("[data-rc-rm]");
+    if (rm) {
+      const [cid, sid] = String(rm.getAttribute("data-rc-rm")).split("|");
+      const ch = draft.chains[cid];
+      if (ch) {
+        ch.seatIds = (ch.seatIds || []).filter((x) => x !== sid);
+        if (ch.seatIds.length < 2) delete draft.chains[cid];
+      }
+      return render();
+    }
     const del = el.closest("[data-rc-del]");
     if (del) {
       delete draft.chains[String(del.getAttribute("data-rc-del"))];

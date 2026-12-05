@@ -3492,3 +3492,168 @@ body.page-global-layout .pc-panel .wait-search-row .wait-tool-btn.is-on {
   font-size: 12px;
   font-weight: 700;
 }
+
+/* 체인 묶음 테두리 (js/global-layout/chain-groups.js) — 한 가지 색, 글자·순서로 구별 */
+.pc-canvas .gl-chain-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pc-canvas .gl-chain-group {
+  position: absolute;
+  border: 2px solid rgba(151, 117, 250, 0.75);
+  border-radius: 16px;
+  background: rgba(112, 72, 232, 0.07);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 0 18px rgba(112, 72, 232, 0.12);
+}
+
+.pc-canvas .gl-chain-group.is-off {
+  border-style: dashed;
+  border-color: rgba(170, 180, 200, 0.45);
+  background: transparent;
+  box-shadow: none;
+}
+
+.pc-canvas .gl-chain-tab {
+  position: absolute;
+  right: 10px;
+  top: -13px;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: #7048e8;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 22px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 7;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.pc-canvas .gl-chain-group.is-off .gl-chain-tab {
+  background: #4a5266;
+}
+
+.pc-canvas .gl-chain-order {
+  position: absolute;
+  z-index: 5;
+  height: 17px;
+  padding: 0 5px;
+  border: 1.5px solid rgba(151, 117, 250, 0.9);
+  border-radius: 9px;
+  background: #141026;
+  color: #d0bfff;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.pc-canvas .gl-chain-order.is-head {
+  background: #7048e8;
+  border-color: #7048e8;
+  color: #fff;
+}
+
+.pc-canvas .gl-chain-order.is-off {
+  border-color: rgba(170, 180, 200, 0.5);
+  background: #1b1f2a;
+  color: #aab4c8;
+}
+
+/* 순서 배지는 Seat 위에 보여야 한다 — 레이어는 Seat 아래, 배지만 Seat 위로 */
+.pc-canvas .gl-chain-layer .gl-chain-order {
+  z-index: 7;
+}
+
+/* 합치기(폴더 만들기) 드래그 피드백 */
+.pc-canvas .seat-box.is-merge-target {
+  z-index: 8;
+  transform: scale(1.12);
+  border-color: #9775fa !important;
+  box-shadow: 0 0 0 4px rgba(151, 117, 250, 0.55), 0 10px 26px rgba(0, 0, 0, 0.5) !important;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.pc-canvas .seat-box.is-merging {
+  z-index: 9;
+  opacity: 0.75;
+  transform: scale(0.9);
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+/* 설정 창 — 체인 칩 */
+.gl-rot-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #7048e8;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.gl-rot-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.gl-rot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 4px 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #e6ebf5;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gl-rot-chip.is-head {
+  border-color: #7048e8;
+  background: rgba(112, 72, 232, 0.25);
+}
+
+.gl-rot-chip.is-rest {
+  padding: 0 8px;
+  color: #8ce99a;
+}
+
+.gl-rot-chip-x {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #9aa6bb;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.gl-rot-chip-x:hover {
+  background: rgba(255, 107, 107, 0.25);
+  color: #fff;
+}
+
+.gl-rot-arrow {
+  color: #7f8aa0;
+  font-size: 12px;
+}
