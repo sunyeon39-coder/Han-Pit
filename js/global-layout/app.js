@@ -1,3 +1,4 @@
+import { syncTestRevealBadge } from "./test-reveal-mode.js";
 import { maybeOpenTvModeFromUrl } from "./tv-mode.js";
 import { bindMyDealerCallWatch } from "../shared/dealer-call.js";
 import { auth, db } from "../firebase.js";
@@ -199,6 +200,7 @@ export function startGlobalLayoutApp() {
   bindGlobalLayoutPushUiOnce();
   bindGlobalLayoutEventHandlers();
   maybeOpenTvModeFromUrl();
+  syncTestRevealBadge();
   const flushAppBadgeIfVisible = bindAppBadgeClearOnForeground(db, auth);
   void ensureForegroundFcmBadgeListener();
 

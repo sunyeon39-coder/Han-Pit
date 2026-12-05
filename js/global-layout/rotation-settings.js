@@ -18,6 +18,7 @@ import {
 } from "./rotation-chain.js";
 import { showToast } from "../shared/toast.js";
 import { renderChainGroups, setChainGroupsAfterRender } from "./chain-groups.js";
+import { isTestRevealMode, setTestRevealMode } from "./test-reveal-mode.js";
 
 let root = null;
 
@@ -87,7 +88,11 @@ function render() {
     <p class="gl-rc-help">교대를 넣으면 한 칸씩 밀리고 ☕ 에서 휴식 · 칩을 꾹 눌러 끌면 순서 변경</p>
     ${chains.length ? `<ul class="gl-rc-list">${rows}</ul>` : `<p class="gl-insight-empty">아직 체인이 없습니다.</p>`}
     <button type="button" class="gl-rc-pick-btn" id="rcPick">＋ 배치도에서 선택해 체인 만들기</button>
-    <p class="gl-rc-tip">배치도에서 Seat 를 다른 Seat 위로 끌어 잠깐 두면 바로 합쳐집니다</p>`;
+    <p class="gl-rc-tip">배치도에서 Seat 를 다른 Seat 위로 끌어 잠깐 두면 바로 합쳐집니다</p>
+    <label class="gl-rc-test">
+      <span>테스트: 배치확인 누르면 바로 "교대 5분 전" <small>(이 탭에서만)</small></span>
+      <span class="gl-rc-switch"><input type="checkbox" id="rcTestReveal" ${isTestRevealMode() ? "checked" : ""} /><span></span></span>
+    </label>`;
   const master = root.querySelector("#rcMaster");
   if (master) master.checked = cfg.enabled === true;
 }
@@ -233,6 +238,11 @@ export function openRotationSettingsModal() {
   root.addEventListener("change", (e) => {
     const el = e.target instanceof Element ? e.target : null;
     if (!el) return;
+    if (el.id === "rcTestReveal") {
+      setTestRevealMode(el.checked);
+      showToast(el.checked ? "테스트 모드 켜짐 — 배치확인 = 교대 5분 전" : "테스트 모드 꺼짐", { tone: el.checked ? "warn" : "ok" });
+      return;
+    }
     if (el.id === "rcMaster") {
       const on = el.checked;
       void apply((cfg) => {

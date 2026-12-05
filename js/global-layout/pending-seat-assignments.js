@@ -20,6 +20,7 @@ import {
   recordChainPlanAfterConfirm
 } from "./rotation-chain.js";
 import { showToast } from "../shared/toast.js";
+import { backdateForTest, isTestRevealMode } from "./test-reveal-mode.js";
 
 /** 배치확인 일괄 저장 동시 실행 수 — 너무 크면 같은 문서 충돌·재시도가 늘어난다 */
 const BATCH_CONCURRENCY = 6;
@@ -151,6 +152,14 @@ export async function confirmAllPendingSeatAssignments({ immediate = false } = {
                 waitingSnapshot: preBatchSnapshot?.globalWaiting
               });
               doneSeatIds.add(seatId);
+              // 테스트 모드: 바로 "교대 5분 전" 상태로 (체인 계획은 앞당긴 시각으로 기록됨)
+              if (!immediate && isTestRevealMode()) {
+                try {
+                  await backdateForTest(seatId);
+                } catch (testErr) {
+                  console.warn("backdateForTest:", testErr);
+                }
+              }
               if (chainHeads.has(seatId)) {
                 const plan = chainPlans.get(seatId);
                 try {
