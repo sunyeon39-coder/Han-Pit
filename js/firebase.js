@@ -1,7 +1,8 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { initializeApp, onLog } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   initializeFirestore,
+  memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
   persistentSingleTabManager
@@ -10,6 +11,7 @@ import {
   getMessaging,
   isSupported
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
+import { installFirestoreFatalRecovery, shouldUseMemoryFirestoreCache } from "./shared/firestore-fatal-recovery.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyD6KXHIf1aaSDjbhHo8VtzbeMcaDIMP4SA",
@@ -65,12 +67,16 @@ export function isSafariLikeFirestoreClient() {
 // 얼어붙은 이전 페이지가 IndexedDB primary lease 를 쥐고 있으면 복귀 후 읽기·쓰기가 멈추는
 // (연결 새로고침 배너) 원인이 된다. 단일 탭 매니저 + forceOwnership 으로 새 페이지가 항상 소유권을 가져간다.
 // (Android/PC PWA 는 브라우저 탭과 저장소를 공유하므로 multi-tab 유지)
+// "INTERNAL ASSERTION FAILED" 가 새로고침 후에도 반복된 기기는 잠시 IndexedDB 캐시 대신 메모리 캐시
+// (shared/firestore-fatal-recovery.js) — 첫 로딩이 조금 느릴 뿐 동작은 같다.
 const firestoreSettings = {
-  localCache: persistentLocalCache({
-    tabManager: isStandalonePwa() && isSafariLikeBrowser()
-      ? persistentSingleTabManager({ forceOwnership: true })
-      : persistentMultipleTabManager()
-  }),
+  localCache: shouldUseMemoryFirestoreCache()
+    ? memoryLocalCache()
+    : persistentLocalCache({
+        tabManager: isStandalonePwa() && isSafariLikeBrowser()
+          ? persistentSingleTabManager({ forceOwnership: true })
+          : persistentMultipleTabManager()
+      }),
   // WebChannel 스트림이 끊기면 읽기가 영원히 pending — 자동 long-polling 전환
   experimentalAutoDetectLongPolling: true
 };
@@ -86,6 +92,7 @@ if (isSafariLikeFirestoreClient()) {
 }
 
 export const db = initializeFirestore(app, firestoreSettings);
+installFirestoreFatalRecovery(onLog);
 
 // 뒤로가기 캐시(bfcache)로 되살아난 페이지는 위 forceOwnership 으로 캐시 소유권을 이미 넘겨준 상태 —
 // 그대로 쓰면 Firestore 가 멈추므로 새로 불러온다.
