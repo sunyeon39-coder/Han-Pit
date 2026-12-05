@@ -13,7 +13,76 @@ import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { escapeHtml } from "./utils.js";
 import { chainLetters, getRotationConfig } from "./rotation-chain.js";
 
-const PAD = 10;
+const PAD = 8;
+/** Seat 끼리 이어 주는 다리 굵기 — Seat 보다 확실히 가늘게 */
+const BRIDGE = 14;
+const RADIUS = 14;
+
+/**
+ * 가까운 것끼리 잇는 최소 연결(MST) — 순서대로 이으면 멀리 떨어진 Seat 사이로 선이 가로질러
+ * 지저분해진다. 순서는 배지(A▶, A2…)가 알려 주므로 모양은 "가장 짧게 이어진 한 덩어리"면 된다.
+ */
+function minimalLinks(rects) {
+  const c = rects.map((r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 }));
+  const inTree = new Set([0]);
+  const links = [];
+  while (inTree.size < rects.length) {
+    let best = null;
+    for (const i of inTree) {
+      for (let j = 0; j < rects.length; j += 1) {
+        if (inTree.has(j)) continue;
+        const d = (c[i].x - c[j].x) ** 2 + (c[i].y - c[j].y) ** 2;
+        if (!best || d < best.d) best = { i, j, d };
+      }
+    }
+    if (!best) break;
+    inTree.add(best.j);
+    links.push([c[best.i], c[best.j]]);
+  }
+  return links;
+}
+
+/**
+ * Seat 모양에 딱 맞춘 묶음 테두리 — 각 Seat 를 조금 키운 둥근 사각형 + 그 사이 다리를 합친 모양의
+ * "바깥선"만 그린다(SVG 필터: 알파를 살짝 부풀린 것 − 원래 알파 = 테두리). 겹치는 곳은 하나로 합쳐진다.
+ */
+function buildChainShapeSvg(chainId, rects, off) {
+  const m = PAD + 4;
+  const minX = Math.min(...rects.map((r) => r.x)) - m;
+  const minY = Math.min(...rects.map((r) => r.y)) - m;
+  const maxX = Math.max(...rects.map((r) => r.x + r.w)) + m;
+  const maxY = Math.max(...rects.map((r) => r.y + r.h)) + m;
+  const w = Math.ceil(maxX - minX);
+  const h = Math.ceil(maxY - minY);
+  const fid = `glcf-${String(chainId).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const ring = off ? "rgba(170,180,200,0.55)" : "rgba(151,117,250,0.9)";
+  const fill = off ? "rgba(170,180,200,0)" : "rgba(112,72,232,0.10)";
+  const shapes = [
+    ...rects.map(
+      (r) =>
+        `<rect x="${r.x - PAD - minX}" y="${r.y - PAD - minY}" width="${r.w + PAD * 2}" height="${r.h + PAD * 2}" rx="${RADIUS}" ry="${RADIUS}"/>`
+    ),
+    ...minimalLinks(rects).map(
+      ([a, b]) =>
+        `<line x1="${a.x - minX}" y1="${a.y - minY}" x2="${b.x - minX}" y2="${b.y - minY}" stroke="#000" stroke-width="${BRIDGE}" stroke-linecap="round"/>`
+    )
+  ].join("");
+  return `
+    <svg class="gl-chain-shape ${off ? "is-off" : ""}" style="left:${minX}px;top:${minY}px" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+      <defs>
+        <filter id="${fid}" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB">
+          <feMorphology in="SourceAlpha" operator="dilate" radius="2" result="grown"/>
+          <feComposite in="grown" in2="SourceAlpha" operator="out" result="edge"/>
+          <feFlood flood-color="${ring}" result="ringColor"/>
+          <feComposite in="ringColor" in2="edge" operator="in" result="ring"/>
+          <feFlood flood-color="${fill}" result="fillColor"/>
+          <feComposite in="fillColor" in2="SourceAlpha" operator="in" result="body"/>
+          <feMerge><feMergeNode in="body"/><feMergeNode in="ring"/></feMerge>
+        </filter>
+      </defs>
+      <g filter="url(#${fid})" fill="#000">${shapes}</g>
+    </svg>`;
+}
 let rafId = 0;
 
 function findBox(inner, seatId) {
@@ -45,36 +114,36 @@ export function renderChainGroups() {
   const parts = [];
   for (const [chainId, ch] of chains) {
     const ids = Array.isArray(ch?.seatIds) ? ch.seatIds : [];
-    const boxes = ids.map((sid) => ({ sid, box: findBox(inner, String(sid)) })).filter((x) => x.box);
-    if (!boxes.length) continue;
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const { box } of boxes) {
-      const x = Number.parseFloat(box.style.left || "0") || 0;
-      const y = Number.parseFloat(box.style.top || "0") || 0;
-      minX = Math.min(minX, x);
-      minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x + box.offsetWidth);
-      maxY = Math.max(maxY, y + box.offsetHeight);
-    }
+    const rects = ids
+      .map((sid) => {
+        const box = findBox(inner, String(sid));
+        if (!box) return null;
+        const x = Number.parseFloat(box.style.left || "0") || 0;
+        const y = Number.parseFloat(box.style.top || "0") || 0;
+        return { sid: String(sid), x, y, w: box.offsetWidth, h: box.offsetHeight };
+      })
+      .filter(Boolean);
+    if (!rects.length) continue;
     const off = cfg.enabled !== true || ch.enabled === false;
     const letter = letters[chainId] || "?";
-    parts.push(`
-      <div class="gl-chain-group ${off ? "is-off" : ""}" style="left:${minX - PAD}px;top:${minY - PAD}px;width:${maxX - minX + PAD * 2}px;height:${maxY - minY + PAD * 2}px">
-        <button type="button" class="gl-chain-tab" data-chain-open="${escapeHtml(chainId)}" title="${escapeHtml(ch.name || "체인")} — 눌러서 설정">${escapeHtml(letter)}${off ? " · 꺼짐" : ""}</button>
-      </div>`);
+    parts.push(buildChainShapeSvg(chainId, rects, off));
     ids.forEach((sid, i) => {
-      const box = boxes.find((b) => b.sid === sid)?.box;
-      if (!box) return;
-      const x = Number.parseFloat(box.style.left || "0") || 0;
-      const y = Number.parseFloat(box.style.top || "0") || 0;
+      const r = rects.find((x) => x.sid === String(sid));
+      if (!r) return;
       const isHead = i === 0;
       const isLast = i === ids.length - 1;
       const label = isHead ? `${letter}▶` : `${letter}${i + 1}${isLast ? " ☕" : ""}`;
+      const cls = `gl-chain-order ${isHead ? "is-head" : ""} ${isLast ? "is-last" : ""} ${off ? "is-off" : ""}`;
+      const title = isHead
+        ? `${ch.name || "체인"} — 첫 테이블 (눌러서 설정)${off ? " · 꺼짐" : ""}`
+        : isLast
+          ? "마지막 — 여기서 밀리면 휴식"
+          : `${i + 1}번째`;
+      const pos = `left:${r.x - 7}px;top:${r.y - 9}px`;
       parts.push(
-        `<span class="gl-chain-order ${isHead ? "is-head" : ""} ${isLast ? "is-last" : ""} ${off ? "is-off" : ""}" style="left:${x - 7}px;top:${y - 9}px" title="${escapeHtml(isHead ? "체인 첫 테이블" : isLast ? "마지막 — 여기서 밀리면 휴식" : `${i + 1}번째`)}">${escapeHtml(label)}</span>`
+        isHead
+          ? `<button type="button" class="${cls} gl-chain-head" data-chain-open="${escapeHtml(chainId)}" style="${pos}" title="${escapeHtml(title)}">${escapeHtml(label)}${off ? " 꺼짐" : ""}</button>`
+          : `<span class="${cls}" style="${pos}" title="${escapeHtml(title)}">${escapeHtml(label)}</span>`
       );
     });
   }

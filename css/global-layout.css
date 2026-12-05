@@ -3657,3 +3657,21 @@ body.page-global-layout .pc-panel .wait-search-row .wait-tool-btn.is-on {
   color: #7f8aa0;
   font-size: 12px;
 }
+
+/* 체인 묶음 — Seat 모양에 맞춘 테두리(SVG). 레이어는 Seat 아래, 클릭은 첫 테이블 배지만 */
+.pc-canvas .gl-chain-shape {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pc-canvas .gl-chain-order.gl-chain-head {
+  font-family: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.pc-canvas .gl-chain-order.gl-chain-head:hover {
+  filter: brightness(1.15);
+}

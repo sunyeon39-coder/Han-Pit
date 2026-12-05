@@ -967,7 +967,7 @@ export function bindGlobalLayoutEventHandlers() {
   });
 
   GL.app?.addEventListener("click", async (e) => {
-    if (e.target.closest(".gl-chain-tab")) {
+    if (e.target.closest(".gl-chain-tab, .gl-chain-head")) {
       e.preventDefault();
       e.stopPropagation();
       openRotationSettingsModal();
