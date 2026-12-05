@@ -1,3 +1,4 @@
+import { maybeOpenTvModeFromUrl } from "./tv-mode.js";
 import { bindMyDealerCallWatch } from "../shared/dealer-call.js";
 import { auth, db } from "../firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
@@ -197,6 +198,7 @@ export function startGlobalLayoutApp() {
   initGlobalLayoutTopicBarDom();
   bindGlobalLayoutPushUiOnce();
   bindGlobalLayoutEventHandlers();
+  maybeOpenTvModeFromUrl();
   const flushAppBadgeIfVisible = bindAppBadgeClearOnForeground(db, auth);
   void ensureForegroundFcmBadgeListener();
 

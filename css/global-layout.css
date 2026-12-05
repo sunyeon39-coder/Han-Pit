@@ -3060,3 +3060,223 @@ tr.is-heavy .gl-ws-bar > span {
   color: #9aa6bb;
   font-size: 12px;
 }
+
+/* TV 모드 (js/global-layout/tv-mode.js) — 대기실 모니터용 읽기 전용 전체 화면 */
+body.gl-tv-open {
+  overflow: hidden;
+}
+
+.gl-tv {
+  position: fixed;
+  inset: 0;
+  z-index: 10100;
+  display: flex;
+  flex-direction: column;
+  gap: 2.2vh;
+  padding: 3vh 3vw;
+  background: radial-gradient(ellipse at top, #141b2b 0%, #080b12 70%);
+  color: #f2f5fb;
+  font-size: clamp(14px, 1.6vw, 34px);
+  cursor: none;
+}
+
+.gl-tv.show-chrome {
+  cursor: default;
+}
+
+.gl-tv__chrome {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  gap: 8px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.gl-tv.show-chrome .gl-tv__chrome {
+  opacity: 1;
+}
+
+.gl-tv__btn {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.gl-tv__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2vw;
+  flex-wrap: wrap;
+}
+
+.gl-tv__clock {
+  font-size: 3.2em;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.gl-tv__stats {
+  display: flex;
+  gap: 2.2vw;
+  color: #aab4c8;
+  font-size: 1.1em;
+  font-weight: 700;
+}
+
+.gl-tv__stats b {
+  color: #fff;
+  font-size: 1.5em;
+  margin-right: 0.2em;
+  font-variant-numeric: tabular-nums;
+}
+
+.gl-tv__grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2.5vw;
+}
+
+.gl-tv__col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 2.2vh 1.6vw;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.gl-tv__h {
+  margin: 0 0 1.4vh;
+  color: #3ddbc4;
+  font-size: 1.15em;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.gl-tv__upcoming,
+.gl-tv__waiting {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 1vh;
+}
+
+.gl-tv-up,
+.gl-tv-w {
+  display: flex;
+  align-items: center;
+  gap: 1.2vw;
+  padding: 1.1vh 1.2vw;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.gl-tv-up__seat {
+  flex: 0 0 auto;
+  color: #ffd43b;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.gl-tv-up__names {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.7em;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.gl-tv-up__names b {
+  font-size: 1.25em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gl-tv-up__names small {
+  color: #8f9ab0;
+  font-size: 0.8em;
+  font-weight: 700;
+}
+
+.gl-tv-up__time {
+  flex: 0 0 auto;
+  color: #ff8a65;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.gl-tv-w__n {
+  flex: 0 0 2em;
+  height: 2em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cfd6e4;
+  font-weight: 800;
+  font-size: 0.85em;
+}
+
+.gl-tv-w.is-next {
+  background: rgba(61, 219, 196, 0.1);
+}
+
+.gl-tv-w.is-next .gl-tv-w__n {
+  background: #3ddbc4;
+  color: #062420;
+}
+
+.gl-tv-w__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.2em;
+  font-weight: 800;
+}
+
+.gl-tv-w__time {
+  flex: 0 0 auto;
+  color: #aab4c8;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.gl-tv-empty {
+  margin: auto;
+  color: #6f7a90;
+  font-size: 1em;
+  font-weight: 700;
+}
+
+@media (max-width: 760px), (orientation: portrait) {
+  .gl-tv {
+    font-size: clamp(14px, 3.4vw, 28px);
+  }
+
+  .gl-tv__grid {
+    grid-template-columns: 1fr;
+  }
+}

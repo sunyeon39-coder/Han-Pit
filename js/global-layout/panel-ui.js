@@ -616,7 +616,8 @@ export function renderWaiting(_waiting) {
       <input id="waitSearchInput" type="search" placeholder="대기자 검색" autocomplete="off" enterkeyhint="search" value="${escapeHtml(String(GL.waitSearchQuery || ""))}" />
       ${canManageGlobalLayoutOps()
         ? `<button id="openRotationSuggestBtn" class="pill-inline wait-tool-btn" type="button" title="빈 Seat·오래 앉은 Seat 에 오래 기다린 대기자 짝짓기">교대 추천</button>
-           <button id="openWorkSummaryBtn" class="pill-inline wait-tool-btn" type="button" title="오늘 사람별 근무 시간·배치 횟수">근무 요약</button>`
+           <button id="openWorkSummaryBtn" class="pill-inline wait-tool-btn" type="button" title="오늘 사람별 근무 시간·배치 횟수 · 엑셀 내보내기">근무 요약</button>
+           <button id="openTvModeBtn" class="pill-inline wait-tool-btn" type="button" title="대기실 모니터용 전체 화면 (주소 끝에 ?tv=1 을 붙여 바로 열 수도 있음)">TV</button>`
         : ""}
     </div>
     ${waitTabRowHtml}

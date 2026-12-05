@@ -27,6 +27,7 @@ import { getRemoteStagedForSeat, getRemoteStagedForWaiting } from "./remote-stag
 import { seatAlertKind } from "../shared/seat-alert.js";
 import { renderSeats, renderWaiting } from "./panel-ui.js";
 import { showToast } from "../shared/toast.js";
+import { seatHistoryReasonLabel } from "./seat-history.js";
 
 const MIN = 60 * 1000;
 /** 이보다 짧게 앉은 Seat 은 교대 추천에서 뺀다 */
@@ -244,6 +245,8 @@ export function computeWorkSummary(nowMs = Date.now()) {
   const dayStart = operationalDayStartMs(nowMs);
   const seats = Array.isArray(GL.globalSeats) ? GL.globalSeats : [];
   const people = new Map();
+  /** 리포트(엑셀) "배치 상세"용 — 사람·Seat·구간 단위 */
+  const sessionRows = [];
 
   const touch = ({ uid, name }) => {
     const key = personKey({ uid, name });
@@ -265,13 +268,14 @@ export function computeWorkSummary(nowMs = Date.now()) {
     return p;
   };
 
-  const addSession = (p, from, to) => {
+  const addSession = (p, from, to, detail = {}) => {
     const a = Math.max(Number(from) || 0, dayStart);
     const b = Math.min(Number(to) || 0, nowMs);
     if (!(b > a)) return;
     p.totalMs += b - a;
     p.sessions += 1;
     p.longestMs = Math.max(p.longestMs, b - a);
+    sessionRows.push({ name: p.name, seat: detail.seat || "", from: a, to: b, ms: b - a, reason: detail.reason || "" });
   };
 
   for (const s of seats) {
@@ -281,14 +285,14 @@ export function computeWorkSummary(nowMs = Date.now()) {
       const leftAt = toMillis(h.leftAt);
       if (!leftAt || leftAt < dayStart) continue;
       const p = touch({ uid: h.personUid, name: h.person });
-      addSession(p, toMillis(h.seatedAt) || leftAt, leftAt);
+      addSession(p, toMillis(h.seatedAt) || leftAt, leftAt, { seat: seatLabel(s), reason: seatHistoryReasonLabel(h.reason) });
       p.lastLeftAt = Math.max(p.lastLeftAt, leftAt);
     }
     const person = String(s?.person || "").trim();
     if (!isEmptyPerson(person)) {
       const p = touch({ uid: s.personUid, name: person });
       const seatedAt = getGlobalSeatSeatedAtMs(s) || nowMs;
-      addSession(p, seatedAt, nowMs);
+      addSession(p, seatedAt, nowMs, { seat: seatLabel(s), reason: "근무 중" });
       p.status = `${seatLabel(s)} 근무`;
       p.statusMs = nowMs - seatedAt;
       p.statusSort = 0;
@@ -308,7 +312,8 @@ export function computeWorkSummary(nowMs = Date.now()) {
   // 평균은 오늘 한 번이라도 근무한 사람 기준 — 막 출근한 0분 인원이 평균을 끌어내려 "많음"이 남발되지 않게
   const worked = list.filter((p) => p.totalMs > 0);
   const avgMs = worked.length ? worked.reduce((acc, p) => acc + p.totalMs, 0) / worked.length : 0;
-  return { list, dayStart, avgMs };
+  sessionRows.sort((x, y) => x.from - y.from || x.name.localeCompare(y.name, "ko"));
+  return { list, dayStart, avgMs, sessionRows };
 }
 
 let summarySort = "total";
@@ -365,7 +370,13 @@ function summaryBodyHtml() {
 
 export function openWorkSummaryModal() {
   if (!canManageGlobalLayoutOps()) return;
-  openModal("summary", "오늘 근무 요약", summaryBodyHtml(), `<button type="button" class="pill-inline" data-insight-close>닫기</button>`);
+  openModal(
+    "summary",
+    "오늘 근무 요약",
+    summaryBodyHtml(),
+    `<button type="button" class="pill-inline" id="glWsExportBtn" title="요약 + 배치 상세 두 시트">엑셀 내보내기</button>
+     <button type="button" class="pill-inline" data-insight-close>닫기</button>`
+  );
   // 열려 있는 동안 1분마다 갱신 (스크롤 위치 유지)
   tickTimer = window.setInterval(() => {
     if (modalKind !== "summary" || !modalEl) return;
@@ -386,6 +397,19 @@ function onModalClick(e) {
     closeModal();
     return;
   }
+  const exportBtn = el.closest("#glWsExportBtn");
+  if (exportBtn) {
+    exportBtn.disabled = true;
+    void exportWorkReport()
+      .catch((err) => {
+        console.error("exportWorkReport:", err);
+        alert("엑셀 내보내기에 실패했습니다.");
+      })
+      .finally(() => {
+        exportBtn.disabled = false;
+      });
+    return;
+  }
   if (el.closest("#glRotApplyBtn")) {
     applyRotationSelection();
     return;
@@ -399,4 +423,107 @@ function onModalClick(e) {
 
 function onModalChange(e) {
   if (e.target instanceof Element && e.target.matches("input[data-rot-idx]")) updateRotationApplyCount();
+}
+
+/* ---------------- 리포트 내보내기 (엑셀) ---------------- */
+
+const XLSX_CDN = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+let xlsxPromise = null;
+
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!xlsxPromise) {
+    xlsxPromise = new Promise((resolve, reject) => {
+      const el = document.createElement("script");
+      el.src = XLSX_CDN;
+      el.async = true;
+      el.onload = () => (window.XLSX ? resolve(window.XLSX) : reject(new Error("XLSX missing")));
+      el.onerror = () => {
+        xlsxPromise = null;
+        reject(new Error("XLSX load failed"));
+      };
+      document.head.appendChild(el);
+    });
+  }
+  return xlsxPromise;
+}
+
+function fmtKst(ms, withDate = false) {
+  if (!ms) return "";
+  return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    ...(withDate ? { month: "2-digit", day: "2-digit" } : {}),
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).format(new Date(ms));
+}
+
+function fmtHm(ms) {
+  const totalMin = Math.round(Math.max(0, ms) / MIN);
+  return `${Math.floor(totalMin / 60)}:${String(totalMin % 60).padStart(2, "0")}`;
+}
+
+function dayKeyKst(ms) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+}
+
+function csvCell(v) {
+  const t = String(v ?? "");
+  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/** 오늘 근무 리포트 — 엑셀(요약/배치 상세). 라이브러리를 못 불러오면 CSV(상세)로 대신 받는다. */
+export async function exportWorkReport() {
+  const nowMs = Date.now();
+  const { list, dayStart, sessionRows } = computeWorkSummary(nowMs);
+  const day = dayKeyKst(dayStart);
+  const base = `HanPit_근무리포트_${day}`;
+
+  const summaryAoa = [
+    [`운영일 ${day} 06:00 ~ ${fmtKst(nowMs, true)} 기준 · 좌석 이력 기준 대략치`],
+    [],
+    ["이름", "오늘 근무 (h:mm)", "오늘 근무 (분)", "배치 횟수", "최장 연속 (분)", "지금 상태"],
+    ...list.map((p) => [
+      p.name,
+      fmtHm(p.totalMs),
+      Math.round(p.totalMs / MIN),
+      p.sessions,
+      Math.round(p.longestMs / MIN),
+      p.status ? `${p.status} (${fmtShort(p.statusMs)})` : ""
+    ])
+  ];
+  const detailAoa = [
+    ["이름", "SEAT", "시작", "종료", "근무 (분)", "구분"],
+    ...sessionRows.map((r) => [r.name, r.seat, fmtKst(r.from, true), fmtKst(r.to, true), Math.round(r.ms / MIN), r.reason])
+  ];
+
+  try {
+    const XLSX = await loadXlsx();
+    const wb = XLSX.utils.book_new();
+    const ws1 = XLSX.utils.aoa_to_sheet(summaryAoa);
+    ws1["!cols"] = [{ wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 10 }, { wch: 14 }, { wch: 26 }];
+    const ws2 = XLSX.utils.aoa_to_sheet(detailAoa);
+    ws2["!cols"] = [{ wch: 14 }, { wch: 10 }, { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 10 }];
+    XLSX.utils.book_append_sheet(wb, ws1, "요약");
+    XLSX.utils.book_append_sheet(wb, ws2, "배치 상세");
+    XLSX.writeFile(wb, `${base}.xlsx`);
+    showToast("엑셀 파일을 내려받았습니다.");
+  } catch (err) {
+    console.warn("xlsx unavailable, falling back to CSV:", err?.message || err);
+    const csv = "\ufeff" + [...summaryAoa.slice(2), [], ...detailAoa].map((row) => row.map(csvCell).join(",")).join("\r\n");
+    downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), `${base}.csv`);
+    showToast("엑셀 라이브러리를 불러오지 못해 CSV로 내려받았습니다.", { tone: "warn" });
+  }
 }
