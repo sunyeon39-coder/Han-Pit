@@ -133,7 +133,13 @@ export function renderChainGroups() {
       if (!r) return;
       const isHead = i === 0;
       const isLast = i === ids.length - 1;
-      const label = isHead ? `${letter}▶` : `${letter}${i + 1}${isLast ? " ☕" : ""}`;
+      const label = isHead ? `${letter} ▶ 시작` : isLast ? `${letter}${i + 1} ☕ 휴식` : `${letter}${i + 1}`;
+      // 시작·끝 Seat 를 한 번 더 감싸는 고리 (Seat 아래 레이어 — 테두리만 Seat 바깥으로 보임)
+      if ((isHead || isLast) && ids.length > 1) {
+        parts.push(
+          `<span class="gl-chain-mark ${isHead ? "is-head" : "is-last"} ${off ? "is-off" : ""}" style="left:${r.x - 4}px;top:${r.y - 4}px;width:${r.w + 8}px;height:${r.h + 8}px"></span>`
+        );
+      }
       const cls = `gl-chain-order ${isHead ? "is-head" : ""} ${isLast ? "is-last" : ""} ${off ? "is-off" : ""}`;
       const title = isHead
         ? `${ch.name || "체인"} — 첫 테이블 (눌러서 설정)${off ? " · 꺼짐" : ""}`

@@ -4023,3 +4023,57 @@ body.gl-chain-picking .pc-canvas .seat-box.is-chain-picked {
   text-align: center;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
 }
+
+/* 체인 시작·끝 강조 — 시작: 보라 실선 고리 + "▶ 시작", 끝: 초록 점선 고리 + "☕ 휴식" */
+.pc-canvas .gl-chain-mark {
+  position: absolute;
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.pc-canvas .gl-chain-mark.is-head {
+  border: 3px solid #9775fa;
+  box-shadow: 0 0 12px rgba(151, 117, 250, 0.55);
+}
+
+.pc-canvas .gl-chain-mark.is-last {
+  border: 2px dashed #69db7c;
+  box-shadow: 0 0 10px rgba(105, 219, 124, 0.35);
+}
+
+.pc-canvas .gl-chain-mark.is-off {
+  border-color: rgba(170, 180, 200, 0.5);
+  box-shadow: none;
+}
+
+.pc-canvas .gl-chain-order.is-head,
+.pc-canvas .gl-chain-order.is-last {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 17px;
+  top: auto;
+}
+
+.pc-canvas .gl-chain-order.is-head {
+  margin-top: -2px;
+  background: #7048e8;
+  border-color: #b197fc;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(112, 72, 232, 0.6);
+}
+
+.pc-canvas .gl-chain-order.is-last:not(.is-head) {
+  margin-top: -2px;
+  background: #12301c;
+  border-color: #69db7c;
+  color: #b2f2bb;
+}
+
+.pc-canvas .gl-chain-order.is-off {
+  background: #1b1f2a;
+  border-color: rgba(170, 180, 200, 0.5);
+  color: #aab4c8;
+  box-shadow: none;
+}
