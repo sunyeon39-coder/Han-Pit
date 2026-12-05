@@ -131,7 +131,9 @@ export function simulateChain(headSeatId, successorIds = [], seats = GL.globalSe
     if (!carry) break;
     const s = seatById(sid, seats);
     if (!s) break;
+    // 다음 교대 지점(예약 또는 임시 배치)에서 멈춤 — 거기 앞 사람이 휴식
     if (!isEmptyPerson(String(s.incomingPerson || "").trim())) break;
+    if (GL.pendingSeatAssignments?.has(String(sid))) break;
     moves.push({ seat: s, ...carry });
     const occ = String(s.person || "").trim();
     carry = isEmptyPerson(occ)
@@ -142,10 +144,24 @@ export function simulateChain(headSeatId, successorIds = [], seats = GL.globalSe
 }
 
 /** 이 Seat 에 교대를 넣으면 체인이 동작하는지 + 그 결과 (임시 배치 미리보기용) */
+/**
+ * 이 Seat 뒤로 밀 범위 — 같은 체인에 교대가 여러 군데 들어가면 각 교대 지점은 "다음 교대 지점 바로
+ * 앞"까지만 민다(그 앞 Seat 딜러가 휴식). 예) 1·2·3·4 에서 1·3 에 교대 → 1→2, 2 휴식 / 3→4, 4 휴식.
+ * 다음 교대 지점 = 임시 배치 중이거나 이미 교대 예약(incomingPerson)이 걸린 Seat.
+ * 범위를 계획에 잘라서 저장하므로, 서버가 두 교대를 어떤 순서로 확정해도 결과가 같다.
+ */
+function isInjectionPoint(sid) {
+  if (GL.pendingSeatAssignments?.has(sid)) return true;
+  const s = seatById(sid);
+  return Boolean(s) && !isEmptyPerson(String(s.incomingPerson || "").trim());
+}
+
 export function planChainForStaging(seatId) {
   const found = findActiveChainForSeat(seatId);
   if (!found) return null;
-  const successorIds = found.seatIds.slice(found.index + 1);
+  const after = found.seatIds.slice(found.index + 1);
+  const cut = after.findIndex((sid) => isInjectionPoint(sid));
+  const successorIds = cut >= 0 ? after.slice(0, cut) : after;
   if (!successorIds.length) return null;
   const head = seatById(seatId);
   if (!head || isEmptyPerson(String(head.person || "").trim())) return null; // 빈 Seat 은 밀 사람이 없다
