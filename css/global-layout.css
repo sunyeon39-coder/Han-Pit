@@ -5415,3 +5415,14 @@ body.gl-chain-picking .gl-chain-legend {
 }
 body.gl-chain-picking .gl-game-legend { display: none; }
 .gl-games-note { margin: -6px 0 16px; color: #8f9ab0; font-size: 12px; }
+
+/* PC 패널 대기·Seat 목록: 스크롤은 바깥 칸(.global-pc-ops-scroll)이 맡는다.
+   공용 .global-list 의 max-height(화면 높이 − 260px)·자체 스크롤이 남아 있어
+   목록 끝까지 내려도 아래에 빈 공간이 크게 남았다. */
+body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-pc-ops-scroll > .global-list {
+  max-height: none;
+  overflow: visible;
+}
+body.page-global-layout:not(.gl-mobile-mode) .pc-panel .panel-body {
+  padding-bottom: 6px;
+}
