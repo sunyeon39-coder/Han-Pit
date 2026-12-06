@@ -37,7 +37,14 @@ import {
 } from "./waiting.js";
 import { chainPreviewLabelForSeat, listChainPreviews, getRotationConfig } from "./rotation-chain.js";
 import { renderChainGroups } from "./chain-groups.js";
-import { dealerGameChipsHtml } from "./dealer-games.js";
+import {
+  dealerGameChipsHtml,
+  dealerGamesSeatFingerprint,
+  seatGameBadgeHtml,
+  seatGameRowChipHtml,
+  seatGameState,
+  updateGameMismatchAlert
+} from "./dealer-games.js";
 import { renderSeatPlaceGrid } from "./seat-place-grid.js";
 import {
   buildOperatorLegendHtml,
@@ -127,7 +134,7 @@ export function invalidateWaitingPanelFingerprint() {
 function seatPanelFingerprint(seats = []) {
   const sel = String(GL.selectedWaitingId || "").trim();
   const pendingKey = [...GL.pendingSeatAssignments.keys()].sort().join(",");
-  return `${sel}|${GL.seatSortMode}|P:${pendingKey}|R:${remoteStagedFingerprint()}|${seats
+  return `${sel}|${GL.seatSortMode}|P:${pendingKey}|R:${remoteStagedFingerprint()}|G:${dealerGamesSeatFingerprint()}|${seats
     .map((s) => {
       const sid = String(s.seatId || "").trim();
       const occupied = !isEmptyPerson(String(s.person || "").trim());
@@ -207,6 +214,7 @@ function buildGlobalSeatBoxState(s, idx, paletteMap) {
   const isBlinkOn = swapDisplay?.highlight === true;
   const paletteClass = getEventBoxPaletteClass(s, paletteMap);
   const alertClass = seatAlertClass(s, isAdminView);
+  const gameState = seatGameState(s);
   const seatBoxClass = [
     "seat-box",
     paletteClass,
@@ -217,7 +225,9 @@ function buildGlobalSeatBoxState(s, idx, paletteMap) {
     pending ? "is-pending-assign" : "",
     remote ? "is-remote-pending-assign" : "",
     remote && isRemoteStagedOwnOnly(remoteStaged) ? "is-remote-own" : "",
-    isBlinkOn ? "is-confirm-blink" : ""
+    isBlinkOn ? "is-confirm-blink" : "",
+    gameState ? "has-game" : "",
+    gameState?.mismatch ? "is-game-mismatch" : ""
   ]
     .filter(Boolean)
     .join(" ");
@@ -238,6 +248,7 @@ function buildGlobalSeatBoxState(s, idx, paletteMap) {
     y,
     innerHtml: `
         ${historyBtnHtml}
+        ${seatGameBadgeHtml(gameState)}
         <div class="seat-title">SEAT ${escapeHtml(canvasLabel)}</div>
         <div class="${personClass}">${escapeHtml(name)}</div>
         ${remote ? `<div class="seat-remote-stage" style="--op-color:${escapeHtml(remote.color)}">${escapeHtml(remoteLabel)}</div>` : ""}
@@ -410,6 +421,8 @@ export function renderSeats(seats = []) {
   queueMicrotask(renderChainGroups);
   // Seat 배치 칸도 Seat 위치가 바뀔 때마다 다시 계산(켜져 있을 때만 그려짐)
   queueMicrotask(renderSeatPlaceGrid);
+  // Seat 칸 머리의 "게임 불일치 N석"
+  queueMicrotask(updateGameMismatchAlert);
   updateGlobalLayoutMetaCounts(seats);
   if (layoutIsMobile()) {
     updateGlobalLayoutMetaCounts(GL.globalSeats);
@@ -806,6 +819,7 @@ export function renderSeatPanel() {
         <div class="seat-manage-main seat-manage-main--oneline">
           <div class="seat-manage-namewrap seat-manage-namewrap--with-num">
             <span class="seat-manage-num">${escapeHtml(seatCanvasDigitsOnly(s.label, s.no))}</span>
+            ${seatGameRowChipHtml(seatGameState(s))}
             <div class="seat-manage-namecol">
               <span class="seat-manage-name ${occupied || pending || remote ? "" : "is-empty"} ${isSelf ? "is-self" : ""}">${escapeHtml(name)}</span>${remote ? `<span class="seat-remote-stage" style="--op-color:${escapeHtml(remote.color)}">${escapeHtml(remoteLabel)}</span>` : chainPreviewHtml(seatId, "span")}
               ${ebMeta ? `<span class="seat-manage-eb-meta muted">${escapeHtml(ebMeta)}</span>` : ""}

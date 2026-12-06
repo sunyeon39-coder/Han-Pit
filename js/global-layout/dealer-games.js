@@ -394,3 +394,83 @@ function onSubmit(e) {
   markDirty();
   modalEl?.querySelector("[data-game-add-form] input")?.focus();
 }
+
+/* ---------------- 앉은 뒤 표시 (Seat 박스 · Seat 목록 · 불일치 알림) ---------------- */
+
+/**
+ * 이 Seat 의 게임 표시 상태 — { game, mismatch }
+ * 판정 대상은 "지금 그 자리에 보이는 사람": 임시 배치 중이면 그 대기자, 아니면 앉은 사람.
+ */
+export function seatGameState(seat) {
+  const game = requiredGameForSeat(seat);
+  if (!game) return null;
+  const sid = String(seat?.seatId || "").trim();
+  const pending = sid ? GL.pendingSeatAssignments?.get(sid) : null;
+  let person = null;
+  if (pending?.waiting) person = { uid: pending.waiting.uid, name: pending.waiting.name };
+  else if (!isEmptyPerson(String(seat?.person || "").trim())) person = { uid: seat.personUid, name: seat.person };
+  const mismatch = Boolean(person) && !dealerGamesOf(person).includes(game);
+  return { game, mismatch };
+}
+
+/** Seat 박스(캔버스) 위쪽 테두리에 거는 배지 */
+export function seatGameBadgeHtml(state) {
+  if (!state) return "";
+  return `<span class="gl-seat-game ${state.mismatch ? "is-mismatch" : ""}" title="${escapeHtml(
+    state.mismatch ? `${state.game} 카드인데 앉은 딜러에게 ${state.game} 태그가 없어요` : `${state.game} 카드`
+  )}">${state.mismatch ? "⚠ " : ""}${escapeHtml(state.game)}</span>`;
+}
+
+/** Seat 목록 줄 번호 옆 칩 */
+export function seatGameRowChipHtml(state) {
+  if (!state) return "";
+  return `<span class="gl-row-game ${state.mismatch ? "is-mismatch" : ""}">${state.mismatch ? "⚠ " : ""}${escapeHtml(state.game)}</span>`;
+}
+
+/** Seat 목록 지문(다시 그릴지 판단)에 섞을 값 */
+export function dealerGamesSeatFingerprint() {
+  const c = getDealerGamesConfig();
+  return JSON.stringify([c.cards, c.dealers]);
+}
+
+function mismatchSeats() {
+  const out = [];
+  for (const s of GL.globalSeats || []) {
+    if (seatGameState(s)?.mismatch) out.push(s);
+  }
+  return out.sort((a, b) =>
+    String(a.label ?? a.no ?? "").localeCompare(String(b.label ?? b.no ?? ""), "ko", { numeric: true })
+  );
+}
+
+let alertCursor = 0;
+
+/** Seat 칸 머리에 "⚠ 게임 불일치 N석" — 누를 때마다 다음 Seat 로 이동 */
+export function updateGameMismatchAlert() {
+  const head = document.querySelector(".global-pc-ops-col--seat .global-pc-ops-col__head");
+  if (!head) return;
+  let btn = head.querySelector("[data-game-mismatch]");
+  const list = canManageGlobalLayoutOps() ? mismatchSeats() : [];
+  if (!list.length) {
+    btn?.remove();
+    alertCursor = 0;
+    return;
+  }
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "gl-game-alert";
+    btn.setAttribute("data-game-mismatch", "");
+    btn.addEventListener("click", () => {
+      const seats = mismatchSeats();
+      if (!seats.length) return;
+      const s = seats[alertCursor % seats.length];
+      alertCursor += 1;
+      import("./dealer-finder.js").then((m) => m.goToSeat(String(s.seatId || "").trim()));
+    });
+    head.appendChild(btn);
+  }
+  const text = `⚠ 게임 불일치 ${list.length}석`;
+  if (btn.textContent !== text) btn.textContent = text;
+  btn.title = `${list.map((s) => `SEAT ${String(s.label ?? s.no ?? "").trim()}`).join(", ")} — 누를 때마다 다음 Seat 로 이동`;
+}

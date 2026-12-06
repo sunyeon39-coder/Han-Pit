@@ -1182,7 +1182,7 @@ export function bindRealtime() {
   GL.stopDealerGamesWatch?.();
   GL.stopDealerGamesWatch = watchDealerGames(GL.tournamentId, () => {
     invalidateWaitingPanelFingerprint();
-    scheduleGlobalLayoutRealtimeUi({ waiting: true });
+    scheduleGlobalLayoutRealtimeUi({ seats: true, seatPanel: true, waiting: true });
   });
 
   // 서버 연결 끊김 표시

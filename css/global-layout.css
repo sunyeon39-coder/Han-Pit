@@ -5264,3 +5264,74 @@ body.gl-chain-picking .gl-chain-legend {
   line-height: 28px !important;
 }
 .layout-canvas-zoom-bar .gl-finder__input:focus { box-shadow: 0 0 0 1px #3ddbc4 !important; }
+
+/* ───────── 게임 태그 — 앉은 뒤 표시 ───────── */
+/* 카드 게임 배지: Seat 박스 위쪽 테두리에 탭처럼 (오른쪽 위 모서리는 이력 버튼 자리라 비워 둠) */
+.pc-canvas .seat-box .gl-seat-game {
+  position: absolute;
+  top: -9px;
+  right: 16px;
+  z-index: 3;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: #2a1d3d;
+  color: #d6a8ff;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 17px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px #0b0f18;
+  pointer-events: auto;
+}
+.pc-canvas .seat-box .gl-seat-game.is-mismatch {
+  background: #ff8a3d;
+  color: #1a0d00;
+}
+/* 안 맞는 딜러: 원래 테두리·깜빡임과 겹쳐도 보이게 바깥 주황 점선 */
+.pc-canvas .seat-box.is-game-mismatch {
+  outline: 1.5px dashed #ff8a3d;
+  outline-offset: 2px;
+}
+
+/* Seat 목록 번호 옆 칩 */
+.gl-row-game {
+  flex: 0 0 auto;
+  margin: 0 4px 0 -2px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(198, 124, 255, 0.16);
+  color: #d6a8ff;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 15px;
+  white-space: nowrap;
+  align-self: center;
+}
+.gl-row-game.is-mismatch {
+  background: #ff8a3d;
+  color: #1a0d00;
+}
+
+/* Seat 칸 머리 "⚠ 게임 불일치 N석" */
+.global-pc-ops-col__head:has(.gl-game-alert) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gl-game-alert {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 138, 61, 0.16);
+  color: #ffb27a;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gl-game-alert:hover { background: rgba(255, 138, 61, 0.26); }
