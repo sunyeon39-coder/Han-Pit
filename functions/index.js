@@ -231,7 +231,7 @@ async function sendSeatAssignedNotificationIfDue(uid, notifyRef, after) {
     console.error("[notifyLayoutSeatAssigned] FCM send failed", uid, code, err?.message || err);
     void userRef.set({appBadgeCount: FieldValue.increment(-1)}, {merge: true}).catch(() => {});
     if (code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered") {
-      await userRef.set({fcmToken: ""}, {merge: true});
+      await userRef.set(deadTokenWrite(token), {merge: true});
       await notifyRef.set(
         {fcmSeatNotifyDedupKey: dedupKey, fcmSeatNotifySending: FieldValue.delete()},
         {merge: true}
@@ -307,9 +307,18 @@ async function sendSeatCancelledNotificationIfNeeded(uid, notifyRef, before, aft
     const code = String(err?.code || "");
     console.error("[notifyLayoutSeatAssigned] cancel FCM failed", uid, code, err?.message || err);
     if (code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered") {
-      await db.doc(`users/${uid}`).set({fcmToken: ""}, {merge: true});
+      await db.doc(`users/${uid}`).set(deadTokenWrite(token), {merge: true});
     }
   }
+}
+
+/**
+ * FCM 이 "등록 안 된 토큰"이라고 하면 토큰을 비우고, 죽은 토큰을 따로 적어 둔다.
+ * 앱은 다음에 켤 때 휴대폰에 남은 토큰이 이것과 같으면 버리고 새로 받는다
+ * (안 그러면 같은 죽은 토큰을 다시 저장해 알림이 영영 안 간다).
+ */
+function deadTokenWrite(token) {
+  return {fcmToken: "", fcmTokenDead: String(token || ""), fcmTokenDeadAt: Date.now()};
 }
 
 exports.notifyLayoutSeatAssigned = onDocumentWritten(
@@ -991,7 +1000,7 @@ exports.notifyGlobalSeatAlert = onDocumentWritten(
               code === "messaging/invalid-registration-token" ||
               code === "messaging/registration-token-not-registered"
             ) {
-              return db.doc(`users/${uid}`).set({fcmToken: ""}, {merge: true}).catch(() => {});
+              return db.doc(`users/${uid}`).set(deadTokenWrite(token), {merge: true}).catch(() => {});
             }
             console.error("[notifyGlobalSeatAlert] send failed", uid, code, err && err.message);
           })
@@ -1175,7 +1184,7 @@ exports.notifyDealerCall = onDocumentWritten(
       const code = String(err?.code || "");
       console.error("[notifyDealerCall] FCM send failed", uid, code, err?.message || err);
       if (code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered") {
-        await userRef.set({fcmToken: ""}, {merge: true});
+        await userRef.set(deadTokenWrite(token), {merge: true});
       }
     }
   }

@@ -5,9 +5,10 @@
  *   (일반 Safari 탭·iOS Chrome 탭은 Apple 정책상 FCM 웹 푸시 불가)
  */
 import { db, getMessagingSafe } from "../firebase.js";
-import { getToken, onMessage } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging.js";
+import { deleteToken, getToken, onMessage } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging.js";
 import {
   doc,
+  getDoc,
   serverTimestamp,
   setDoc
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
@@ -74,6 +75,37 @@ async function getFcmTokenWithIdbRepair(messaging, registration, vapidKey = FCM_
     }
     throw err;
   }
+}
+
+/**
+ * 서버가 "등록 안 된 토큰"으로 표시한 것(users.fcmTokenDead)과 휴대폰에 남은 토큰이 같으면
+ * 지우고 새 토큰을 받는다. getToken 은 휴대폰에 저장된 토큰을 그대로 돌려주기 때문에
+ * 이걸 안 하면 죽은 토큰을 계속 다시 저장해 알림이 영영 안 간다.
+ */
+async function getFreshFcmToken(uid, messaging, registration, vapidKey = FCM_VAPID_KEY) {
+  let token = await getFcmTokenWithIdbRepair(messaging, registration, vapidKey);
+  if (!token || !uid) return token;
+  let dead = "";
+  try {
+    const snap = await getDoc(doc(db, "users", uid));
+    dead = snap.exists() ? String(snap.get("fcmTokenDead") || "") : "";
+  } catch (_) {
+    return token;
+  }
+  if (!dead || dead !== token) return token;
+  try {
+    await deleteToken(messaging);
+  } catch (err) {
+    console.debug("[fcm-web-push] deleteToken:", err);
+  }
+  try {
+    const sub = await registration.pushManager?.getSubscription?.();
+    await sub?.unsubscribe?.();
+  } catch (_) {
+    /* ignore */
+  }
+  token = await getFcmTokenWithIdbRepair(messaging, registration, vapidKey);
+  return token && token !== dead ? token : "";
 }
 
 function resolveSeatNotifyTag(data = {}) {
@@ -328,7 +360,7 @@ export async function refreshFcmTokenIfGranted(uid) {
     const registration = await getOrRegisterFcmServiceWorker();
     if (!registration) return;
 
-    const token = await getFcmTokenWithIdbRepair(messaging, registration);
+    const token = await getFreshFcmToken(uid, messaging, registration);
     if (token) {
       await saveUserFcmToken(uid, token);
       void ensureForegroundFcmBadgeListener();
@@ -384,7 +416,7 @@ export async function registerFcmWebPushAndSave(uid, vapidKey = FCM_VAPID_KEY) {
     const registration = await getOrRegisterFcmServiceWorker();
     if (!registration) return { ok: false, reason: "no_sw" };
 
-    const token = await getFcmTokenWithIdbRepair(messaging, registration, vapidKey);
+    const token = await getFreshFcmToken(uid, messaging, registration, vapidKey);
     if (!token) return { ok: false, reason: "no_token" };
 
     await saveUserFcmToken(uid, token);
