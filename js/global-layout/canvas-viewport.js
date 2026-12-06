@@ -9,6 +9,7 @@ import {
   syncPlaceToggleButton,
   scheduleSeatPlaceGrid
 } from "./seat-place-grid.js";
+import { dealerFinderHtml } from "./dealer-finder.js";
 
 const CANVAS_ZOOM_MIN = 0.35;
 const CANVAS_ZOOM_MAX = 1.85;
@@ -34,7 +35,7 @@ function loadCanvasViewFromStorage() {
   }
 }
 
-function saveCanvasViewToStorage() {
+export function saveCanvasViewToStorage() {
   try {
     sessionStorage.setItem(
       storageKey(),
@@ -75,7 +76,8 @@ export function initGlobalLayoutZoomBarDom() {
     !bar.querySelector("[data-zoom-label]") ||
     !bar.querySelector("[data-align-row]") ||
     !bar.querySelector("[data-place-toggle]") ||
-    !bar.querySelector("[data-place-snap]");
+    !bar.querySelector("[data-place-snap]") ||
+    !bar.querySelector("[data-find-input]");
   if (needsMarkup) {
     bar.innerHTML = zoomBarHtml();
     delete bar.dataset.zoomButtonsBound;
@@ -83,7 +85,7 @@ export function initGlobalLayoutZoomBarDom() {
 }
 
 export function zoomBarHtml() {
-  return `
+  return `${dealerFinderHtml()}
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-place-btn" data-place-toggle aria-pressed="false" title="캔버스에 점선 칸을 깔고, 빈 칸을 눌러 그 자리에 Seat 을 만듭니다 (Esc 로 끄기)" hidden>Seat 배치</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-place-btn" data-place-snap title="지금 있는 Seat 을 모두 가장 가까운 칸으로 옮깁니다" hidden>칸에 맞추기</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-place-btn" data-place-unsnap title="칸에 맞추기 전 위치로 되돌립니다" hidden>되돌리기</button>
@@ -242,7 +244,7 @@ function isPanBackgroundTarget(el, viewport, e) {
   return viewport.contains(el);
 }
 
-function getGlobalLayoutCanvasEl() {
+export function getGlobalLayoutCanvasEl() {
   return GL.app?.querySelector(".pc-canvas") || null;
 }
 

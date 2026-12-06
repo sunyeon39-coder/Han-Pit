@@ -66,6 +66,8 @@ import { invalidateWaitingPanelFingerprint } from "./panel-ui.js";
 import { watchRemoteStagedSeats } from "./remote-staged-seats.js";
 import { watchRotationChains } from "./rotation-chain.js";
 import { scheduleChainGroupsRender } from "./chain-groups.js";
+import { watchDealerGames } from "./dealer-games.js";
+import { watchConnectionStatus } from "./connection-status.js";
 import { watchDisplaySettings } from "./display-settings.js";
 import { resolveAttendanceWaitingJoinMs } from "../shared/attendance-operational-day.js";
 import { mergeIncomingGlobalWaiting, replaceGlobalWaitingLocal } from "./waiting.js";
@@ -194,6 +196,10 @@ function disposeGlobalLayoutRealtime() {
     GL.stopRotationChainWatch();
     GL.stopRotationChainWatch = null;
   }
+  GL.stopDealerGamesWatch?.();
+  GL.stopDealerGamesWatch = null;
+  GL.stopConnectionWatch?.();
+  GL.stopConnectionWatch = null;
   if (GL.stopDisplaySettingsWatch) {
     GL.stopDisplaySettingsWatch();
     GL.stopDisplaySettingsWatch = null;
@@ -1171,6 +1177,17 @@ export function bindRealtime() {
     scheduleChainGroupsRender();
     scheduleGlobalLayoutRealtimeUi({ seats: true, seatPanel: true, waiting: true });
   });
+
+  // 딜러 게임 태그 (카드별 게임 · 딜러별 가능 게임)
+  GL.stopDealerGamesWatch?.();
+  GL.stopDealerGamesWatch = watchDealerGames(GL.tournamentId, () => {
+    invalidateWaitingPanelFingerprint();
+    scheduleGlobalLayoutRealtimeUi({ waiting: true });
+  });
+
+  // 서버 연결 끊김 표시
+  GL.stopConnectionWatch?.();
+  GL.stopConnectionWatch = watchConnectionStatus(GL.tournamentId);
 
   // 다른 관리자의 "배치확인" 전 임시 배치 표시
   GL.stopOperatorStagedWatch = watchRemoteStagedSeats(GL.tournamentId, () => {

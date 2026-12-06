@@ -1,0 +1,232 @@
+/**
+ * 딜러 찾기 — 상단 막대의 검색칸에 이름(또는 Seat 번호)을 치면
+ * 앉아 있는 Seat 로 캔버스를 옮기고 반짝인다. 대기 중이면 대기 줄을 보여 준다.
+ * 단축키 "/" 로 바로 칸에 들어간다(keyboard-shortcuts.js).
+ */
+import { GL } from "./state.js";
+import { escapeHtml, isEmptyPerson } from "./utils.js";
+import { getCurrentTournamentWaiting } from "./waiting.js";
+import {
+  applyGlobalLayoutCanvasTransform,
+  getGlobalLayoutCanvasEl,
+  saveCanvasViewToStorage
+} from "./canvas-viewport.js";
+import { setPanelOpen } from "./panel-ui.js";
+import { showToast } from "../shared/toast.js";
+
+const FLASH_MS = 3200;
+const MAX_RESULTS = 8;
+
+export function dealerFinderHtml() {
+  return `
+      <div class="gl-finder" data-finder>
+        <input type="search" class="gl-finder__input" data-find-input placeholder="딜러 찾기" autocomplete="off" enterkeyhint="search" aria-label="딜러 찾기 (단축키 /)" />
+        <kbd class="gl-finder__kbd">/</kbd>
+        <ul class="gl-finder__list" data-find-list role="listbox" hidden></ul>
+      </div>
+      <button type="button" class="layout-canvas-zoom-btn gl-keys-btn" data-keys-help title="단축키 보기 (?)" aria-label="단축키 보기">?</button>`;
+}
+
+function norm(v) {
+  return String(v || "").trim().toLowerCase().replace(/\s+/g, "");
+}
+
+function seatLabel(s) {
+  return String(s?.label ?? s?.no ?? "").trim();
+}
+
+function search(q) {
+  const nq = norm(q);
+  if (!nq) return [];
+  const out = [];
+  const digits = /^\d+$/.test(nq);
+  for (const s of GL.globalSeats || []) {
+    const sid = String(s?.seatId || "").trim();
+    if (!sid) continue;
+    const name = String(s.person || "").trim();
+    const occupied = !isEmptyPerson(name);
+    const label = seatLabel(s);
+    const byName = occupied && norm(name).includes(nq);
+    const byLabel = digits && label.replace(/\D/g, "") === nq;
+    if (!byName && !byLabel) continue;
+    out.push({
+      kind: "seat",
+      id: sid,
+      name: occupied ? name : "빈 Seat",
+      where: `SEAT ${label || "-"}`,
+      rank: byLabel ? 0 : norm(name).startsWith(nq) ? 1 : 2
+    });
+  }
+  const waiting = getCurrentTournamentWaiting() || [];
+  waiting.forEach((w, i) => {
+    const name = String(w?.name || "").trim();
+    if (!name || !norm(name).includes(nq)) return;
+    out.push({
+      kind: "wait",
+      id: String(w.id || ""),
+      name,
+      where: w.blockChecked ? "블락" : `대기 ${i + 1}번째`,
+      rank: norm(name).startsWith(nq) ? 1 : 2
+    });
+  });
+  out.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, "ko"));
+  return out.slice(0, MAX_RESULTS);
+}
+
+/* ---------------- 반짝임 ---------------- */
+
+let flashStyle = null;
+let flashTimer = 0;
+
+function flash(selector) {
+  if (!flashStyle?.isConnected) {
+    flashStyle = document.createElement("style");
+    flashStyle.dataset.finderFlash = "";
+    document.head.appendChild(flashStyle);
+  }
+  flashStyle.textContent = `${selector}{animation:gl-find-flash 0.8s ease-in-out 4 !important;position:relative;z-index:5}`;
+  clearTimeout(flashTimer);
+  flashTimer = window.setTimeout(() => {
+    if (flashStyle) flashStyle.textContent = "";
+  }, FLASH_MS);
+}
+
+/* ---------------- 이동 ---------------- */
+
+export function goToSeat(seatId) {
+  const sid = String(seatId || "").trim();
+  const esc = CSS.escape(sid);
+  const canvas = getGlobalLayoutCanvasEl();
+  const box = canvas?.querySelector(`.seat-box[data-seat-id="${esc}"]`);
+  const vp = box?.closest(".layout-canvas-viewport") || GL.app?.querySelector(".layout-canvas-viewport");
+  if (box && vp) {
+    const b = box.getBoundingClientRect();
+    const v = vp.getBoundingClientRect();
+    GL.canvasPanX += v.left + v.width / 2 - (b.left + b.width / 2);
+    GL.canvasPanY += v.top + v.height / 2 - (b.top + b.height / 2);
+    applyGlobalLayoutCanvasTransform(canvas);
+    saveCanvasViewToStorage();
+  }
+  const row = GL.app?.querySelector(`.seat-manage-row[data-select-seat="${esc}"]`);
+  row?.scrollIntoView({ block: "center", behavior: "smooth" });
+  flash(`.seat-box[data-seat-id="${esc}"],.seat-manage-row[data-select-seat="${esc}"]`);
+  if (!box && !row) showToast("화면에서 그 Seat 을 찾지 못했어요.");
+}
+
+function goToWaiting(wid) {
+  const esc = CSS.escape(String(wid || ""));
+  if (!GL.panelOpen) setPanelOpen(true);
+  window.setTimeout(() => {
+    const row = GL.app?.querySelector(`.wait-panel-row[data-wid="${esc}"]`);
+    if (!row) {
+      showToast("대기 목록에서 찾지 못했어요. (검색 필터나 BLOCK 탭을 확인해 주세요)");
+      return;
+    }
+    row.scrollIntoView({ block: "center", behavior: "smooth" });
+    flash(`.wait-panel-row[data-wid="${esc}"]`);
+  }, GL.panelOpen ? 0 : 220);
+}
+
+/* ---------------- 입력 처리 (이벤트 위임 · 상단 막대가 다시 그려져도 동작) ---------------- */
+
+let results = [];
+let active = 0;
+
+function listEl(input) {
+  return input?.closest("[data-finder]")?.querySelector("[data-find-list]") || null;
+}
+
+function renderList(input) {
+  const list = listEl(input);
+  if (!list) return;
+  if (!input.value.trim()) {
+    list.hidden = true;
+    list.innerHTML = "";
+    return;
+  }
+  list.hidden = false;
+  list.innerHTML = results.length
+    ? results
+        .map(
+          (r, i) => `<li role="option" class="gl-finder__item ${i === active ? "is-active" : ""} is-${r.kind}" data-find-idx="${i}">
+            <span class="gl-finder__name">${escapeHtml(r.name)}</span>
+            <span class="gl-finder__where">${escapeHtml(r.where)}</span>
+          </li>`
+        )
+        .join("")
+    : `<li class="gl-finder__none">찾는 사람이 없어요</li>`;
+}
+
+function choose(input, idx) {
+  const r = results[idx];
+  if (!r) return;
+  if (r.kind === "seat") goToSeat(r.id);
+  else goToWaiting(r.id);
+  const list = listEl(input);
+  if (list) list.hidden = true;
+  input.blur();
+}
+
+export function focusDealerFinder() {
+  const input = document.querySelector("[data-find-input]");
+  if (!input || input.offsetParent === null) return false;
+  input.focus();
+  input.select();
+  return true;
+}
+
+let bound = false;
+export function wireDealerFinderOnce() {
+  if (bound) return;
+  bound = true;
+  document.addEventListener("input", (e) => {
+    const input = e.target.closest?.("[data-find-input]");
+    if (!input) return;
+    results = search(input.value);
+    active = 0;
+    renderList(input);
+  });
+  document.addEventListener("keydown", (e) => {
+    const input = e.target.closest?.("[data-find-input]");
+    if (!input) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!results.length) return;
+      active = (active + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length;
+      renderList(input);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (e.isComposing) return;
+      results = search(input.value);
+      choose(input, Math.min(active, results.length - 1));
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      input.value = "";
+      results = [];
+      renderList(input);
+      input.blur();
+    }
+  });
+  document.addEventListener("focusin", (e) => {
+    const input = e.target.closest?.("[data-find-input]");
+    if (input && input.value.trim()) {
+      results = search(input.value);
+      renderList(input);
+    }
+  });
+  document.addEventListener("pointerdown", (e) => {
+    const item = e.target.closest?.("[data-find-idx]");
+    if (item) {
+      e.preventDefault();
+      const input = item.closest("[data-finder]")?.querySelector("[data-find-input]");
+      choose(input, Number(item.getAttribute("data-find-idx")));
+      return;
+    }
+    if (!e.target.closest?.("[data-finder]")) {
+      document.querySelectorAll("[data-find-list]").forEach((l) => {
+        l.hidden = true;
+      });
+    }
+  });
+}

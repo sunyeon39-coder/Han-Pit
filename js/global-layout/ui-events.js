@@ -6,6 +6,9 @@ import { openRotationSuggestModal, openWorkSummaryModal } from "./ops-insights.j
 import { openTvMode } from "./tv-mode.js";
 import { openRotationSettingsModal } from "./rotation-settings.js";
 import { scheduleChainGroupsRender } from "./chain-groups.js";
+import { openDealerGamesModal } from "./dealer-games.js";
+import { wireDealerFinderOnce } from "./dealer-finder.js";
+import { wireKeyboardShortcutsOnce } from "./keyboard-shortcuts.js";
 import { mergeSeatIntoChain, seatLabelText } from "./rotation-chain.js";
 import { clearOwnOtherSessionStaged } from "./remote-staged-seats.js";
 import { reclaimMyPickFromOtherWindow } from "./waiting-picks.js";
@@ -148,6 +151,8 @@ export function bindGlobalLayoutEventHandlers() {
   if (GL._globalLayoutEventsBound) return;
   GL._globalLayoutEventsBound = true;
 
+  wireDealerFinderOnce();
+  wireKeyboardShortcutsOnce();
   initGlobalSeatEditModal();
   initGlobalSeatHistoryModal();
   initGlobalMobileSeatAddModal();
@@ -261,6 +266,10 @@ export function bindGlobalLayoutEventHandlers() {
 
     if (e.target.closest("#openRotationSuggestBtn")) {
       openRotationSuggestModal();
+      return;
+    }
+    if (e.target.closest("#openDealerGamesBtn")) {
+      openDealerGamesModal();
       return;
     }
     if (e.target.closest("#openRotationSettingsBtn")) {

@@ -29,6 +29,7 @@ import { renderSeats, renderWaiting } from "./panel-ui.js";
 import { planChainForStaging, describeChainPlan, findActiveChainForSeat, getRotationConfig } from "./rotation-chain.js";
 import { showToast } from "../shared/toast.js";
 import { seatHistoryReasonLabel } from "./seat-history.js";
+import { canDealSeat, requiredGameForSeat } from "./dealer-games.js";
 
 const MIN = 60 * 1000;
 const OP_DAY_START_HOUR = 6;
@@ -188,23 +189,44 @@ export function computeRotationSuggestions(nowMs = Date.now(), { fill = true, sw
     .sort((a, b) => b.seatedMs - a.seatedMs);
   const doSwap = rotationMode || swap;
 
+  // 게임 태그: 게임이 정해진 카드의 Seat 에는 그 태그가 있는 대기자 중 가장 오래 기다린 사람을,
+  // 조건 없는 Seat 에는 남은 사람 중 가장 오래 기다린 사람을 짝짓는다.
   const out = [];
-  let wi = 0;
+  const used = new Set();
+  let skippedForGame = 0;
+  const pickFor = (seat) => {
+    for (let i = 0; i < waiting.length; i += 1) {
+      if (used.has(i)) continue;
+      if (!canDealSeat(waiting[i], seat)) continue;
+      used.add(i);
+      return waiting[i];
+    }
+    return null;
+  };
   for (const { s, seatedMs, plan } of fill ? empty : []) {
-    if (wi >= waiting.length) break;
-    const w = waiting[wi++];
-    out.push({ seat: s, waiting: w, kind: "fill", seatedMs, plan, waitMs: nowMs - getWaitingDisplayStartMs(w) });
+    if (used.size >= waiting.length) break;
+    const w = pickFor(s);
+    if (!w) {
+      skippedForGame += 1;
+      continue;
+    }
+    out.push({ seat: s, waiting: w, kind: "fill", seatedMs, plan, waitMs: nowMs - getWaitingDisplayStartMs(w), game: requiredGameForSeat(s) });
   }
   for (const { s, seatedMs, plan } of doSwap ? longSeated : []) {
-    if (wi >= waiting.length) break;
-    const w = waiting[wi++];
-    out.push({ seat: s, waiting: w, kind: "swap", seatedMs, plan, waitMs: nowMs - getWaitingDisplayStartMs(w) });
+    if (used.size >= waiting.length) break;
+    const w = pickFor(s);
+    if (!w) {
+      skippedForGame += 1;
+      continue;
+    }
+    out.push({ seat: s, waiting: w, kind: "swap", seatedMs, plan, waitMs: nowMs - getWaitingDisplayStartMs(w), game: requiredGameForSeat(s) });
   }
   return {
     suggestions: out,
     waitingCount: waiting.length,
     longSeatedCount: longSeated.length,
     emptyCount: empty.length,
+    skippedForGame,
     rotationActive,
     rotationMode
   };
@@ -224,7 +246,10 @@ function rotationFilterHtml() {
 }
 
 function rotationBodyHtml() {
-  const { suggestions, waitingCount, rotationMode } = computeRotationSuggestions(Date.now(), rotFilter);
+  const { suggestions, waitingCount, rotationMode, skippedForGame } = computeRotationSuggestions(Date.now(), rotFilter);
+  const gameNote = skippedForGame
+    ? `<p class="gl-rot-game-note">게임 태그가 맞는 대기자가 없어 ${skippedForGame}개 Seat 은 추천에서 뺐어요.</p>`
+    : "";
   const swapOn = rotationMode || rotFilter.swap;
   lastSuggestions = suggestions;
   if (!suggestions.length) {
@@ -234,7 +259,7 @@ function rotationBodyHtml() {
     else if (!swapOn) why = "빈 Seat 이 없습니다.";
     else if (!rotFilter.fill) why = rotationMode ? "교대할 수 있는 ▶ 시작 Seat 이 없습니다." : "교대할 수 있는 착석 Seat 이 없습니다.";
     else why = rotationMode ? "빈 Seat 도, 교대할 수 있는 ▶ 시작 Seat 도 없습니다." : "빈 Seat 도, 교대할 수 있는 착석 Seat 도 없습니다.";
-    return `${rotationFilterHtml()}<p class="gl-insight-empty">${escapeHtml(why)}</p>`;
+    return `${rotationFilterHtml()}${gameNote}<p class="gl-insight-empty">${escapeHtml(why)}</p>`;
   }
   const timeTone = (ms) => (ms >= 60 * MIN ? "is-long" : ms >= 30 * MIN ? "is-mid" : "");
   const rowHtml = (x, i) => {
@@ -251,7 +276,7 @@ function rotationBodyHtml() {
     return `
         <label class="gl-rot-row">
           <input type="checkbox" class="gl-rot-check" data-rot-idx="${i}" checked />
-          <span class="gl-rot-seat"><small>SEAT</small>${escapeHtml(seatNo)}</span>
+          <span class="gl-rot-seat"><small>SEAT</small>${escapeHtml(seatNo)}${x.game ? `<em class="gl-game-chip">${escapeHtml(x.game)}</em>` : ""}</span>
           ${out}
           <span class="gl-rot-go" aria-hidden="true">→</span>
           <span class="gl-rot-in"><span class="gl-rot-name">${escapeHtml(String(x.waiting.name || x.waiting.uid || "-"))}</span><span class="gl-rot-wait">대기 ${escapeHtml(fmtShort(x.waitMs))}</span></span>
@@ -275,6 +300,7 @@ function rotationBodyHtml() {
       <label class="gl-rot-all"><input type="checkbox" class="gl-rot-check" data-rot-all checked />전체 선택</label>
       <span class="gl-rot-summary__meta">${escapeHtml(how)} · 오래 기다린 대기자부터 · 저장은 배치확인에서</span>
     </div>
+    ${gameNote}
     ${section("빈 Seat 채우기", indexed.filter(({ x }) => x.kind === "fill"), "is-fill")}
     ${section(swapTitle, indexed.filter(({ x }) => x.kind !== "fill"), rotationMode ? "is-rotation" : "is-swap")}`;
 }

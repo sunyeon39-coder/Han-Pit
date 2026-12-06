@@ -20,6 +20,7 @@ import {
   recordChainPlanAfterConfirm
 } from "./rotation-chain.js";
 import { showToast } from "../shared/toast.js";
+import { confirmDealerGameForSeat } from "./dealer-games.js";
 import { backdateForTest, isTestRevealMode } from "./test-reveal-mode.js";
 
 /** 배치확인 일괄 저장 동시 실행 수 — 너무 크면 같은 문서 충돌·재시도가 늘어난다 */
@@ -31,6 +32,8 @@ export function stagePendingSeatAssignment(seatId, waiting) {
   if (!sid || !waiting) return false;
   // 다른 관리자가 이미 이 Seat / 이 대기자를 임시 배치해 두었으면 먼저 확인
   if (!confirmStageAgainstRemote(sid, waiting)) return false;
+  // 게임이 정해진 카드인데 태그가 없는 딜러면 한 번 묻는다
+  if (!confirmDealerGameForSeat(sid, waiting)) return false;
   GL.pendingSeatAssignments.set(sid, { waiting, stagedAt: Date.now() });
   // 밀어내기 교대 체인에 걸리는 Seat 이면 누가 어디로 밀리는지 바로 알려 준다
   const chainPlan = planChainForStaging(sid);
