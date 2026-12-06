@@ -1,6 +1,13 @@
 import { GL } from "./state.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
-import { handleSeatPlaceCellTap, toggleSeatPlaceMode, isSeatPlaceMode } from "./seat-place-grid.js";
+import {
+  handleSeatPlaceCellTap,
+  toggleSeatPlaceMode,
+  isSeatPlaceMode,
+  snapAllSeatsToGrid,
+  undoSnapAllSeats,
+  syncPlaceToggleButton
+} from "./seat-place-grid.js";
 
 const CANVAS_ZOOM_MIN = 0.35;
 const CANVAS_ZOOM_MAX = 1.85;
@@ -64,7 +71,8 @@ export function initGlobalLayoutZoomBarDom() {
   const needsMarkup =
     !bar.querySelector("[data-zoom-label]") ||
     !bar.querySelector("[data-align-row]") ||
-    !bar.querySelector("[data-place-toggle]");
+    !bar.querySelector("[data-place-toggle]") ||
+    !bar.querySelector("[data-place-snap]");
   if (needsMarkup) {
     bar.innerHTML = zoomBarHtml();
     delete bar.dataset.zoomButtonsBound;
@@ -74,6 +82,8 @@ export function initGlobalLayoutZoomBarDom() {
 export function zoomBarHtml() {
   return `
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-place-btn" data-place-toggle aria-pressed="false" title="캔버스에 점선 칸을 깔고, 빈 칸을 눌러 그 자리에 Seat 을 만듭니다 (Esc 로 끄기)" hidden>Seat 배치</button>
+      <button type="button" class="layout-canvas-zoom-btn layout-canvas-place-btn" data-place-snap title="지금 있는 Seat 을 모두 가장 가까운 칸으로 옮깁니다" hidden>칸에 맞추기</button>
+      <button type="button" class="layout-canvas-zoom-btn layout-canvas-place-btn" data-place-unsnap title="칸에 맞추기 전 위치로 되돌립니다" hidden>되돌리기</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-align-btn" data-align-row title="선택 Seat 2개 이상 · 같은 높이(가로 한 줄). ⌘/Ctrl+클릭으로 다중 선택">가로 정렬</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-align-btn" data-align-col title="선택 Seat 2개 이상 · 같은 좌우(세로 한 줄). ⌘/Ctrl+클릭으로 다중 선택">세로 정렬</button>
       <button type="button" class="layout-canvas-zoom-btn" data-zoom-out aria-label="축소">−</button>
@@ -94,11 +104,8 @@ export function refreshGlobalLayoutAlignButtonState() {
     btn.setAttribute("aria-disabled", ok ? "false" : "true");
   }
   const placeBtn = bar.querySelector("[data-place-toggle]");
-  if (placeBtn) {
-    placeBtn.hidden = !canManageGlobalLayoutOps();
-    placeBtn.classList.toggle("is-active", isSeatPlaceMode());
-    placeBtn.setAttribute("aria-pressed", isSeatPlaceMode() ? "true" : "false");
-  }
+  if (placeBtn) placeBtn.hidden = !canManageGlobalLayoutOps();
+  syncPlaceToggleButton();
 }
 
 let layoutPanSession = null;
@@ -261,6 +268,12 @@ export function wireGlobalLayoutZoomBarOnce() {
   bar.querySelector("[data-place-toggle]")?.addEventListener("click", () => {
     if (!canManageGlobalLayoutOps()) return;
     toggleSeatPlaceMode();
+  });
+  bar.querySelector("[data-place-snap]")?.addEventListener("click", () => {
+    void snapAllSeatsToGrid();
+  });
+  bar.querySelector("[data-place-unsnap]")?.addEventListener("click", () => {
+    void undoSnapAllSeats();
   });
 
   bar.querySelector("[data-align-row]")?.addEventListener("click", async () => {

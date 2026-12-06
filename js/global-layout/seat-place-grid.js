@@ -14,6 +14,7 @@ import { escapeHtml } from "./utils.js";
 import { layoutIsMobile } from "../layout/layout-main-route-env.js";
 import { getDefaultEventBoxForNewSeat } from "./panel-ui.js";
 import { getSeatAddEventsCache } from "./seat-add-event-picker.js";
+import { showToast } from "../shared/toast.js";
 
 /** 칸 안쪽 여백 — Seat 은 칸 왼쪽 위에서 이만큼 들어가 놓인다 */
 const CELL_INSET = 5;
@@ -28,6 +29,8 @@ export function isSeatPlaceMode() {
   return GL.seatPlaceMode === true;
 }
 
+export { syncPlaceToggleButton };
+
 export function setSeatPlaceMode(on) {
   GL.seatPlaceMode = Boolean(on) && canManageGlobalLayoutOps() && !layoutIsMobile();
   if (!GL.seatPlaceMode) closePlacePopover();
@@ -41,6 +44,11 @@ export function toggleSeatPlaceMode() {
 }
 
 function syncPlaceToggleButton() {
+  const on = isSeatPlaceMode() && canManageGlobalLayoutOps();
+  const snapBtn = document.querySelector("[data-place-snap]");
+  if (snapBtn) snapBtn.hidden = !on;
+  const undoBtn = document.querySelector("[data-place-unsnap]");
+  if (undoBtn) undoBtn.hidden = !(on && hasSnapBackup());
   const btn = document.querySelector("[data-place-toggle]");
   if (!btn) return;
   btn.classList.toggle("is-active", isSeatPlaceMode());
@@ -55,6 +63,7 @@ function getInner() {
 /** 지금 캔버스 Seat 들의 위치·크기 (style left/top + 실제 크기) */
 function seatRects(inner) {
   return [...inner.querySelectorAll(".seat-box[data-seat-id]")].map((box) => ({
+    id: String(box.getAttribute("data-seat-id") || "").trim(),
     x: Number.parseFloat(box.style.left || "0") || 0,
     y: Number.parseFloat(box.style.top || "0") || 0,
     w: box.offsetWidth || FALLBACK_SEAT_W,
@@ -67,41 +76,73 @@ function median(nums, fallback) {
   return a.length ? a[Math.floor(a.length / 2)] : fallback;
 }
 
+/** 정렬된 값들을 tol 이내로 이어지는 묶음으로 나눠 각 묶음의 중앙값 */
+function clusterCenters(values, tol) {
+  const v = [...values].sort((p, q) => p - q);
+  const out = [];
+  let group = [];
+  for (const n of v) {
+    if (group.length && n - group[group.length - 1] > tol) {
+      out.push(Math.round(median(group, group[0])));
+      group = [];
+    }
+    group.push(n);
+  }
+  if (group.length) out.push(Math.round(median(group, group[0])));
+  return out;
+}
+
 /**
- * 칸 크기·시작점 — 지금 놓인 Seat 들의 간격에 맞춘다.
- * 칸 간격 = 가로(세로)로 이웃한 Seat 사이 거리의 중앙값(없으면 Seat 크기 + 여백),
- * 시작점 = 가장 왼쪽 위 Seat 이 칸 안에 딱 들어가도록 맞춘 위치.
- * 그래서 새 Seat 이 기존 Seat 줄·열과 나란히 놓인다.
+ * 한 축의 칸 기준선 — 기존 Seat 열(줄) 위치는 그대로 쓰고,
+ * 그 사이 빈 공간엔 칸 간격으로 들어갈 만큼 채우고, 바깥쪽은 화면 끝까지 늘린다.
  */
-function gridGeometry(rects) {
+function axisLines(centers, pitch, extent) {
+  const lines = [];
+  if (!centers.length) {
+    for (let p = CELL_INSET; p < extent; p += pitch) lines.push(p);
+    return lines;
+  }
+  let first = centers[0];
+  while (first - pitch >= CELL_INSET - 1) first -= pitch;
+  for (let p = first; p < centers[0] - 1; p += pitch) lines.push(Math.round(p));
+  for (let i = 0; i < centers.length; i += 1) {
+    const a = centers[i];
+    lines.push(a);
+    const b = centers[i + 1];
+    if (b === undefined) break;
+    const k = Math.floor((b - a) / pitch);
+    for (let j = 1; j < k; j += 1) lines.push(Math.round(a + (j * (b - a)) / k));
+  }
+  const last = centers[centers.length - 1];
+  for (let p = last + pitch; p < extent; p += pitch) lines.push(Math.round(p));
+  return lines;
+}
+
+/**
+ * 칸 기준선 — 지금 놓인 Seat 들의 열·줄에 맞춘다.
+ * 열 = Seat x 를 Seat 너비 절반 이내끼리 묶은 위치, 줄 = y 를 높이 절반 이내끼리 묶은 위치.
+ * 칸 간격 = 이웃 열(줄) 사이 거리 중 가까운 것들의 중앙값.
+ * 그래서 묶음 사이 통로는 유지되고, 새 Seat 은 기존 줄·열에 나란히 놓인다.
+ */
+function gridGeometry(rects, extentW = 0, extentH = 0) {
   const seatW = Math.round(median(rects.map((r) => r.w), FALLBACK_SEAT_W));
   const seatH = Math.round(median(rects.map((r) => r.h), FALLBACK_SEAT_H));
-  const minW = seatW + CELL_INSET * 2;
-  const minH = seatH + CELL_INSET * 2;
-  const dxs = [];
-  const dys = [];
-  for (const a of rects) {
-    for (const b of rects) {
-      if (a === b) continue;
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      // 같은 줄(높이 차가 Seat 절반 미만)에서 오른쪽 바로 옆
-      if (Math.abs(dy) < seatH / 2 && dx >= seatW && dx < seatW * 2) dxs.push(dx);
-      // 같은 열에서 바로 아래
-      if (Math.abs(dx) < seatW / 2 && dy >= seatH && dy < seatH * 2) dys.push(dy);
-    }
-  }
-  const w = Math.max(minW, Math.round(median(dxs, minW)));
-  const h = Math.max(minH, Math.round(median(dys, minH)));
-  let ox = 0;
-  let oy = 0;
-  if (rects.length) {
-    const leftmost = Math.min(...rects.map((r) => r.x));
-    const topmost = Math.min(...rects.map((r) => r.y));
-    ox = (((leftmost - CELL_INSET) % w) + w) % w;
-    oy = (((topmost - CELL_INSET) % h) + h) % h;
-  }
-  return { w, h, ox, oy, seatW, seatH };
+  const xs = clusterCenters(rects.map((r) => r.x), seatW / 2);
+  const ys = clusterCenters(rects.map((r) => r.y), seatH / 2);
+  const gaps = (c, lo, hi) =>
+    c.slice(1).map((v, i) => v - c[i]).filter((g) => g >= lo && g < hi);
+  const pitchX = Math.round(median(gaps(xs, seatW, seatW * 1.6), seatW + 22));
+  const pitchY = Math.round(median(gaps(ys, seatH, seatH * 1.6), seatH + 10));
+  const maxRight = Math.max(0, ...rects.map((r) => r.x + r.w));
+  const maxBottom = Math.max(0, ...rects.map((r) => r.y + r.h));
+  return {
+    seatW,
+    seatH,
+    pitchX,
+    pitchY,
+    xLines: axisLines(xs, pitchX, Math.max(extentW, maxRight + pitchX * EXTRA_CELLS)),
+    yLines: axisLines(ys, pitchY, Math.max(extentH, maxBottom + pitchY * EXTRA_CELLS))
+  };
 }
 
 function overlaps(a, b) {
@@ -124,29 +165,124 @@ export function renderSeatPlaceGrid() {
   if (inner.firstChild !== layer) inner.insertBefore(layer, inner.firstChild);
 
   const rects = seatRects(inner);
-  const { w, h, ox, oy, seatW, seatH } = gridGeometry(rects);
-  const maxRight = Math.max(0, ...rects.map((r) => r.x + r.w));
-  const maxBottom = Math.max(0, ...rects.map((r) => r.y + r.h));
-  const cols = Math.max(Math.ceil(inner.clientWidth / w), Math.ceil((maxRight - ox) / w) + EXTRA_CELLS);
-  const rows = Math.max(Math.ceil(inner.clientHeight / h), Math.ceil((maxBottom - oy) / h) + EXTRA_CELLS);
+  const { seatW, seatH, xLines, yLines } = gridGeometry(rects, inner.clientWidth, inner.clientHeight);
+  const cw = seatW + CELL_INSET * 2;
+  const ch = seatH + CELL_INSET * 2;
 
   const parts = [];
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      const cell = { x: ox + c * w, y: oy + r * h, w, h };
+  for (const sy of yLines) {
+    for (const sx of xLines) {
       // 새 Seat 이 놓일 자리(보통 Seat 크기)가 기존 Seat 과 겹치면 못 쓰는 칸
-      const seatArea = { x: cell.x + CELL_INSET, y: cell.y + CELL_INSET, w: seatW, h: seatH };
-      const taken = rects.some((s) => overlaps(seatArea, s));
+      const taken = rects.some((r) => overlaps({ x: sx, y: sy, w: seatW, h: seatH }, r));
       parts.push(
-        `<div class="gl-place-cell${taken ? " is-taken" : ""}" style="left:${cell.x}px;top:${cell.y}px;width:${w}px;height:${h}px"` +
-          (taken ? "" : ` data-place-x="${cell.x + CELL_INSET}" data-place-y="${cell.y + CELL_INSET}"`) +
+        `<div class="gl-place-cell${taken ? " is-taken" : ""}" style="left:${sx - CELL_INSET}px;top:${sy - CELL_INSET}px;width:${cw}px;height:${ch}px"` +
+          (taken ? "" : ` data-place-x="${sx}" data-place-y="${sy}"`) +
           `></div>`
       );
     }
   }
-  layer.style.width = `${ox + cols * w}px`;
-  layer.style.height = `${oy + rows * h}px`;
+  layer.style.width = `${(xLines[xLines.length - 1] || 0) + cw}px`;
+  layer.style.height = `${(yLines[yLines.length - 1] || 0) + ch}px`;
   layer.innerHTML = parts.join("");
+}
+
+/* ---------------- 기존 Seat 전부 칸에 맞추기 ---------------- */
+
+/** 맞추기 직전 위치 — 이번 화면에서 한 번 되돌릴 수 있게 */
+let snapBackup = null;
+
+export function hasSnapBackup() {
+  return Array.isArray(snapBackup) && snapBackup.length > 0;
+}
+
+/**
+ * 모든 Seat 을 가장 가까운 칸으로 옮긴 위치 계산 (저장 X).
+ * 위에서부터·왼쪽부터 차례로 놓고, 칸이 이미 찼으면 가까운 빈 칸(같은 열 우선)으로.
+ * → [{ id, x, y, fromX, fromY }]
+ */
+function computeSnapPlan(rects) {
+  const { xLines, yLines } = gridGeometry(rects);
+  const nearest = (lines, v) => {
+    let best = 0;
+    for (let i = 1; i < lines.length; i += 1) if (Math.abs(lines[i] - v) < Math.abs(lines[best] - v)) best = i;
+    return best;
+  };
+  const used = new Set();
+  const plan = [];
+  const order = [...rects].sort((a, b) => a.y - b.y || a.x - b.x);
+  for (const r of order) {
+    const c0 = nearest(xLines, r.x);
+    const r0 = nearest(yLines, r.y);
+    let pick = null;
+    for (let rad = 0; rad <= 6 && !pick; rad += 1) {
+      const cands = [];
+      for (let dr = -rad; dr <= rad; dr += 1) {
+        for (let dc = -rad; dc <= rad; dc += 1) {
+          if (Math.max(Math.abs(dr), Math.abs(dc)) !== rad) continue;
+          const rr = r0 + dr;
+          const cc = c0 + dc;
+          if (rr < 0 || cc < 0 || rr >= yLines.length || cc >= xLines.length || used.has(`${rr},${cc}`)) continue;
+          // 같은 열(위아래)을 먼저, 그다음 가까운 순
+          cands.push({ rr, cc, score: Math.abs(dc) * 10 + Math.abs(dr) });
+        }
+      }
+      cands.sort((a, b) => a.score - b.score);
+      if (cands.length) pick = cands[0];
+    }
+    if (!pick) pick = { rr: r0, cc: c0 };
+    used.add(`${pick.rr},${pick.cc}`);
+    plan.push({ id: r.id, x: xLines[pick.cc], y: yLines[pick.rr], fromX: Math.round(r.x), fromY: Math.round(r.y) });
+  }
+  return plan;
+}
+
+async function applyPositions(moves) {
+  const { saveSeatPosition } = await import("./firestore-ops.js");
+  const { renderSeats } = await import("./panel-ui.js");
+  for (const m of moves) {
+    const s = (GL.globalSeats || []).find((x) => String(x?.seatId || "").trim() === m.id);
+    if (s) {
+      s.x = m.x;
+      s.y = m.y;
+    }
+  }
+  renderSeats(GL.globalSeats);
+  const results = await Promise.allSettled(moves.map((m) => saveSeatPosition(m.id, m.x, m.y)));
+  const failed = results.filter((r) => r.status === "rejected").length;
+  if (failed) {
+    console.error("seat snap save failed:", results.filter((r) => r.status === "rejected"));
+    alert(`${failed}개 Seat 위치 저장에 실패했습니다. 화면을 새로고침해 확인해 주세요.`);
+  }
+  renderSeats(GL.globalSeats);
+  return moves.length - failed;
+}
+
+export async function snapAllSeatsToGrid() {
+  if (!canManageGlobalLayoutOps()) return;
+  const inner = getInner();
+  if (!inner) return;
+  const rects = seatRects(inner).filter((r) => r.id);
+  if (!rects.length) return;
+  const plan = computeSnapPlan(rects).filter((m) => m.x !== m.fromX || m.y !== m.fromY);
+  if (!plan.length) {
+    showToast("이미 모든 Seat 이 칸에 맞춰져 있습니다.");
+    return;
+  }
+  if (!confirm(`Seat ${plan.length}개의 위치를 가장 가까운 칸으로 옮깁니다.\n(이 화면에서 「되돌리기」로 한 번 되돌릴 수 있습니다)`)) return;
+  snapBackup = plan.map((m) => ({ id: m.id, x: m.fromX, y: m.fromY }));
+  const ok = await applyPositions(plan.map((m) => ({ id: m.id, x: m.x, y: m.y })));
+  showToast(`Seat ${ok}개를 칸에 맞췄습니다.`);
+  syncPlaceToggleButton();
+}
+
+export async function undoSnapAllSeats() {
+  if (!canManageGlobalLayoutOps() || !hasSnapBackup()) return;
+  if (!confirm("칸에 맞추기 전 위치로 되돌립니다.")) return;
+  const backup = snapBackup;
+  snapBackup = null;
+  const ok = await applyPositions(backup);
+  showToast(`Seat ${ok}개를 원래 위치로 되돌렸습니다.`);
+  syncPlaceToggleButton();
 }
 
 /* ---------------- 칸 클릭 → 라벨 입력 ---------------- */
