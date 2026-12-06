@@ -29,7 +29,7 @@ import { renderSeats, renderWaiting } from "./panel-ui.js";
 import { planChainForStaging, describeChainPlan, findActiveChainForSeat, getRotationConfig } from "./rotation-chain.js";
 import { showToast } from "../shared/toast.js";
 import { seatHistoryReasonLabel } from "./seat-history.js";
-import { canDealSeat, requiredGameForSeat } from "./dealer-games.js";
+import { dealerGamesOf, requiredGameForSeat } from "./dealer-games.js";
 
 const MIN = 60 * 1000;
 const OP_DAY_START_HOUR = 6;
@@ -189,44 +189,71 @@ export function computeRotationSuggestions(nowMs = Date.now(), { fill = true, sw
     .sort((a, b) => b.seatedMs - a.seatedMs);
   const doSwap = rotationMode || swap;
 
-  // 게임 태그: 게임이 정해진 카드의 Seat 에는 그 태그가 있는 대기자 중 가장 오래 기다린 사람을,
-  // 조건 없는 Seat 에는 남은 사람 중 가장 오래 기다린 사람을 짝짓는다.
-  const out = [];
+  // 게임 태그 짝짓기
+  //  1) 게임 테이블(PLO 등 카드) Seat 먼저 — 그 게임 태그가 있는 대기자 중 오래 기다린 사람
+  //  2) 일반 Seat — 태그 없는 대기자 먼저, 모자랄 때만 태그 있는 대기자
+  //     → 대기자가 Seat(체인 ▶ 시작 테이블)보다 많으면 남는 사람은 태그 있는 사람이 되어
+  //       게임 테이블용으로 대기에 남는다(교대에 넣지 않음)
+  //  "태그 있음"은 지금 배치도에 실제로 있는 게임 테이블의 게임 기준(없는 게임 태그는 일반 취급)
+  const activeGames = new Set(seats.map((s) => requiredGameForSeat(s)).filter(Boolean));
+  const isReserved = (w) => dealerGamesOf(w).some((g) => activeGames.has(g));
   const used = new Set();
-  let skippedForGame = 0;
-  const pickFor = (seat) => {
+  const pick = (seat) => {
+    const need = requiredGameForSeat(seat);
+    if (need) {
+      for (let i = 0; i < waiting.length; i += 1) {
+        if (!used.has(i) && dealerGamesOf(waiting[i]).includes(need)) return i;
+      }
+      return -1;
+    }
     for (let i = 0; i < waiting.length; i += 1) {
-      if (used.has(i)) continue;
-      if (!canDealSeat(waiting[i], seat)) continue;
-      used.add(i);
-      return waiting[i];
+      if (!used.has(i) && !isReserved(waiting[i])) return i;
     }
-    return null;
+    for (let i = 0; i < waiting.length; i += 1) {
+      if (!used.has(i)) return i;
+    }
+    return -1;
   };
-  for (const { s, seatedMs, plan } of fill ? empty : []) {
+  const queue = [
+    ...(fill ? empty : []).map((x) => ({ ...x, kind: "fill" })),
+    ...(doSwap ? longSeated : []).map((x) => ({ ...x, kind: "swap" }))
+  ];
+  const gameFirst = [...queue.filter((x) => requiredGameForSeat(x.s)), ...queue.filter((x) => !requiredGameForSeat(x.s))];
+  const picked = new Map();
+  let skippedForGame = 0;
+  for (const x of gameFirst) {
     if (used.size >= waiting.length) break;
-    const w = pickFor(s);
-    if (!w) {
-      skippedForGame += 1;
+    const i = pick(x.s);
+    if (i < 0) {
+      if (requiredGameForSeat(x.s)) skippedForGame += 1;
       continue;
     }
-    out.push({ seat: s, waiting: w, kind: "fill", seatedMs, plan, waitMs: nowMs - getWaitingDisplayStartMs(w), game: requiredGameForSeat(s) });
+    used.add(i);
+    picked.set(x, waiting[i]);
   }
-  for (const { s, seatedMs, plan } of doSwap ? longSeated : []) {
-    if (used.size >= waiting.length) break;
-    const w = pickFor(s);
-    if (!w) {
-      skippedForGame += 1;
-      continue;
-    }
-    out.push({ seat: s, waiting: w, kind: "swap", seatedMs, plan, waitMs: nowMs - getWaitingDisplayStartMs(w), game: requiredGameForSeat(s) });
+  // 화면 순서는 예전처럼: 빈 Seat → 교대(오래 앉은 순 / ▶ 시작 Seat 순)
+  const out = [];
+  for (const x of queue) {
+    const w = picked.get(x);
+    if (!w) continue;
+    out.push({
+      seat: x.s,
+      waiting: w,
+      kind: x.kind,
+      seatedMs: x.seatedMs,
+      plan: x.plan,
+      waitMs: nowMs - getWaitingDisplayStartMs(w),
+      game: requiredGameForSeat(x.s)
+    });
   }
+  const reservedLeft = waiting.filter((w, i) => !used.has(i) && isReserved(w)).length;
   return {
     suggestions: out,
     waitingCount: waiting.length,
     longSeatedCount: longSeated.length,
     emptyCount: empty.length,
     skippedForGame,
+    reservedLeft,
     rotationActive,
     rotationMode
   };
@@ -246,9 +273,12 @@ function rotationFilterHtml() {
 }
 
 function rotationBodyHtml() {
-  const { suggestions, waitingCount, rotationMode, skippedForGame } = computeRotationSuggestions(Date.now(), rotFilter);
-  const gameNote = skippedForGame
-    ? `<p class="gl-rot-game-note">게임 태그가 맞는 대기자가 없어 ${skippedForGame}개 Seat 은 추천에서 뺐어요.</p>`
+  const { suggestions, waitingCount, rotationMode, skippedForGame, reservedLeft } = computeRotationSuggestions(Date.now(), rotFilter);
+  const gameNotes = [];
+  if (skippedForGame) gameNotes.push(`게임 태그가 맞는 대기자가 없어 게임 테이블 ${skippedForGame}석은 추천에서 뺐어요.`);
+  if (reservedLeft) gameNotes.push(`게임 태그 딜러 ${reservedLeft}명은 게임 테이블용으로 대기에 남겨 뒀어요.`);
+  const gameNote = gameNotes.length
+    ? `<p class="gl-rot-game-note">${gameNotes.map(escapeHtml).join("<br />")}</p>`
     : "";
   const swapOn = rotationMode || rotFilter.swap;
   lastSuggestions = suggestions;
