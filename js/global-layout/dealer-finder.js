@@ -96,21 +96,46 @@ function flash(selector) {
 
 /* ---------------- 이동 ---------------- */
 
+/** 화면 스크롤 위치 기억 → 되돌리기 (찾기가 페이지·캔버스 칸을 밀어내지 않게) */
+function snapshotScroll(els) {
+  const list = [document.scrollingElement, ...els].filter(Boolean);
+  const saved = list.map((el) => [el, el.scrollTop, el.scrollLeft]);
+  return () => {
+    for (const [el, top, left] of saved) {
+      if (el.scrollTop !== top) el.scrollTop = top;
+      if (el.scrollLeft !== left) el.scrollLeft = left;
+    }
+  };
+}
+
 export function goToSeat(seatId) {
   const sid = String(seatId || "").trim();
   const esc = CSS.escape(sid);
   const canvas = getGlobalLayoutCanvasEl();
   const box = canvas?.querySelector(`.seat-box[data-seat-id="${esc}"]`);
   const vp = box?.closest(".layout-canvas-viewport") || GL.app?.querySelector(".layout-canvas-viewport");
+  const restore = snapshotScroll([GL.app, vp, vp?.parentElement]);
   if (box && vp) {
+    // 지금 보이는 화면 그대로 깜박 — 화면 밖에 있을 때만 보일 만큼만 옮긴다
     const b = box.getBoundingClientRect();
     const v = vp.getBoundingClientRect();
-    GL.canvasPanX += v.left + v.width / 2 - (b.left + b.width / 2);
-    GL.canvasPanY += v.top + v.height / 2 - (b.top + b.height / 2);
-    applyGlobalLayoutCanvasTransform(canvas);
-    saveCanvasViewToStorage();
+    const pad = 24;
+    let dx = 0;
+    let dy = 0;
+    if (b.left < v.left + pad) dx = v.left + pad - b.left;
+    else if (b.right > v.right - pad) dx = v.right - pad - b.right;
+    if (b.top < v.top + pad) dy = v.top + pad - b.top;
+    else if (b.bottom > v.bottom - pad) dy = v.bottom - pad - b.bottom;
+    if (dx || dy) {
+      GL.canvasPanX += dx;
+      GL.canvasPanY += dy;
+      applyGlobalLayoutCanvasTransform(canvas);
+      saveCanvasViewToStorage();
+    }
   }
   flash(`.pc-canvas .seat-box[data-seat-id="${esc}"]`);
+  restore();
+  requestAnimationFrame(restore);
   if (!box) showToast("화면에서 그 Seat 을 찾지 못했어요.");
 }
 
