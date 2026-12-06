@@ -4681,17 +4681,15 @@ body.page-global-layout .global-pc-ops-scroll {
   scrollbar-width: thin;
 }
 
-@media (min-width: 1181px) and (max-width: 1536px) {
-  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .panel-body {
-    padding-left: 8px;
-    padding-right: 8px;
-  }
+/* Seat·대기 칸이 좁을 때(맥북 에어 13·14인치 등) — 화면 폭이 아니라 칸 폭 기준이라
+   화면 배율(더 넓게 보기)·브라우저 확대와 상관없이 적용된다 */
+body.page-global-layout .global-pc-ops-col {
+  container-type: inline-size;
+  container-name: gl-ops-col;
+}
 
-  body.page-global-layout:not(.gl-mobile-mode) .global-pc-ops-split {
-    column-gap: 6px;
-  }
-
-  /* Seat 줄: 번호·버튼을 조금 줄여 이름 칸을 확보 */
+@container gl-ops-col (max-width: 380px) {
+      /* Seat 줄: 번호·버튼을 조금 줄여 이름 칸을 확보 */
   body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-list > .gl-panel-list-row:not(.wait-panel-row),
   body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-list > .seat-manage-row:not(.wait-panel-row) {
     padding: 0 8px !important;
@@ -4748,6 +4746,18 @@ body.page-global-layout .global-pc-ops-scroll {
 
   body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-form-seat-add .seat-add-one-row > button.seat-add-action-btn.pill-inline {
     padding: 0 9px !important;
+  }
+
+}
+
+@media (min-width: 1181px) and (max-width: 1800px) {
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .panel-body {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  body.page-global-layout:not(.gl-mobile-mode) .global-pc-ops-split {
+    column-gap: 6px;
   }
 
   /* 상단 확대·Seat 배치 막대: 두 줄로 내려앉지 않게 한 줄·작은 버튼 */
