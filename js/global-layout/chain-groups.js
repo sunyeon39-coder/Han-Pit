@@ -1,88 +1,27 @@
 /**
- * 밀어내기 교대 체인 묶음 표시 (배치도 캔버스, 관리자 화면)
+ * 밀어내기 교대 체인 표시 (배치도 캔버스, 관리자 화면) — 체인이 10개를 넘어도 구별되게
  *
- * 아이폰 폴더처럼 같은 체인의 Seat 들을 한 테두리로 감싸고, 위에 체인 글자(A, B…)를 단다.
- * 각 Seat 왼쪽 위에는 순서 배지 — 첫 테이블 ▶ (색 채움), 이후 2, 3…, 마지막(휴식 직전) ☕.
- * 체인마다 색을 바꾸지 않는다(색이 너무 많아짐) — 글자·순서로 구별.
+ * - 묶음선·연결선은 그리지 않는다. 각 Seat 오른쪽 아래에 태그: 시작 「A▶」, 중간 「A2」, 마지막 「A끝」.
+ *   체인은 글자로 구별하고 색은 보조(8색 반복).
+ * - 캔버스 바로 위 체인 목록(A 3석, B 4석 …) — 누르면 그 체인만 또렷하게(나머지 흐리게) + 순서 화살표.
+ *   태그에 마우스를 올려도 잠깐 같은 모습. 「전체 보기」·Esc 로 해제.
+ * - 시작 태그(▶)를 누르면 설정 창(ui-events.js 의 .gl-chain-head 처리).
  *
- * .canvas-inner 맨 앞에 레이어 하나를 두고 그 안에 그린다(Seat 아래에 깔림). Seat DOM 동기화는
- * .seat-box 만 건드리므로 레이어는 유지되고, 전체 다시 그리기 뒤엔 renderSeats 가 다시 부른다.
+ * .canvas-inner 맨 앞에 레이어 하나를 두고 그 안에 그린다. Seat DOM 동기화는 .seat-box 만 건드리므로
+ * 레이어는 유지되고, 전체 다시 그리기 뒤엔 renderSeats 가 다시 부른다.
  */
 import { GL } from "./state.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { escapeHtml } from "./utils.js";
 import { chainLetters, getRotationConfig } from "./rotation-chain.js";
 
-const PAD = 8;
-/** Seat 끼리 이어 주는 다리 굵기 — Seat 보다 확실히 가늘게 */
-const BRIDGE = 14;
-const RADIUS = 14;
+/** 체인 색 — 글자(A, B…)가 주 구별, 색은 보조(8색 반복) */
+const CHAIN_COLORS = ["#9775fa", "#ffa94d", "#38d9a9", "#f783ac", "#74c0fc", "#ffd43b", "#a9e34b", "#e599f7"];
+const OFF_COLOR = "#8a93a6";
 
-/**
- * 가까운 것끼리 잇는 최소 연결(MST) — 순서대로 이으면 멀리 떨어진 Seat 사이로 선이 가로질러
- * 지저분해진다. 순서는 배지(A▶, A2…)가 알려 주므로 모양은 "가장 짧게 이어진 한 덩어리"면 된다.
- */
-function minimalLinks(rects) {
-  const c = rects.map((r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 }));
-  const inTree = new Set([0]);
-  const links = [];
-  while (inTree.size < rects.length) {
-    let best = null;
-    for (const i of inTree) {
-      for (let j = 0; j < rects.length; j += 1) {
-        if (inTree.has(j)) continue;
-        const d = (c[i].x - c[j].x) ** 2 + (c[i].y - c[j].y) ** 2;
-        if (!best || d < best.d) best = { i, j, d };
-      }
-    }
-    if (!best) break;
-    inTree.add(best.j);
-    links.push([c[best.i], c[best.j]]);
-  }
-  return links;
-}
-
-/**
- * Seat 모양에 딱 맞춘 묶음 테두리 — 각 Seat 를 조금 키운 둥근 사각형 + 그 사이 다리를 합친 모양의
- * "바깥선"만 그린다(SVG 필터: 알파를 살짝 부풀린 것 − 원래 알파 = 테두리). 겹치는 곳은 하나로 합쳐진다.
- */
-function buildChainShapeSvg(chainId, rects, off) {
-  const m = PAD + 4;
-  const minX = Math.min(...rects.map((r) => r.x)) - m;
-  const minY = Math.min(...rects.map((r) => r.y)) - m;
-  const maxX = Math.max(...rects.map((r) => r.x + r.w)) + m;
-  const maxY = Math.max(...rects.map((r) => r.y + r.h)) + m;
-  const w = Math.ceil(maxX - minX);
-  const h = Math.ceil(maxY - minY);
-  const fid = `glcf-${String(chainId).replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const ring = off ? "rgba(170,180,200,0.55)" : "rgba(151,117,250,0.9)";
-  const fill = off ? "rgba(170,180,200,0)" : "rgba(112,72,232,0.10)";
-  const shapes = [
-    ...rects.map(
-      (r) =>
-        `<rect x="${r.x - PAD - minX}" y="${r.y - PAD - minY}" width="${r.w + PAD * 2}" height="${r.h + PAD * 2}" rx="${RADIUS}" ry="${RADIUS}"/>`
-    ),
-    ...minimalLinks(rects).map(
-      ([a, b]) =>
-        `<line x1="${a.x - minX}" y1="${a.y - minY}" x2="${b.x - minX}" y2="${b.y - minY}" stroke="#000" stroke-width="${BRIDGE}" stroke-linecap="round"/>`
-    )
-  ].join("");
-  return `
-    <svg class="gl-chain-shape ${off ? "is-off" : ""}" style="left:${minX}px;top:${minY}px" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
-      <defs>
-        <filter id="${fid}" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB">
-          <feMorphology in="SourceAlpha" operator="dilate" radius="2" result="grown"/>
-          <feComposite in="grown" in2="SourceAlpha" operator="out" result="edge"/>
-          <feFlood flood-color="${ring}" result="ringColor"/>
-          <feComposite in="ringColor" in2="edge" operator="in" result="ring"/>
-          <feFlood flood-color="${fill}" result="fillColor"/>
-          <feComposite in="fillColor" in2="SourceAlpha" operator="in" result="body"/>
-          <feMerge><feMergeNode in="body"/><feMergeNode in="ring"/></feMerge>
-        </filter>
-      </defs>
-      <g filter="url(#${fid})" fill="#000">${shapes}</g>
-    </svg>`;
-}
+/** 목록에서 고정한 체인 / 태그에 마우스를 올려 잠깐 보는 체인 */
+let pinnedChainId = "";
+let hoverChainId = "";
 let rafId = 0;
 
 function findBox(inner, seatId) {
@@ -92,14 +31,132 @@ function findBox(inner, seatId) {
   return null;
 }
 
+function cssEscape(v) {
+  return window.CSS?.escape ? window.CSS.escape(v) : String(v).replace(/["\\]/g, "\\$&");
+}
+
+/** 두 Seat 사이 화살표 — 가운데끼리 잇되 각 Seat 테두리 바깥에서 시작·끝 */
+function edgePoint(r, toward, gap) {
+  const cx = r.x + r.w / 2;
+  const cy = r.y + r.h / 2;
+  const dx = toward.x - cx;
+  const dy = toward.y - cy;
+  if (!dx && !dy) return { x: cx, y: cy };
+  const tx = dx ? (r.w / 2 + gap) / Math.abs(dx) : Infinity;
+  const ty = dy ? (r.h / 2 + gap) / Math.abs(dy) : Infinity;
+  const t = Math.min(tx, ty);
+  return { x: cx + dx * t, y: cy + dy * t };
+}
+
+function buildArrowsSvg(rects, color) {
+  if (rects.length < 2) return "";
+  const minX = Math.min(...rects.map((r) => r.x)) - 20;
+  const minY = Math.min(...rects.map((r) => r.y)) - 20;
+  const maxX = Math.max(...rects.map((r) => r.x + r.w)) + 20;
+  const maxY = Math.max(...rects.map((r) => r.y + r.h)) + 20;
+  const lines = [];
+  for (let i = 0; i < rects.length - 1; i += 1) {
+    const a = rects[i];
+    const b = rects[i + 1];
+    const ca = { x: a.x + a.w / 2, y: a.y + a.h / 2 };
+    const cb = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+    const p1 = edgePoint(a, cb, 3);
+    const p2 = edgePoint(b, ca, 9);
+    lines.push(
+      `<line x1="${p1.x - minX}" y1="${p1.y - minY}" x2="${p2.x - minX}" y2="${p2.y - minY}" stroke="${color}" stroke-width="3" stroke-linecap="round" marker-end="url(#glChainArrow)"/>`
+    );
+  }
+  return `
+    <svg class="gl-chain-arrows" style="left:${minX}px;top:${minY}px" width="${maxX - minX}" height="${maxY - minY}" aria-hidden="true">
+      <defs><marker id="glChainArrow" markerWidth="8" markerHeight="8" refX="5" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="${color}"/></marker></defs>
+      ${lines.join("")}
+    </svg>`;
+}
+
+function readChains(inner) {
+  const cfg = getRotationConfig();
+  const letters = chainLetters(cfg.chains);
+  const order = Object.keys(letters).sort((a, b) => String(letters[a]).localeCompare(String(letters[b]), undefined, { numeric: true }));
+  return order
+    .map((chainId, idx) => {
+      const ch = cfg.chains[chainId] || {};
+      const ids = (Array.isArray(ch.seatIds) ? ch.seatIds : []).map(String);
+      const rects = ids
+        .map((sid) => {
+          const box = findBox(inner, sid);
+          if (!box) return null;
+          const x = Number.parseFloat(box.style.left || "0") || 0;
+          const y = Number.parseFloat(box.style.top || "0") || 0;
+          return { sid, x, y, w: box.offsetWidth, h: box.offsetHeight };
+        })
+        .filter(Boolean);
+      const off = cfg.enabled !== true || ch.enabled === false;
+      return {
+        chainId,
+        name: String(ch.name || ""),
+        letter: letters[chainId] || "?",
+        ids,
+        rects,
+        off,
+        color: off ? OFF_COLOR : CHAIN_COLORS[idx % CHAIN_COLORS.length]
+      };
+    })
+    .filter((c) => c.ids.length);
+}
+
+/** 캔버스 바로 위 체인 목록 — 눌러서 한 체인만 또렷하게 (캔버스 위에 띄우면 첫 줄 Seat 을 가린다) */
+function renderLegend(viewport, chains, focusId) {
+  const host = viewport.parentElement;
+  if (!host) return;
+  let legend = host.querySelector(":scope > .gl-chain-legend");
+  if (!chains.length) {
+    legend?.remove();
+    return;
+  }
+  if (!legend) {
+    legend = document.createElement("div");
+    legend.className = "gl-chain-legend";
+    legend.setAttribute("role", "toolbar");
+    legend.setAttribute("aria-label", "로테이션 체인");
+    legend.addEventListener("click", onLegendClick);
+  }
+  if (legend.nextElementSibling !== viewport) host.insertBefore(legend, viewport);
+  const chips = chains
+    .map(
+      (c) =>
+        `<button type="button" class="gl-chain-chip ${focusId === c.chainId ? "is-on" : ""} ${focusId && focusId !== c.chainId ? "is-faded" : ""} ${c.off ? "is-off" : ""}" data-chain-focus="${escapeHtml(c.chainId)}" style="--c:${c.color}" title="${escapeHtml(`${c.name || "체인"} ${c.letter} · ${c.ids.length}석${c.off ? " · 꺼짐" : ""} — 눌러서 이 체인만 보기`)}"><i>${escapeHtml(c.letter)}</i>${c.ids.length}석${c.off ? " 꺼짐" : ""}</button>`
+    )
+    .join("");
+  const all = focusId ? `<button type="button" class="gl-chain-chip gl-chain-chip--all" data-chain-focus="">전체 보기</button>` : "";
+  const html = chips + all;
+  if (legend.innerHTML !== html) legend.innerHTML = html;
+}
+
+function onLegendClick(e) {
+  const btn = e.target.closest?.("[data-chain-focus]");
+  if (!btn) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const id = String(btn.getAttribute("data-chain-focus") || "");
+  setPinnedChain(id && id !== pinnedChainId ? id : "");
+}
+
+function setPinnedChain(id) {
+  pinnedChainId = id || "";
+  hoverChainId = "";
+  renderChainGroups();
+}
+
 export function renderChainGroups() {
   const inner = GL.app?.querySelector(".pc-canvas .canvas-inner");
+  const viewport = GL.app?.querySelector(".layout-canvas-viewport");
   if (!inner) return;
   let layer = inner.querySelector(":scope > .gl-chain-layer");
-  const cfg = getRotationConfig();
-  const chains = Object.entries(cfg.chains || {});
-  if (!canManageGlobalLayoutOps() || !chains.length) {
+  const chains = canManageGlobalLayoutOps() ? readChains(inner) : [];
+  if (!chains.length) {
     layer?.remove();
+    viewport?.parentElement?.querySelector(":scope > .gl-chain-legend")?.remove();
+    inner.classList.remove("gl-chain-focusing");
     afterRender();
     return;
   }
@@ -107,57 +164,87 @@ export function renderChainGroups() {
     layer = document.createElement("div");
     layer.className = "gl-chain-layer";
     inner.insertBefore(layer, inner.firstChild);
+    wireLayerHover(layer);
   } else if (inner.firstChild !== layer) {
     inner.insertBefore(layer, inner.firstChild);
   }
 
-  const letters = chainLetters(cfg.chains);
+  if (pinnedChainId && !chains.some((c) => c.chainId === pinnedChainId)) pinnedChainId = "";
+  if (hoverChainId && !chains.some((c) => c.chainId === hoverChainId)) hoverChainId = "";
+  const focusId = hoverChainId || pinnedChainId;
+  const focus = chains.find((c) => c.chainId === focusId) || null;
+
   const parts = [];
-  for (const [chainId, ch] of chains) {
-    const ids = Array.isArray(ch?.seatIds) ? ch.seatIds : [];
-    const rects = ids
-      .map((sid) => {
-        const box = findBox(inner, String(sid));
-        if (!box) return null;
-        const x = Number.parseFloat(box.style.left || "0") || 0;
-        const y = Number.parseFloat(box.style.top || "0") || 0;
-        return { sid: String(sid), x, y, w: box.offsetWidth, h: box.offsetHeight };
-      })
-      .filter(Boolean);
-    if (!rects.length) continue;
-    const off = cfg.enabled !== true || ch.enabled === false;
-    const letter = letters[chainId] || "?";
-    parts.push(buildChainShapeSvg(chainId, rects, off));
-    ids.forEach((sid, i) => {
-      const r = rects.find((x) => x.sid === String(sid));
+  for (const c of chains) {
+    c.ids.forEach((sid, i) => {
+      const r = c.rects.find((x) => x.sid === sid);
       if (!r) return;
       const isHead = i === 0;
-      const isLast = i === ids.length - 1;
-      const label = isHead ? `${letter} ▶ 시작` : isLast ? `${letter}${i + 1} ☕ 휴식` : `${letter}${i + 1}`;
-      // 시작·끝 Seat 를 한 번 더 감싸는 고리 (Seat 아래 레이어 — 테두리만 Seat 바깥으로 보임)
-      if ((isHead || isLast) && ids.length > 1) {
-        parts.push(
-          `<span class="gl-chain-mark ${isHead ? "is-head" : "is-last"} ${off ? "is-off" : ""}" style="left:${r.x - 4}px;top:${r.y - 4}px;width:${r.w + 8}px;height:${r.h + 8}px"></span>`
-        );
-      }
-      const cls = `gl-chain-order ${isHead ? "is-head" : ""} ${isLast ? "is-last" : ""} ${off ? "is-off" : ""}`;
+      const isLast = i === c.ids.length - 1 && c.ids.length > 1;
+      const label = isHead ? `${c.letter}▶` : isLast ? `${c.letter}끝` : `${c.letter}${i + 1}`;
       const title = isHead
-        ? `${ch.name || "체인"} — 첫 테이블 (눌러서 설정)${off ? " · 꺼짐" : ""}`
+        ? `${c.name || "체인"} ${c.letter} — 첫 테이블 (눌러서 설정)${c.off ? " · 꺼짐" : ""}`
         : isLast
-          ? "마지막 — 여기서 밀리면 휴식"
-          : `${i + 1}번째`;
-      const pos = `left:${r.x - 7}px;top:${r.y - 9}px`;
-      parts.push(
-        isHead
-          ? `<button type="button" class="${cls} gl-chain-head" data-chain-open="${escapeHtml(chainId)}" style="${pos}" title="${escapeHtml(title)}">${escapeHtml(label)}${off ? " 꺼짐" : ""}</button>`
-          : `<span class="${cls}" style="${pos}" title="${escapeHtml(title)}">${escapeHtml(label)}</span>`
-      );
+          ? `${c.letter} 마지막 — 여기서 밀리면 휴식 (눌러서 이 체인만 보기)`
+          : `${c.letter} ${i + 1}번째 (눌러서 이 체인만 보기)`;
+      const cls = `gl-chain-tag ${isHead ? "is-head gl-chain-head" : ""} ${isLast ? "is-last" : ""} ${c.off ? "is-off" : ""}`;
+      const pos = `left:${r.x + r.w - 6}px;top:${r.y + r.h - 6}px;--c:${c.color}`;
+      const data = `data-chain-tag="${escapeHtml(c.chainId)}"${isHead ? ` data-chain-open="${escapeHtml(c.chainId)}"` : ""}`;
+      parts.push(`<button type="button" class="${cls}" ${data} style="${pos}" title="${escapeHtml(title)}">${escapeHtml(label)}</button>`);
     });
   }
+  if (focus) {
+    parts.push(buildArrowsSvg(focus.rects, focus.color));
+    // 고른 체인 Seat 만 또렷하게 — Seat 클래스는 동기화 때 덮이므로 data-seat-id 선택자로
+    const sel = focus.ids.map((sid) => `[data-seat-id="${cssEscape(sid)}"]`);
+    parts.push(
+      `<style>.canvas-inner.gl-chain-focusing > .seat-box${sel.map((x) => `:not(${x})`).join("")}{opacity:.28}` +
+        `.canvas-inner.gl-chain-focusing > .seat-box:is(${sel.join(",")}){box-shadow:0 0 0 2px ${focus.color},0 8px 22px rgba(0,0,0,.45)!important}` +
+        `.canvas-inner.gl-chain-focusing .gl-chain-tag:not([data-chain-tag="${cssEscape(focus.chainId)}"]){opacity:.28}</style>`
+    );
+  }
+  inner.classList.toggle("gl-chain-focusing", !!focus);
   const html = parts.join("");
   if (layer.innerHTML !== html) layer.innerHTML = html;
+  if (viewport) renderLegend(viewport, chains, focusId);
   afterRender();
 }
+
+/** 태그에 마우스를 올리면 그 체인을 잠깐 또렷하게, 누르면(시작 태그 제외) 고정 */
+function wireLayerHover(layer) {
+  layer.addEventListener("mouseover", (e) => {
+    const tag = e.target.closest?.("[data-chain-tag]");
+    const id = tag ? String(tag.getAttribute("data-chain-tag") || "") : "";
+    if (id && id !== hoverChainId) {
+      hoverChainId = id;
+      scheduleChainGroupsRender();
+    }
+  });
+  layer.addEventListener("mouseout", (e) => {
+    const from = e.target.closest?.("[data-chain-tag]");
+    const to = e.relatedTarget?.closest?.("[data-chain-tag]");
+    if (from && !to && hoverChainId) {
+      hoverChainId = "";
+      scheduleChainGroupsRender();
+    }
+  });
+  layer.addEventListener("click", (e) => {
+    const tag = e.target.closest?.("[data-chain-tag]:not(.is-head)");
+    if (!tag) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const id = String(tag.getAttribute("data-chain-tag") || "");
+    setPinnedChain(id === pinnedChainId ? "" : id);
+  });
+}
+
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !pinnedChainId) return;
+  const tag = (document.activeElement && document.activeElement.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (document.querySelector(".gl-insight-modal, .global-seat-edit-modal--open")) return;
+  setPinnedChain("");
+});
 
 /** 배치도에서 선택 모드(rotation-settings.js)가 다시 그릴 때마다 선택 번호를 다시 붙이도록 */
 let afterRenderHook = null;

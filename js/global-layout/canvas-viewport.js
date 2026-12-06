@@ -234,6 +234,7 @@ function ensureGlobalPanListeners() {
 function isPanBackgroundTarget(el, viewport, e) {
   if (!el || !el.closest) return false;
   if (el.closest(".layout-canvas-zoom-bar")) return false;
+  if (el.closest(".gl-chain-tag")) return false;
   if (el.closest(".seat-box")) {
     if (GL.panelOpen && e && e.shiftKey) return true;
     return false;
