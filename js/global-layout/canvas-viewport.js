@@ -78,7 +78,8 @@ export function initGlobalLayoutZoomBarDom() {
     !bar.querySelector("[data-place-toggle]") ||
     !bar.querySelector("[data-place-snap]") ||
     !bar.querySelector("[data-find-input]") ||
-    !bar.querySelector("[data-bulk-delete]");
+    !bar.querySelector("[data-bulk-delete]") ||
+    !bar.querySelector("[data-zoom-group]");
   if (needsMarkup) {
     bar.innerHTML = zoomBarHtml();
     delete bar.dataset.zoomButtonsBound;
@@ -93,10 +94,13 @@ export function zoomBarHtml() {
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-align-btn" data-align-row title="선택 Seat 2개 이상 · 같은 높이(가로 한 줄). ⌘/Ctrl+클릭으로 다중 선택">가로 정렬</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-align-btn" data-align-col title="선택 Seat 2개 이상 · 같은 좌우(세로 한 줄). ⌘/Ctrl+클릭으로 다중 선택">세로 정렬</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-bulk-del" data-bulk-delete title="선택한 Seat 삭제 (Delete 키) · 앉아 있는 사람은 대기로" hidden>선택 삭제</button>
-      <button type="button" class="layout-canvas-zoom-btn" data-zoom-out aria-label="축소">−</button>
-      <span class="layout-canvas-zoom-label" data-zoom-label>100%</span>
-      <button type="button" class="layout-canvas-zoom-btn" data-zoom-in aria-label="확대">+</button>
-      <button type="button" class="layout-canvas-zoom-btn layout-canvas-zoom-reset" data-zoom-reset>맞춤</button>
+      <span class="gl-zoom-group" data-zoom-group>
+        <button type="button" class="layout-canvas-zoom-btn" data-zoom-out aria-label="축소" title="축소 (−)">−</button>
+        <span class="layout-canvas-zoom-label" data-zoom-label>100%</span>
+        <button type="button" class="layout-canvas-zoom-btn" data-zoom-in aria-label="확대" title="확대 (+)">+</button>
+        <button type="button" class="layout-canvas-zoom-btn layout-canvas-zoom-reset" data-zoom-reset title="화면 맞춤 (0)">맞춤</button>
+      </span>
+      <button type="button" class="layout-canvas-zoom-btn gl-keys-btn" data-keys-help title="단축키 보기 (?)" aria-label="단축키 보기">?</button>
     `;
 }
 
@@ -109,6 +113,8 @@ export function refreshGlobalLayoutAlignButtonState() {
     if (!btn) continue;
     btn.disabled = !ok;
     btn.setAttribute("aria-disabled", ok ? "false" : "true");
+    // 평소엔 숨기고 Seat 을 2개 이상 고르면 나타난다(⌘/Ctrl+클릭)
+    btn.hidden = !ok;
   }
   const placeBtn = bar.querySelector("[data-place-toggle]");
   if (placeBtn) placeBtn.hidden = !canManageGlobalLayoutOps();

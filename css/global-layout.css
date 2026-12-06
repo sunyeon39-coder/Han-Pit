@@ -5437,3 +5437,97 @@ body.page-global-layout:not(.gl-mobile-mode) .pc-panel .panel-body {
   color: #fff !important;
 }
 .layout-canvas-zoom-btn.layout-canvas-bulk-del[hidden] { display: none !important; }
+
+/* ───────── 상단 막대 정리 (PC) — 모든 버튼 높이 34px · 한 줄 · 상황 버튼은 필요할 때만 ───────── */
+body.page-global-layout:not(.gl-mobile-mode) .topbar .top-right {
+  align-items: center;
+  gap: 8px;
+}
+body.page-global-layout:not(.gl-mobile-mode) .topbar .top-right > .pill-btn {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 34px;
+}
+body.page-global-layout:not(.gl-mobile-mode) .layout-canvas-zoom-bar--topbar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  max-width: none;
+  margin: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body.page-global-layout:not(.gl-mobile-mode) .layout-canvas-zoom-bar--topbar .layout-canvas-zoom-btn {
+  height: 34px;
+  min-width: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 34px;
+  white-space: nowrap;
+}
+body.page-global-layout:not(.gl-mobile-mode) .layout-canvas-zoom-bar--topbar .layout-canvas-align-btn[hidden] {
+  display: none !important;
+}
+/* 확대·축소는 한 덩어리 */
+.gl-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+body.page-global-layout .layout-canvas-zoom-bar--topbar .gl-zoom-group .layout-canvas-zoom-btn {
+  min-width: 32px;
+  padding: 0 9px;
+  border-radius: 0;
+  background: transparent !important;
+}
+body.page-global-layout .layout-canvas-zoom-bar--topbar .gl-zoom-group .layout-canvas-zoom-btn:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+body.page-global-layout .layout-canvas-zoom-bar--topbar .gl-zoom-group .layout-canvas-zoom-reset {
+  border-left: 1px solid rgba(255, 255, 255, 0.08) !important;
+  padding: 0 12px;
+}
+.gl-zoom-group .layout-canvas-zoom-label {
+  min-width: 42px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+/* 딜러 찾기 칸: 버튼과 같은 높이·가운데 */
+.layout-canvas-zoom-bar--topbar .gl-finder {
+  align-self: center;
+  height: 34px;
+  margin: 0;
+}
+body.page-global-layout .layout-canvas-zoom-bar--topbar .gl-finder__input {
+  height: 34px !important;
+  max-height: 34px !important;
+  line-height: 34px !important;
+  padding: 0 30px 0 12px !important;
+  border-radius: 10px !important;
+  font-size: 13px !important;
+}
+.layout-canvas-zoom-bar--topbar .gl-finder__kbd {
+  right: 8px;
+  line-height: 18px;
+}
+body.page-global-layout .layout-canvas-zoom-bar--topbar .gl-finder__input {
+  margin: 0 !important;
+}
+body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-canvas-bulk-del {
+  background: rgba(255, 92, 92, 0.16) !important;
+  color: #ff8a8a !important;
+}
+body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-canvas-bulk-del:hover {
+  background: rgba(255, 92, 92, 0.28) !important;
+  color: #fff !important;
+}

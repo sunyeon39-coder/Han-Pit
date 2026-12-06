@@ -23,8 +23,7 @@ export function dealerFinderHtml() {
         <input type="search" class="gl-finder__input" data-find-input placeholder="딜러 찾기" autocomplete="off" enterkeyhint="search" aria-label="딜러 찾기 (단축키 /)" />
         <kbd class="gl-finder__kbd">/</kbd>
         <ul class="gl-finder__list" data-find-list role="listbox" hidden></ul>
-      </div>
-      <button type="button" class="layout-canvas-zoom-btn gl-keys-btn" data-keys-help title="단축키 보기 (?)" aria-label="단축키 보기">?</button>`;
+      </div>`;
 }
 
 function norm(v) {
