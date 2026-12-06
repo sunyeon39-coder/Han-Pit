@@ -119,6 +119,24 @@ function axisLines(centers, pitch, extent) {
 }
 
 /**
+ * 열 간격 고르게 — 붙어 있는 열(간격 < Seat 너비 × 1.35) 사이는 모두 같은 간격,
+ * 통로(그보다 넓은 간격)는 모두 같은 통로 폭으로. 가장 왼쪽 열은 그대로 둔다.
+ * → { centers: 고른 위치, pitch: 붙은 열 간격 }
+ */
+function evenColumns(centers, seatW) {
+  if (centers.length < 2) return { centers: [...centers], pitch: seatW + 22 };
+  const limit = seatW * 1.35;
+  const gaps = centers.slice(1).map((v, i) => v - centers[i]);
+  const near = gaps.filter((g) => g < limit);
+  const far = gaps.filter((g) => g >= limit);
+  const pitch = Math.round(median(near, seatW + 22));
+  const aisle = Math.round(median(far, pitch * 1.5));
+  const out = [centers[0]];
+  gaps.forEach((g) => out.push(out[out.length - 1] + (g < limit ? pitch : aisle)));
+  return { centers: out, pitch };
+}
+
+/**
  * 칸 기준선 — 지금 놓인 Seat 들의 열·줄에 맞춘다.
  * 열 = Seat x 를 Seat 너비 절반 이내끼리 묶은 위치, 줄 = y 를 높이 절반 이내끼리 묶은 위치.
  * 칸 간격 = 이웃 열(줄) 사이 거리 중 가까운 것들의 중앙값.
@@ -127,17 +145,19 @@ function axisLines(centers, pitch, extent) {
 function gridGeometry(rects, extentW = 0, extentH = 0) {
   const seatW = Math.round(median(rects.map((r) => r.w), FALLBACK_SEAT_W));
   const seatH = Math.round(median(rects.map((r) => r.h), FALLBACK_SEAT_H));
-  const xs = clusterCenters(rects.map((r) => r.x), seatW / 2);
+  const xRaw = clusterCenters(rects.map((r) => r.x), seatW / 2);
+  const { centers: xs, pitch: pitchX } = evenColumns(xRaw, seatW);
   const ys = clusterCenters(rects.map((r) => r.y), seatH / 2);
   const gaps = (c, lo, hi) =>
     c.slice(1).map((v, i) => v - c[i]).filter((g) => g >= lo && g < hi);
-  const pitchX = Math.round(median(gaps(xs, seatW, seatW * 1.6), seatW + 22));
   const pitchY = Math.round(median(gaps(ys, seatH, seatH * 1.6), seatH + 10));
   const maxRight = Math.max(0, ...rects.map((r) => r.x + r.w));
   const maxBottom = Math.max(0, ...rects.map((r) => r.y + r.h));
   return {
     seatW,
     seatH,
+    xRaw,
+    xs,
     pitchX,
     pitchY,
     xLines: axisLines(xs, pitchX, Math.max(extentW, maxRight + pitchX * EXTRA_CELLS)),
@@ -201,17 +221,23 @@ export function hasSnapBackup() {
  * → [{ id, x, y, fromX, fromY }]
  */
 function computeSnapPlan(rects) {
-  const { xLines, yLines } = gridGeometry(rects);
+  const { xLines, yLines, xRaw, xs } = gridGeometry(rects);
   const nearest = (lines, v) => {
     let best = 0;
     for (let i = 1; i < lines.length; i += 1) if (Math.abs(lines[i] - v) < Math.abs(lines[best] - v)) best = i;
     return best;
   };
+  // 열은 "원래 어느 열이었는지"로 찾고 → 간격을 고른 그 열 위치로 보낸다
+  const columnOf = (x) => {
+    const k = nearest(xRaw, x);
+    const idx = xLines.indexOf(xs[k]);
+    return idx >= 0 ? idx : nearest(xLines, x);
+  };
   const used = new Set();
   const plan = [];
   const order = [...rects].sort((a, b) => a.y - b.y || a.x - b.x);
   for (const r of order) {
-    const c0 = nearest(xLines, r.x);
+    const c0 = columnOf(r.x);
     const r0 = nearest(yLines, r.y);
     let pick = null;
     for (let rad = 0; rad <= 6 && !pick; rad += 1) {
