@@ -131,7 +131,7 @@ body.gl-tv-theme .pc-panel .global-list > .gl-panel-list-row.selected:not(.wait-
 }
 
 /* 카드(이벤트) 색 → 왼쪽 띠 */
-body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-0 { --tv-stripe: rgba(255, 255, 255, 0.3); }
+body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-0 { --tv-stripe: #5cc8ff; }
 body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-1 { --tv-stripe: #ff5c5c; }
 body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-2 { --tv-stripe: #ff9e48; }
 body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-3 { --tv-stripe: #76d68a; }
@@ -296,33 +296,19 @@ body.gl-tv-theme:not(.gl-seat-place-mode) .layout-canvas-viewport .pc-canvas {
   background-color: transparent !important;
 }
 
-/* Seat 박스: 평소(선택·임시배치·알림·깜빡임이 아닐 때)만 TV 카드 모양으로 — 상태 표시는 기존 그대로 */
+/* Seat 박스: 평소(선택·임시배치·알림·깜빡임이 아닐 때)만 TV 카드 모양으로 — 상태 표시는 기존 그대로.
+   캔버스에는 카드 색 띠·테두리를 두지 않는다(카드 색은 오른쪽 Seat 목록의 왼쪽 띠로) */
 body.gl-tv-theme .pc-canvas .seat-box {
-  --tv-stripe: rgba(255, 255, 255, 0.22);
   border-radius: 10px !important;
 }
-body.gl-tv-theme .pc-canvas .seat-box.eb-palette-0 { --tv-stripe: rgba(255, 255, 255, 0.3); }
-body.gl-tv-theme .pc-canvas .seat-box.eb-palette-1 { --tv-stripe: #ff5c5c; }
-body.gl-tv-theme .pc-canvas .seat-box.eb-palette-2 { --tv-stripe: #ff9e48; }
-body.gl-tv-theme .pc-canvas .seat-box.eb-palette-3 { --tv-stripe: #76d68a; }
-body.gl-tv-theme .pc-canvas .seat-box.eb-palette-4 { --tv-stripe: #c67cff; }
-body.gl-tv-theme .pc-canvas .seat-box.eb-palette-5 { --tv-stripe: #ff76b2; }
-body.gl-tv-theme .pc-canvas .seat-box.eb-palette-6 { --tv-stripe: #ffd058; }
-body.gl-tv-theme .pc-canvas .seat-box.eb-palette-7 { --tv-stripe: #48c4ba; }
-body.gl-tv-theme .pc-canvas .seat-box.eb-palette-8 { --tv-stripe: #ff8a66; }
-body.gl-tv-theme .pc-canvas .seat-box.eb-palette-9 { --tv-stripe: #b2e460; }
 
 body.gl-tv-theme .pc-canvas .seat-box:not(.selected):not(.seat-alert-on):not(.is-pending-assign):not(.is-remote-pending-assign):not(.is-confirm-blink) {
-  border: 1px solid rgba(255, 255, 255, 0.06) !important;
-  background:
-    linear-gradient(90deg, var(--tv-stripe) 0 3px, transparent 3px),
-    rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid transparent !important;
+  background: rgba(255, 255, 255, 0.045) !important;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25) !important;
 }
 body.gl-tv-theme .pc-canvas .seat-box.is-occupied:not(.selected):not(.seat-alert-on):not(.is-pending-assign):not(.is-remote-pending-assign):not(.is-confirm-blink) {
-  background:
-    linear-gradient(90deg, var(--tv-stripe) 0 3px, transparent 3px),
-    rgba(255, 255, 255, 0.07) !important;
+  background: rgba(255, 255, 255, 0.07) !important;
 }
 body.gl-tv-theme .pc-canvas .seat-box:not(.selected):not(.seat-alert-on):not(.is-pending-assign):not(.is-remote-pending-assign):not(.is-confirm-blink):hover {
   border-color: rgba(255, 255, 255, 0.14) !important;
@@ -499,4 +485,9 @@ body.gl-tv-theme .pc-canvas .seat-box.is-occupied.is-pending-assign[class*="t-"]
 body.gl-tv-theme .pc-canvas .seat-box.is-occupied.is-confirm-blink[class*="t-"] .seat-title {
   color: #000 !important;
   text-shadow: none !important;
+}
+
+/* 모바일 목록 0번 카드도 회색 대신 하늘색 띠 */
+body.gl-tv-theme .global-layout-mobile .mobile-seat-row.eb-palette-0 {
+  --eb-accent: #5cc8ff;
 }
