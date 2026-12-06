@@ -11,6 +11,7 @@
  * 레이어는 유지되고, 전체 다시 그리기 뒤엔 renderSeats 가 다시 부른다.
  */
 import { GL } from "./state.js";
+import { ensureCanvasLegendBar } from "./canvas-legend-bar.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { escapeHtml } from "./utils.js";
 import { chainLetters, getRotationConfig } from "./rotation-chain.js";
@@ -106,7 +107,7 @@ function readChains(inner) {
 
 /** 캔버스 바로 위 체인 목록 — 눌러서 한 체인만 또렷하게 (캔버스 위에 띄우면 첫 줄 Seat 을 가린다) */
 function renderLegend(viewport, chains, focusId) {
-  const host = viewport.parentElement;
+  const host = ensureCanvasLegendBar(viewport);
   if (!host) return;
   let legend = host.querySelector(":scope > .gl-chain-legend");
   if (!chains.length) {
@@ -120,7 +121,7 @@ function renderLegend(viewport, chains, focusId) {
     legend.setAttribute("aria-label", "로테이션 체인");
     legend.addEventListener("click", onLegendClick);
   }
-  if (legend.nextElementSibling !== viewport) host.insertBefore(legend, viewport);
+  if (host.firstElementChild !== legend) host.insertBefore(legend, host.firstElementChild);
   const chips = chains
     .map(
       (c) =>
@@ -155,7 +156,7 @@ export function renderChainGroups() {
   const chains = canManageGlobalLayoutOps() ? readChains(inner) : [];
   if (!chains.length) {
     layer?.remove();
-    viewport?.parentElement?.querySelector(":scope > .gl-chain-legend")?.remove();
+    viewport?.parentElement?.querySelector(":scope > .gl-canvas-legends > .gl-chain-legend")?.remove();
     inner.classList.remove("gl-chain-focusing");
     afterRender();
     return;
@@ -199,7 +200,7 @@ export function renderChainGroups() {
     const sel = focus.ids.map((sid) => `[data-seat-id="${cssEscape(sid)}"]`);
     parts.push(
       `<style>.canvas-inner.gl-chain-focusing > .seat-box${sel.map((x) => `:not(${x})`).join("")}{opacity:.28}` +
-        `.canvas-inner.gl-chain-focusing > .seat-box:is(${sel.join(",")}){box-shadow:0 0 0 2px ${focus.color},0 8px 22px rgba(0,0,0,.45)!important}` +
+        `.canvas-inner.gl-chain-focusing > .seat-box:is(${sel.join(",")}){outline:2px solid ${focus.color}!important;outline-offset:2px!important}` +
         `.canvas-inner.gl-chain-focusing .gl-chain-tag:not([data-chain-tag="${cssEscape(focus.chainId)}"]){opacity:.28}</style>`
     );
   }

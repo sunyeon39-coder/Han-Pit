@@ -37,6 +37,7 @@ import {
 } from "./waiting.js";
 import { chainPreviewLabelForSeat, listChainPreviews, getRotationConfig } from "./rotation-chain.js";
 import { renderChainGroups } from "./chain-groups.js";
+import { renderGameView } from "./game-view.js";
 import {
   dealerGameChipsHtml,
   dealerGamesSeatFingerprint,
@@ -423,6 +424,8 @@ export function renderSeats(seats = []) {
   queueMicrotask(renderSeatPlaceGrid);
   // Seat 칸 머리의 "게임 불일치 N석"
   queueMicrotask(updateGameMismatchAlert);
+  // 게임별 보기 칩 · 집중 표시
+  queueMicrotask(renderGameView);
   updateGlobalLayoutMetaCounts(seats);
   if (layoutIsMobile()) {
     updateGlobalLayoutMetaCounts(GL.globalSeats);

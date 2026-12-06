@@ -4942,12 +4942,10 @@ body.page-global-layout .global-pc-ops-col .global-form-seat-add {
 
 /* 캔버스 바로 위 체인 목록 (캔버스와 겹치지 않게 위에 한 줄) */
 .gl-chain-legend {
-  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 5px;
-  margin: 0 0 8px;
 }
 
 .gl-chain-chip {
@@ -5011,7 +5009,7 @@ body.gl-chain-picking .gl-chain-legend {
 }
 
 /* 체인 목록이 위에 있으면 캔버스는 남은 높이만 (height:100% 이면 아래로 넘친다) */
-.gl-chain-legend + .layout-canvas-viewport {
+.gl-canvas-legends + .layout-canvas-viewport {
   flex: 1 1 auto;
   height: auto;
   min-height: 0;
@@ -5335,3 +5333,84 @@ body.gl-chain-picking .gl-chain-legend {
   cursor: pointer;
 }
 .gl-game-alert:hover { background: rgba(255, 138, 61, 0.26); }
+
+/* ───────── 캔버스 위 한 줄 (체인 목록 · 게임별 보기) ───────── */
+.gl-canvas-legends {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0 0 8px;
+}
+.gl-canvas-legends:empty { display: none; }
+
+/* ───────── 게임별 보기 ───────── */
+.gl-game-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.gl-chain-legend + .gl-game-legend {
+  padding-left: 14px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+.gl-game-legend__label {
+  margin-right: 2px;
+  color: #8f9ab0;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.gl-game-view-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  margin: 0;
+  padding: 0 9px 0 4px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cfd6e4;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gl-game-view-chip i {
+  padding: 0 6px;
+  border-radius: 5px;
+  background: rgba(198, 124, 255, 0.22);
+  color: #e2c2ff;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 900;
+  line-height: 17px;
+}
+.gl-game-view-chip:hover { background: rgba(255, 255, 255, 0.11); color: #fff; }
+.gl-game-view-chip.is-on {
+  background: rgba(198, 124, 255, 0.14);
+  color: #fff;
+  box-shadow: 0 0 0 1.5px #c67cff;
+}
+.gl-game-view-chip.is-faded { opacity: 0.5; }
+.gl-game-view-chip--all { padding: 0 10px; color: #8f9ab0; }
+.gl-game-view-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 4px 0 6px;
+  color: #8f9ab0;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.gl-game-view-key b {
+  width: 10px;
+  height: 10px;
+  margin-left: 6px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 2px var(--c);
+}
+body.gl-chain-picking .gl-game-legend { display: none; }
