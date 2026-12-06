@@ -139,6 +139,10 @@ export async function saveSeatPosition(seatId = "", x = 0, y = 0) {
 
 export async function deleteGlobalSeat(seatKey = "", options = {}) {
   const firestoreDocId = String(options.firestoreDocId || "").trim();
+  // bulk: 일괄 삭제(bulk-seat-delete.js) — 배치 요약(projection) 동기화는 호출 쪽이 한 번에,
+  // 실패는 알림 대신 throw, 화면 갱신·변경 중 플래그도 호출 쪽이 관리
+  const bulk = options.bulk === true;
+  const projectionOut = options.projectionKeysOut instanceof Set ? options.projectionKeysOut : null;
   let targetSeatId = String(seatKey || "").trim();
   if (!targetSeatId && firestoreDocId) {
     targetSeatId = String(parseGlobalSeatDocIdParts(firestoreDocId)?.seatId || "").trim();
@@ -160,6 +164,7 @@ export async function deleteGlobalSeat(seatKey = "", options = {}) {
     seat = normalizeGlobalSeatFromFirestore({}, firestoreDocId);
   }
   if (!seat) {
+    if (bulk) return;
     alert("삭제할 Seat를 찾을 수 없습니다.");
     return;
   }
@@ -228,15 +233,26 @@ export async function deleteGlobalSeat(seatKey = "", options = {}) {
     }
   }
 
+  // 위의 await(문서 조회) 동안 목록이 바뀌었을 수 있으니(일괄 삭제는 동시에 돈다) 자리를 다시 찾는다
+  idx = GL.globalSeats.findIndex(
+    (s) =>
+      (firestoreDocId && String(s.__firestoreDocId || "").trim() === firestoreDocId) ||
+      String(s.seatId || "").trim() === targetSeatId
+  );
   if (idx >= 0) GL.globalSeats.splice(idx, 1);
   GL.selectedSeatIds.delete(targetSeatId);
   if (firestoreDocId) GL.selectedSeatIds.delete(firestoreDocId);
   const removedKey = getGlobalSeatRowKey(removedSeat);
   if (removedKey) GL.selectedSeatIds.delete(removedKey);
-  GL.seatMutationInFlight = true;
-  flushOptimisticGlobalLayoutUi();
+  if (bulk) {
+    for (const key of projectionKeys) projectionOut?.add(key);
+  } else {
+    GL.seatMutationInFlight = true;
+    flushOptimisticGlobalLayoutUi();
+  }
 
   if (!docsById.size) {
+    if (bulk) return;
     try {
       for (const key of projectionKeys) {
         const [eventId, boxId] = key.split("\t");
@@ -351,14 +367,19 @@ export async function deleteGlobalSeat(seatKey = "", options = {}) {
       }
     }
 
-    for (const key of projectionKeys) {
-      const [eventId, boxId] = key.split("\t");
-      if (eventId && boxId) await syncLayoutProjection(eventId, boxId);
+    if (!bulk) {
+      for (const key of projectionKeys) {
+        const [eventId, boxId] = key.split("\t");
+        if (eventId && boxId) await syncLayoutProjection(eventId, boxId);
+      }
     }
   } catch (err) {
     console.error("deleteGlobalSeat error:", err);
-    if (idx >= 0) GL.globalSeats.splice(idx, 0, removedSeat);
-    else GL.globalSeats.push(removedSeat);
+    if (!GL.globalSeats.some((x) => String(x.seatId || "").trim() === targetSeatId)) {
+      if (idx >= 0 && idx <= GL.globalSeats.length) GL.globalSeats.splice(idx, 0, removedSeat);
+      else GL.globalSeats.push(removedSeat);
+    }
+    if (bulk) throw err;
     flushOptimisticGlobalLayoutUi();
     if (String(err?.code || "").includes("permission-denied")) {
       alert("좌석 삭제 권한이 없습니다. 운영 권한이 해제된 계정이면 허브에서 권한을 확인해 주세요.");
@@ -366,9 +387,26 @@ export async function deleteGlobalSeat(seatKey = "", options = {}) {
       alert("좌석 삭제에 실패했습니다.");
     }
   } finally {
-    GL.seatMutationInFlight = false;
-    flushOptimisticGlobalLayoutUi();
+    if (!bulk) {
+      GL.seatMutationInFlight = false;
+      flushOptimisticGlobalLayoutUi();
+    }
   }
+}
+
+/** 일괄 삭제 뒤 — 건드린 카드·Box 의 배치 요약을 한 번씩만 다시 맞춘다 */
+export async function syncLayoutProjectionKeys(keys) {
+  await Promise.all(
+    [...keys].map(async (key) => {
+      const [eventId, boxId] = String(key).split("\t");
+      if (!eventId || !boxId) return;
+      try {
+        await syncLayoutProjection(eventId, boxId);
+      } catch (err) {
+        console.warn("bulk projection sync:", err?.code || err);
+      }
+    })
+  );
 }
 
 async function clearDuplicatePersonSeatsExcept(

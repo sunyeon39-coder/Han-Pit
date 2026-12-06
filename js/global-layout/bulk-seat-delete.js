@@ -8,7 +8,7 @@ import { GL } from "./state.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { isEmptyPerson } from "./utils.js";
 import { clearSeat } from "./fs-clear-global-seat.js";
-import { deleteGlobalSeat } from "./fs-seat-crud.js";
+import { deleteGlobalSeat, syncLayoutProjectionKeys } from "./fs-seat-crud.js";
 import { cancelPendingSeatAssignment } from "./pending-seat-assignments.js";
 import { flushOptimisticGlobalLayoutUi } from "./optimistic-seat-mutation.js";
 import { seatAlertKind } from "../shared/seat-alert.js";
@@ -56,6 +56,34 @@ function buildConfirmText(seats) {
   return lines.join("\n");
 }
 
+/* 확인 직후 화면에서 바로 숨김 — 실제 삭제는 뒤에서 이어진다 */
+let hideStyle = null;
+function hideSeatsNow(ids) {
+  if (!hideStyle?.isConnected) {
+    hideStyle = document.createElement("style");
+    hideStyle.dataset.bulkDeleteHide = "";
+    document.head.appendChild(hideStyle);
+  }
+  const sel = ids.flatMap((id) => {
+    const e = CSS.escape(id);
+    return [`.seat-box[data-seat-id="${e}"]`, `.seat-manage-row[data-select-seat="${e}"]`];
+  });
+  hideStyle.textContent = sel.length ? `${sel.join(",")}{display:none!important}` : "";
+}
+
+const DELETE_CONCURRENCY = 8;
+
+async function runPool(items, limit, fn) {
+  let i = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (i < items.length) {
+      const item = items[i++];
+      await fn(item);
+    }
+  });
+  await Promise.all(workers);
+}
+
 export async function deleteSelectedSeats() {
   if (running || !canManageGlobalLayoutOps()) return false;
   const seats = getSelectedSeats();
@@ -63,32 +91,61 @@ export async function deleteSelectedSeats() {
   if (!window.confirm(buildConfirmText(seats))) return false;
 
   running = true;
-  let done = 0;
+  const ids = seats.map((s) => String(s.seatId || "").trim());
+  hideSeatsNow(ids);
+  GL.selectedSeatIds.clear();
+  for (const sid of ids) cancelPendingSeatAssignment(sid);
+  showToast(`Seat ${seats.length}개 삭제 중…`, { durationMs: 1500 });
+
   const failed = [];
+  let done = 0;
   try {
+    // 1) 앉아 있는 사람 먼저 대기로 — 대기 목록을 같이 고치는 쓰기라 한 명씩
     for (const seat of seats) {
       const sid = String(seat.seatId || "").trim();
+      const live = (GL.globalSeats || []).find((s) => String(s.seatId || "").trim() === sid);
+      if (!live || isEmptyPerson(String(live.person || "").trim())) continue;
       try {
-        cancelPendingSeatAssignment(sid);
-        const live = (GL.globalSeats || []).find((s) => String(s.seatId || "").trim() === sid) || seat;
-        if (!isEmptyPerson(String(live.person || "").trim())) {
-          await clearSeat(sid);
-        }
-        await waitForSeatMutationIdle();
-        await deleteGlobalSeat(sid, { firestoreDocId: String(live.__firestoreDocId || "").trim() });
-        done += 1;
+        await clearSeat(sid);
       } catch (err) {
-        console.error("bulk delete seat:", sid, err);
-        failed.push(seatLabel(seat));
+        console.error("bulk clear seat:", sid, err);
+        failed.push(sid);
       }
     }
+    await waitForSeatMutationIdle();
+
+    // 2) Seat 문서 삭제 — 서로 다른 문서라 동시에, 배치 요약은 끝에 한 번씩
+    const targets = seats.filter((s) => !failed.includes(String(s.seatId || "").trim()));
+    const projectionKeys = new Set();
+    GL.seatMutationInFlight = true;
+    try {
+      await runPool(targets, DELETE_CONCURRENCY, async (seat) => {
+        const sid = String(seat.seatId || "").trim();
+        try {
+          await deleteGlobalSeat(sid, {
+            firestoreDocId: String(seat.__firestoreDocId || "").trim(),
+            bulk: true,
+            projectionKeysOut: projectionKeys
+          });
+          done += 1;
+        } catch (err) {
+          console.error("bulk delete seat:", sid, err);
+          failed.push(sid);
+        }
+      });
+    } finally {
+      GL.seatMutationInFlight = false;
+    }
+    await syncLayoutProjectionKeys(projectionKeys);
   } finally {
     running = false;
-    GL.selectedSeatIds.clear();
+    // 숨김 해제 — 삭제된 Seat 은 목록에서 빠져 다시 그려지지 않고, 실패한 Seat 은 다시 보인다
+    hideSeatsNow([]);
     flushOptimisticGlobalLayoutUi();
   }
   if (failed.length) {
-    window.alert(`Seat ${done}개는 삭제했지만 ${failed.length}개는 실패했어요.\n(SEAT ${failed.join(", ")})\n다시 시도해 주세요.`);
+    const labels = seats.filter((s) => failed.includes(String(s.seatId || "").trim())).map(seatLabel);
+    window.alert(`Seat ${done}개는 삭제했지만 ${failed.length}개는 실패했어요.\n(SEAT ${labels.join(", ")})\n다시 시도해 주세요.`);
   } else {
     showToast(`Seat ${done}개를 삭제했어요.`);
   }
