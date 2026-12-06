@@ -400,11 +400,9 @@ function openPlacePopover(cell) {
   popEl.className = "gl-place-pop";
   popEl.innerHTML = `
     <div class="gl-place-pop__head">새 Seat</div>
-    <label class="gl-place-pop__field">
-      <span>SEAT</span>
-      <input type="text" name="label" value="${escapeHtml(typed || nextSeatLabel())}" autocomplete="off" maxlength="20" />
-    </label>
     <div class="gl-place-pop__row">
+      <span class="gl-place-pop__tag">SEAT</span>
+      <input class="gl-place-pop__label" aria-label="SEAT" type="text" name="label" value="${escapeHtml(typed || nextSeatLabel())}" autocomplete="off" maxlength="20" />
       <div class="gl-place-pop__pick">
         <button type="button" class="gl-place-pop__trigger" data-place-card aria-haspopup="listbox" aria-expanded="false" title="카드 ID">
           <span data-place-card-text>${escapeHtml(formatSeatAddEventLabel(eb.eventId) || "카드 선택")}</span><span aria-hidden="true">▾</span>

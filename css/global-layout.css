@@ -4584,8 +4584,8 @@ body.gl-seat-place-mode .layout-canvas-viewport {
   z-index: 10060;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  width: 248px;
+  gap: 10px;
+  width: 340px;
   padding: 12px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 12px;
@@ -4631,7 +4631,39 @@ body.gl-seat-place-mode .layout-canvas-viewport {
 
 .gl-place-pop__row {
   display: flex;
+  align-items: center;
   gap: 6px;
+}
+
+.gl-place-pop__tag {
+  flex: 0 0 auto;
+  color: #ffd43b;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.gl-place-pop__label {
+  box-sizing: border-box;
+  flex: 0 0 64px;
+  width: 64px;
+  min-width: 0;
+  height: 32px;
+  min-height: 0 !important;
+  max-height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.gl-place-pop__label:focus {
+  outline: none;
+  border-color: #3ddbc4;
 }
 
 .gl-place-pop__pick {
