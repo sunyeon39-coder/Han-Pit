@@ -14,7 +14,7 @@ import {
 import { setPanelOpen } from "./panel-ui.js";
 import { showToast } from "../shared/toast.js";
 
-const FLASH_MS = 3200;
+const FLASH_MS = 1000;
 const MAX_RESULTS = 8;
 
 export function dealerFinderHtml() {
@@ -83,7 +83,11 @@ function flash(selector) {
     flashStyle.dataset.finderFlash = "";
     document.head.appendChild(flashStyle);
   }
-  flashStyle.textContent = `${selector}{animation:gl-find-flash 0.8s ease-in-out 4 !important;position:relative;z-index:5}`;
+  // Seat 박스 위에 노란 막을 씌워 0.5초씩 두 번(총 1초) 깜박 — 박스 자체 스타일(위치·배경)은 건드리지 않는다
+  flashStyle.textContent =
+    `${selector.split(",").map((x) => `${x}::after`).join(",")}{content:"";position:absolute;inset:-3px;border-radius:12px;` +
+    `background:rgba(255,212,59,.85);box-shadow:0 0 22px 6px rgba(255,212,59,.55);pointer-events:none;z-index:6;` +
+    `animation:gl-find-blink .5s ease-in-out 2 both}`;
   clearTimeout(flashTimer);
   flashTimer = window.setTimeout(() => {
     if (flashStyle) flashStyle.textContent = "";
@@ -106,10 +110,8 @@ export function goToSeat(seatId) {
     applyGlobalLayoutCanvasTransform(canvas);
     saveCanvasViewToStorage();
   }
-  const row = GL.app?.querySelector(`.seat-manage-row[data-select-seat="${esc}"]`);
-  row?.scrollIntoView({ block: "center", behavior: "smooth" });
-  flash(`.seat-box[data-seat-id="${esc}"],.seat-manage-row[data-select-seat="${esc}"]`);
-  if (!box && !row) showToast("화면에서 그 Seat 을 찾지 못했어요.");
+  flash(`.pc-canvas .seat-box[data-seat-id="${esc}"]`);
+  if (!box) showToast("화면에서 그 Seat 을 찾지 못했어요.");
 }
 
 function goToWaiting(wid) {
@@ -121,7 +123,13 @@ function goToWaiting(wid) {
       showToast("대기 목록에서 찾지 못했어요. (검색 필터나 BLOCK 탭을 확인해 주세요)");
       return;
     }
-    row.scrollIntoView({ block: "center", behavior: "smooth" });
+    // 대기 목록 칸만 스크롤(scrollIntoView 는 바깥 화면까지 움직인다)
+    const sc = row.closest(".global-pc-ops-scroll");
+    if (sc) {
+      const r = row.getBoundingClientRect();
+      const c = sc.getBoundingClientRect();
+      sc.scrollTop += r.top - c.top - (c.height - r.height) / 2;
+    }
     flash(`.wait-panel-row[data-wid="${esc}"]`);
   }, GL.panelOpen ? 0 : 220);
 }

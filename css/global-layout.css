@@ -5531,3 +5531,10 @@ body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-c
   background: rgba(255, 92, 92, 0.28) !important;
   color: #fff !important;
 }
+
+/* 딜러 찾기: 찾은 Seat 노란 깜박임(1초) */
+@keyframes gl-find-blink {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+.wait-panel-row { position: relative; }
