@@ -43,6 +43,41 @@ service cloud.firestore {
       );
     }
 
+    // ── 대회별 운영 권한 ──────────────────────────────────────────────────────────
+    // isAdmin() 은 "어느 대회든 운영 권한이 하나라도 있으면" 참이라, A 대회 운영자가 B 대회 좌석·대기·
+    // 인건비까지 쓸 수 있었다. 대회 하위 데이터는 아래 isTournamentAdmin(tid) 로 그 대회 권한만 본다.
+    // 앱 shared/auth-helpers.js canUseTournamentOps / hasDirectEventAllowForTournament 와 동기화:
+    //   allowedEvents[tid] 또는 opsTournamentIds 에 tid, 예전 데이터용으로 대회 이름 키도 인정.
+    function allowFlag(v) {
+      return v in [true, 'true', 1];
+    }
+
+    function opsAllowsTournamentId(tid) {
+      return userDocExists() && (
+        allowFlag(userDoc().data.get('allowedEvents', {}).get(tid, false)) ||
+        tid in userDoc().data.get('opsTournamentIds', [])
+      );
+    }
+
+    function opsAllowsTournamentAlias(tid) {
+      let t = get(/databases/$(database)/documents/tournaments/$(tid)).data;
+      let ae = userDoc().data.get('allowedEvents', {});
+      let nm = t.get('name', '');
+      let logo = t.get('logoText', '');
+      return userDocExists() && (
+        (nm != '' && (allowFlag(ae.get(nm, false)) || allowFlag(ae.get(nm.lower(), false)))) ||
+        (logo != '' && (allowFlag(ae.get(logo, false)) || allowFlag(ae.get(logo.lower(), false))))
+      );
+    }
+
+    function isTournamentAdmin(tid) {
+      return signedIn() && tid is string && tid != '' && (
+        isAdminEmailToken() ||
+        opsAllowsTournamentId(tid) ||
+        opsAllowsTournamentAlias(tid)
+      );
+    }
+
     function isSelf(uid) {
       return signedIn() && request.auth.uid == uid;
     }
@@ -71,7 +106,15 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow read: if signedIn();
+      // 이메일·알림 토큰·접근 코드가 들어 있어 근무자끼리는 서로 못 읽게 한다.
+      // 본인 / 운영자(근무자 명단·대기 선택) / 로그인 때 같은 이메일의 예전 문서 찾기만 허용.
+      allow read: if isSelf(uid) ||
+        isAdmin() ||
+        (
+          signedIn() &&
+          request.auth.token.email != null &&
+          resource.data.email == request.auth.token.email.lower()
+        );
       // 다른 사용자의 권한(role/allowedEvents/accessCode) 변경은 허브「접근 관리」= 시스템 admin 전용.
       // 예전엔 isAdmin()(아무 대회 운영자)이면 누구 문서든 고칠 수 있어, 한 대회 운영자가
       // 스스로 모든 대회 권한을 부여하거나 다른 사람 권한을 지울 수 있었다.
@@ -92,31 +135,32 @@ service cloud.firestore {
       allow create, delete: if isAdminEmailToken();
       allow update: if isAdminEmailToken() ||
         (
-          isAdmin() &&
+          isTournamentAdmin(tournamentId) &&
           request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(["topicText", "updatedAt", "updatedAtServer"])
         );
 
       match /events/{eventId} {
         allow read: if signedIn();
-        allow create, update, delete: if isAdmin();
+        allow create, update, delete: if isTournamentAdmin(tournamentId);
       }
 
       // NEW: global integrated seats for admin operations
       match /global_seats/{seatDocId} {
         allow read: if signedIn();
-        allow create, update, delete: if isAdmin();
+        allow create, update, delete: if isTournamentAdmin(tournamentId);
       }
 
       // 좌석 삭제 후 같은 카드/라벨로 재생성 시 배치 이력을 이어주기 위한 보관소
       match /global_seats_archive/{archiveDocId} {
         allow read: if signedIn();
-        allow create, update, delete: if isAdmin();
+        allow create, update, delete: if isTournamentAdmin(tournamentId);
       }
 
+      // 인건비 단가 — 본인과 그 대회 운영자만
       match /dealer_pay_profiles/{uid} {
-        allow read: if signedIn();
-        allow create, update, delete: if isAdmin();
+        allow read: if isSelf(uid) || isTournamentAdmin(tournamentId);
+        allow create, update, delete: if isTournamentAdmin(tournamentId);
       }
 
       // 대기자 1명 = 문서 1개 (layout_shared/global_waiting 배열 하나를 쓰던 방식에서
@@ -127,15 +171,15 @@ service cloud.firestore {
       // 중복 행이 있는 근무자는 출근 자체가 실패했다.
       match /global_waiting/{entryId} {
         allow read: if signedIn();
-        allow create: if isAdmin() ||
+        allow create: if isTournamentAdmin(tournamentId) ||
           (signedIn() && request.resource.data.uid == request.auth.uid);
-        allow update: if isAdmin() ||
+        allow update: if isTournamentAdmin(tournamentId) ||
           (
             signedIn() &&
             request.resource.data.uid == request.auth.uid &&
             resource.data.get('uid', '') in [request.auth.uid, '', null]
           );
-        allow delete: if isAdmin() ||
+        allow delete: if isTournamentAdmin(tournamentId) ||
           (signedIn() && resource.data.get('uid', '') in [request.auth.uid, '', null]);
       }
 
@@ -145,8 +189,8 @@ service cloud.firestore {
       // "자기 항목 지우기"만 허용한다.
       match /global_waiting_meta/{docId} {
         allow read: if signedIn();
-        allow create: if isAdmin();
-        allow update: if isAdmin() ||
+        allow create: if isTournamentAdmin(tournamentId);
+        allow update: if isTournamentAdmin(tournamentId) ||
           (
             signedIn() &&
             docId == "operatorPicks" &&
@@ -157,7 +201,7 @@ service cloud.firestore {
               .hasOnly([request.auth.uid]) &&
             !(request.auth.uid in request.resource.data.get("operatorPicks", {}))
           );
-        allow delete: if isAdmin();
+        allow delete: if isTournamentAdmin(tournamentId);
       }
     }
 
@@ -207,10 +251,11 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // docId = "{tournamentId}__{uid}" — 운영자는 그 대회 문서만
     match /dealer_attendance/{docId} {
       allow read: if signedIn();
-      allow delete: if isAdmin();
-      allow create, update: if isAdmin() ||
+      allow delete: if isAdminEmailToken() || isTournamentAdmin(docId.split('__')[0]);
+      allow create, update: if isAdminEmailToken() || isTournamentAdmin(docId.split('__')[0]) ||
         (
           signedIn() &&
           docId.matches('.*__' + request.auth.uid) &&
@@ -249,7 +294,7 @@ service cloud.firestore {
         request.resource.data.action is string &&
         request.resource.data.createdAt is int &&
         (
-          isAdmin() ||
+          isTournamentAdmin(request.resource.data.tournamentId) ||
           (
             request.resource.data.uid == request.auth.uid &&
             request.resource.data.action in
@@ -257,8 +302,8 @@ service cloud.firestore {
             request.resource.data.createdAt <= request.time.toMillis() + 300000
           )
         );
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+      allow update: if isAdminEmailToken() || isTournamentAdmin(resource.data.get('tournamentId', ''));
+      allow delete: if isAdminEmailToken() || isTournamentAdmin(resource.data.get('tournamentId', ''));
     }
 
     // HAN 지원서: 본인만 작성, admin 만 열람·수정·삭제
