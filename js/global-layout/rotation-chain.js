@@ -11,7 +11,8 @@
  *   실제 이동은 10분 뒤 서버(functions finalizeIncomingSeatSwaps)가 체인 전체를 한 트랜잭션으로 처리한다.
  *   (즉시확인은 예약 시각을 10분 앞당겨 다음 1분 주기에 바로 확정되게 한다)
  * - 이동하는 딜러에게는 배치확인 때 "[배치 변경] Seat N" 알림을 공개 시점(5분)에 맞춰 미리 보낸다.
- * - 계산 규칙은 서버와 같다: 빈 Seat 에서 멈춤, 따로 교대 예약이 걸린 Seat 에서 멈춤(그 앞 사람이 휴식).
+ * - 계산 규칙은 서버와 같다: 빈 Seat 에서 멈춤, 따로 교대 예약이 걸린 Seat 과 비상/Break 표시 Seat 에서
+ *   멈춤(그 앞 사람이 휴식 — 표시된 Seat 의 딜러는 그대로 둔다).
  */
 import { db } from "../firebase.js";
 import {
@@ -28,6 +29,7 @@ import { globalWaitingDocRef } from "../shared/tournament-waiting-queue.js";
 import { findGlobalWaitingEntryRefs, diffGlobalWaitingRows } from "./waiting-entry-refs.js";
 import { rebuildWaitingAfterSeatToWait, resolveCanonicalWaitingDocId } from "./fs-waiting-merge.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
+import { seatAlertKind } from "../shared/seat-alert.js";
 import { getAttendanceRef, getGlobalSeatDocRef, isEmptyPerson, seatCanvasDigitsOnly, toMillis } from "./utils.js";
 import {
   SEAT_SWAP_SETTLE_MS,
@@ -133,6 +135,8 @@ export function simulateChain(headSeatId, successorIds = [], seats = GL.globalSe
     if (!s) break;
     // 다음 교대 지점(예약 또는 임시 배치)에서 멈춤 — 거기 앞 사람이 휴식
     if (!isEmptyPerson(String(s.incomingPerson || "").trim())) break;
+    // 비상/Break 표시 중인 Seat 은 사람이 판단할 자리 — 밀어 넣지 않고 그 앞에서 멈춘다
+    if (seatAlertKind(s)) break;
     if (GL.pendingSeatAssignments?.has(String(sid))) break;
     moves.push({ seat: s, ...carry });
     const occ = String(s.person || "").trim();
@@ -153,7 +157,9 @@ export function simulateChain(headSeatId, successorIds = [], seats = GL.globalSe
 function isInjectionPoint(sid) {
   if (GL.pendingSeatAssignments?.has(sid)) return true;
   const s = seatById(sid);
-  return Boolean(s) && !isEmptyPerson(String(s.incomingPerson || "").trim());
+  if (!s) return false;
+  // 비상/Break 표시 Seat 도 체인을 끊는다(그 Seat 과 뒤는 이번 밀어내기에서 빠짐)
+  return !isEmptyPerson(String(s.incomingPerson || "").trim()) || Boolean(seatAlertKind(s));
 }
 
 export function planChainForStaging(seatId) {

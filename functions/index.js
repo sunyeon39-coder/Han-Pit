@@ -434,6 +434,7 @@ function manualWaitingIdForName(name = "") {
 
 /** 이 사람이 이 좌석 말고 다른 좌석에도 이미 앉아 있는지 — 대기로 되돌릴지 판단용 */
 async function personHasOtherOccupiedSeat(tournamentId, excludeSeatPath, person) {
+  const exclude = new Set((Array.isArray(excludeSeatPath) ? excludeSeatPath : [excludeSeatPath]).filter(Boolean));
   const uid = String(person.uid || "").trim();
   const email = String(person.email || "").trim().toLowerCase();
   const name = String(person.name || "").trim();
@@ -450,7 +451,7 @@ async function personHasOtherOccupiedSeat(tournamentId, excludeSeatPath, person)
     return false;
   }
   return snap.docs.some((d) => {
-    if (d.ref.path === excludeSeatPath) return false;
+    if (exclude.has(d.ref.path)) return false;
     const data = d.data() || {};
     const dUid = String(data.personUid || "").trim();
     const dEmail = String(data.personEmail || "").trim().toLowerCase();
@@ -543,6 +544,8 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
         const d = snap.data() || {};
         // 그 좌석에 따로 교대 예약이 걸려 있으면 덮어쓰지 않고 거기서 끝낸다
         if (String(d.incomingPerson || "").trim()) break;
+        // 비상/Break 표시 중인 좌석은 밀어 넣지 않는다(클라이언트 rotation-chain.js 와 같은 규칙)
+        if (normAlertKind(d)) break;
         const occName = String(d.person || "").trim();
         const occEmpty = !occName || occName === "비어있음";
         const hist = Array.isArray(d.seatHistory) ? d.seatHistory.filter(Boolean) : [];
@@ -585,6 +588,21 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
       }
       chainRest = carry;
     }
+    // 끝에서 밀려난 사람이 다른 좌석에도 앉아 있으면 대기로 보내지 않는다(일반 교대와 같은 판단).
+    // 쿼리는 트랜잭션 밖 읽기라 약간의 레이스는 위 prevHasOtherSeat 와 같은 전제로 감수한다.
+    // (트랜잭션은 읽기를 쓰기보다 먼저 해야 하므로 쓰기 전에 확인한다)
+    // 이번 교대로 덮어쓰는 좌석(머리 + 체인 이동 좌석)은 "다른 좌석"으로 치지 않는다.
+    // 같은 사람이 체인 안 다른 좌석으로 이미 옮겨 앉았으면(한 사람이 두 좌석에 있던 경우) 그것도 좌석이 있는 것.
+    const samePerson = (x, y) =>
+      (x.uid && y.uid) ? x.uid === y.uid : (!x.uid && !y.uid && !!x.name && x.name === y.name);
+    const chainRestHasOtherSeat = chainRest
+      ? chainMoved.some((m) => samePerson(m, chainRest)) ||
+        (await personHasOtherOccupiedSeat(
+          tournamentId,
+          [seatRef.path, ...chainSeatWrites.map((w) => w.ref.path)],
+          chainRest
+        ))
+      : false;
     // 이동한 사람의 알림 문서 — 배치확인 때 미리 보낸 "이동" 알림의 좌석과 실제 도착 좌석이
     // 다르면(그사이 좌석 상태가 바뀐 경우) 새로 알린다. (트랜잭션은 읽기를 쓰기보다 먼저 해야 한다)
     const movedNotifySnaps = await Promise.all(
@@ -668,7 +686,9 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
           );
         }
       });
-      if (chainRest) {
+      if (chainRest && chainRestHasOtherSeat) {
+        console.info("[finalizeIncomingSeatSwaps] rotation chain rest has another seat, not queued", chainRest.name);
+      } else if (chainRest) {
         // 끝에서 밀려난 사람 → 대기(휴식)
         const restDocId = chainRest.uid ? `w_${chainRest.uid}` : manualWaitingIdForName(chainRest.name);
         tx.set(
