@@ -43,6 +43,7 @@ export function seatHistoryReasonLabel(reason = "") {
   if (r === "clear") return "비우기";
   if (r === "checkout") return "퇴근";
   if (r === "current") return "현재";
+  if (r === "delete") return "Seat 삭제";
   return r || "-";
 }
 

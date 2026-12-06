@@ -25,6 +25,22 @@ export function seatHistoryArchiveDocId(eventId = "", boxId = "", label = "") {
   return `${String(eventId || "").trim()}__${String(boxId || "").trim()}__${seatHistoryArchiveLabelKey(label)}`;
 }
 
+const ARCHIVE_MAX = 200;
+
+/** 운영일 시작 이후 갱신된 보관 이력 — 근무 요약용 [{ label, seatHistory }] */
+export async function loadArchivedSeatHistorySince(tournamentId, sinceMs) {
+  const tid = String(tournamentId || "").trim();
+  if (!tid) return [];
+  const snap = await getDocs(query(archiveCollection(tid), where("updatedAt", ">=", Number(sinceMs) || 0)));
+  const out = [];
+  snap.forEach((d) => {
+    const data = d.data() || {};
+    const history = Array.isArray(data.seatHistory) ? data.seatHistory.filter((h) => h && typeof h === "object") : [];
+    if (history.length) out.push({ label: String(data.label ?? "").trim(), seatHistory: history });
+  });
+  return out;
+}
+
 function archiveCollection(tournamentId) {
   return collection(db, "tournaments", String(tournamentId || "").trim(), "global_seats_archive");
 }
@@ -35,11 +51,25 @@ export async function archiveSeatHistory(tournamentId, { eventId, boxId, label, 
   const eid = String(eventId || "").trim();
   const bid = String(boxId || "").trim();
   if (!tid || !eid || !bid) return;
-  const history = Array.isArray(seatHistory) ? seatHistory.filter((h) => h && typeof h === "object") : [];
+  let history = Array.isArray(seatHistory) ? seatHistory.filter((h) => h && typeof h === "object") : [];
   if (!history.length) return;
 
   const archiveId = seatHistoryArchiveDocId(eid, bid, label);
   try {
+    // 예전에 같은 라벨로 보관된 이력은 지우지 않고 합친다(근무 요약이 삭제된 Seat 시간도 세도록)
+    try {
+      const prev = await getDoc(doc(db, "tournaments", tid, "global_seats_archive", archiveId));
+      const old = prev.exists() && Array.isArray(prev.data()?.seatHistory) ? prev.data().seatHistory : [];
+      const key = (h) => `${h.personUid || h.person || ""}|${Number(h.seatedAt) || 0}|${Number(h.leftAt) || 0}`;
+      const seen = new Set();
+      history = [...old, ...history]
+        .filter((h) => h && typeof h === "object")
+        .filter((h) => (seen.has(key(h)) ? false : (seen.add(key(h)), true)))
+        .sort((x, y) => (Number(x.leftAt) || 0) - (Number(y.leftAt) || 0))
+        .slice(-ARCHIVE_MAX);
+    } catch (_) {
+      /* 못 읽으면 이번 이력만 저장 */
+    }
     await setDoc(
       doc(db, "tournaments", tid, "global_seats_archive", archiveId),
       {

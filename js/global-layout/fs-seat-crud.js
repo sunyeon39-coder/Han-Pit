@@ -25,12 +25,14 @@ import {
   ensureGlobalSeatFirestoreDoc,
   listGlobalSeatDocRefsBySeatId,
   isEmptyPerson,
+  getGlobalSeatSeatedAtMs,
   isValidLayoutRouteIdPart,
   isValidSeatLabel,
   looksLikeDisplayTitleNotId,
   makeUid
 } from "./utils.js";
 import { getCandidateSeatRefsForPerson } from "./seat-candidates.js";
+import { entryFromSeatOccupant } from "./seat-history.js";
 import { archiveSeatHistory, loadArchivedSeatHistory } from "../shared/seat-history-archive.js";
 import {
   getDefaultEventBoxForNewSeat,
@@ -275,11 +277,29 @@ export async function deleteGlobalSeat(seatKey = "", options = {}) {
         String(data.currentEventId || data.mappedEventId || "").trim() ||
         resolveSeatEventBox(removedSeat).eventId;
       const archiveBoxId = String(data.boxId || "").trim() || resolveSeatEventBox(removedSeat).boxId;
-      const archiveHistory = Array.isArray(data.seatHistory) && data.seatHistory.length
+      let archiveHistory = Array.isArray(data.seatHistory) && data.seatHistory.length
         ? data.seatHistory
         : Array.isArray(removedSeat.seatHistory)
           ? removedSeat.seatHistory
           : [];
+      // 앉은 채로 지우면 그 사람의 마지막 근무 구간도 같이 보관(근무 요약에서 빠지지 않게)
+      const occupantSource = !isEmptyPerson(String(data.person || "").trim()) ? data : removedSeat;
+      const occupantEntry = entryFromSeatOccupant(
+        { ...occupantSource, seatedAt: getGlobalSeatSeatedAtMs(occupantSource) || occupantSource.seatedAt },
+        Date.now(),
+        "delete"
+      );
+      // 일괄 삭제는 먼저 비우기(이력 기록)를 하므로, 같은 사람·같은 착석 시각이 이미 있으면 다시 넣지 않는다
+      if (
+        occupantEntry &&
+        !archiveHistory.some(
+          (h) =>
+            String(h?.person || "").trim() === occupantEntry.person &&
+            Math.abs((Number(h?.seatedAt) || 0) - occupantEntry.seatedAt) < 1000
+        )
+      ) {
+        archiveHistory = [...archiveHistory, occupantEntry];
+      }
       // 삭제 직전 이력을 라벨 기준 아카이브에 보관(같은 카드/라벨로 재생성 시 복원)
       await archiveSeatHistory(GL.tournamentId, {
         eventId: archiveEventId,

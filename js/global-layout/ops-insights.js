@@ -5,7 +5,7 @@
  *    고른 줄만 "임시 배치"(stagePendingSeatAssignment)한다. 실제 저장은 기존 배치확인/즉시확인.
  * 2) 오늘 근무 요약: 운영일(06:00 시작) 기준으로 각 좌석의 seatHistory + 현재 착석을 합쳐
  *    사람별 총 근무 시간·배치 횟수·최장 연속·현재 상태를 보여준다.
- *    seatHistory 는 좌석당 최근 40건만 남고 삭제된 좌석 이력은 빠지므로 "대략치"임을 표시한다.
+ *    seatHistory 는 좌석당 최근 40건만 남고 삭제된 좌석은 global_seats_archive 에서 합친다. "대략치"임을 표시한다.
  */
 import { GL } from "./state.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
@@ -30,6 +30,20 @@ import { planChainForStaging, describeChainPlan, findActiveChainForSeat, getRota
 import { showToast } from "../shared/toast.js";
 import { seatHistoryReasonLabel } from "./seat-history.js";
 import { dealerGamesOf, requiredGameForSeat } from "./dealer-games.js";
+import { loadArchivedSeatHistorySince } from "../shared/seat-history-archive.js";
+
+/* 삭제된 Seat 이력(global_seats_archive) — 근무 요약이 열릴 때·1분마다 다시 읽는다 */
+let archivedSeats = [];
+let archivedFor = "";
+async function refreshArchivedSeats(nowMs = Date.now()) {
+  const dayStart = operationalDayStartMs(nowMs);
+  try {
+    archivedSeats = await loadArchivedSeatHistorySince(GL.tournamentId, dayStart);
+    archivedFor = `${GL.tournamentId}|${dayStart}`;
+  } catch (err) {
+    console.warn("work summary archive:", err?.code || err);
+  }
+}
 
 const MIN = 60 * 1000;
 const OP_DAY_START_HOUR = 6;
@@ -430,16 +444,29 @@ export function computeWorkSummary(nowMs = Date.now()) {
     sessionRows.push({ name: p.name, seat: detail.seat || "", from: a, to: b, ms: b - a, reason: detail.reason || "" });
   };
 
-  for (const s of seats) {
-    const history = Array.isArray(s?.seatHistory) ? s.seatHistory : [];
+  // 같은 기록이 살아 있는 Seat 과 보관소(삭제 후 같은 라벨로 다시 만든 Seat)에 둘 다 있을 수 있어 한 번만 센다
+  const seenEntries = new Set();
+  const addHistory = (history, seatName) => {
     for (const h of history) {
       if (!h || isEmptyPerson(String(h.person || "").trim())) continue;
       const leftAt = toMillis(h.leftAt);
       if (!leftAt || leftAt < dayStart) continue;
+      const seatedAt = toMillis(h.seatedAt) || leftAt;
+      const k = `${String(h.personUid || "").trim() || String(h.person).trim()}|${Math.round(seatedAt / 1000)}|${Math.round(leftAt / 1000)}`;
+      if (seenEntries.has(k)) continue;
+      seenEntries.add(k);
       const p = touch({ uid: h.personUid, name: h.person });
-      addSession(p, toMillis(h.seatedAt) || leftAt, leftAt, { seat: seatLabel(s), reason: seatHistoryReasonLabel(h.reason) });
+      addSession(p, seatedAt, leftAt, { seat: seatName, reason: seatHistoryReasonLabel(h.reason) });
       p.lastLeftAt = Math.max(p.lastLeftAt, leftAt);
     }
+  };
+  for (const s of seats) {
+    addHistory(Array.isArray(s?.seatHistory) ? s.seatHistory : [], seatLabel(s));
+  }
+  if (archivedFor === `${GL.tournamentId}|${dayStart}`) {
+    for (const a of archivedSeats) addHistory(a.seatHistory, `${a.label || "-"} (삭제)`);
+  }
+  for (const s of seats) {
     const person = String(s?.person || "").trim();
     if (!isEmptyPerson(person)) {
       const p = touch({ uid: s.personUid, name: person });
@@ -535,7 +562,7 @@ function summaryBodyHtml() {
   const th = (key, label) =>
     `<th><button type="button" class="gl-ws-sort ${summarySort === key ? "is-active" : ""}" data-ws-sort="${key}">${label}</button></th>`;
   return `
-    <p class="gl-insight-hint">${escapeHtml(startLabel)} (운영일 시작)부터 · ${list.length}명 · 평균 ${escapeHtml(fmtShort(avgMs))} · 좌석 이력 기준 대략치(좌석당 최근 40건, 삭제된 좌석 제외)</p>
+    <p class="gl-insight-hint">${escapeHtml(startLabel)} (운영일 시작)부터 · ${list.length}명 · 평균 ${escapeHtml(fmtShort(avgMs))} · 좌석 이력 기준 대략치(좌석당 최근 40건, 삭제된 Seat 포함)</p>
     <div class="gl-ws-wrap">
       <table class="gl-ws-table">
         <thead><tr>${th("name", "이름")}${th("total", "오늘 근무")}${th("sessions", "배치")}<th>최장 연속</th>${th("status", "지금")}</tr></thead>
@@ -553,8 +580,14 @@ export function openWorkSummaryModal() {
     `<button type="button" class="pill-inline" id="glWsExportBtn" title="요약 + 배치 상세 두 시트">엑셀 내보내기</button>
      <button type="button" class="pill-inline" data-insight-close>닫기</button>`
   );
+  // 삭제된 Seat 이력을 읽어 오면 한 번 더 그린다
+  void refreshArchivedSeats().then(() => {
+    if (modalKind === "summary" && modalEl) setModalBody(summaryBodyHtml());
+  });
   // 열려 있는 동안 1분마다 갱신 (스크롤 위치 유지)
-  tickTimer = window.setInterval(() => {
+  tickTimer = window.setInterval(async () => {
+    if (modalKind !== "summary" || !modalEl) return;
+    await refreshArchivedSeats();
     if (modalKind !== "summary" || !modalEl) return;
     const wrap = modalEl.querySelector(".gl-ws-wrap");
     const top = wrap?.scrollTop || 0;
@@ -679,12 +712,13 @@ function downloadBlob(blob, filename) {
 /** 오늘 근무 리포트 — 엑셀(요약/배치 상세). 라이브러리를 못 불러오면 CSV(상세)로 대신 받는다. */
 export async function exportWorkReport() {
   const nowMs = Date.now();
+  await refreshArchivedSeats(nowMs);
   const { list, dayStart, sessionRows } = computeWorkSummary(nowMs);
   const day = dayKeyKst(dayStart);
   const base = `HanPit_근무리포트_${day}`;
 
   const summaryAoa = [
-    [`운영일 ${day} 06:00 ~ ${fmtKst(nowMs, true)} 기준 · 좌석 이력 기준 대략치`],
+    [`운영일 ${day} 06:00 ~ ${fmtKst(nowMs, true)} 기준 · 좌석 이력 기준(삭제된 Seat 포함) 대략치`],
     [],
     ["이름", "오늘 근무 (h:mm)", "오늘 근무 (분)", "배치 횟수", "최장 연속 (분)", "지금 상태"],
     ...list.map((p) => [
