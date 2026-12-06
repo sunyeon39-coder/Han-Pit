@@ -4585,7 +4585,7 @@ body.gl-seat-place-mode .layout-canvas-viewport {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 220px;
+  width: 248px;
   padding: 12px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 12px;
@@ -4625,6 +4625,76 @@ body.gl-seat-place-mode .layout-canvas-viewport {
 }
 
 .gl-place-pop__field input:focus {
+  outline: none;
+  border-color: #3ddbc4;
+}
+
+.gl-place-pop__row {
+  display: flex;
+  gap: 6px;
+}
+
+.gl-place-pop__pick {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gl-place-pop__trigger {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #eef3ff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.gl-place-pop__trigger > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gl-place-pop__trigger[aria-expanded="true"],
+.gl-place-pop__trigger:focus-visible {
+  outline: none;
+  border-color: #3ddbc4;
+}
+
+.gl-place-pop__list {
+  max-height: 220px;
+  z-index: 2;
+}
+
+.gl-place-pop__box {
+  box-sizing: border-box;
+  min-height: 0 !important;
+  max-height: 32px;
+  margin: 0;
+  flex: 0 0 56px;
+  width: 56px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.gl-place-pop__box:focus {
   outline: none;
   border-color: #3ddbc4;
 }

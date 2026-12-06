@@ -224,3 +224,49 @@ export function syncSeatAddEventPickerFromHidden() {
   setTriggerAria(trigger, id, found ? String(found.title || "").trim() : "");
   persistSeatAddRow(hidden, boxInput);
 }
+
+/* ───── Seat 배치 칸 팝업에서 쓰는 카드 선택 (패널 Seat 추가와 같은 목록·같은 Box 자동 채움) ───── */
+
+/** 카드 목록 [{ id, label, title, boxId }] — 패널과 같은 캐시를 쓴다 */
+export async function getSeatAddEventOptions() {
+  let events = seatAddEventsCache;
+  try {
+    events = await loadSeatAddEvents();
+  } catch (err) {
+    console.warn("getSeatAddEventOptions:", err);
+  }
+  seatAddEventsCache = events;
+  return events.map((ev) => ({
+    id: String(ev.id || ""),
+    label: eventCardDisplayId(ev, ev.id),
+    title: String(ev.title || ev.id || ""),
+    boxId: String(ev.boxId || "")
+  }));
+}
+
+/** 카드를 골랐을 때 채울 Box ID — 패널 Seat 추가와 같은 규칙 */
+export function resolveSeatAddBoxForEvent(eventId, boxHint = "") {
+  const id = String(eventId || "").trim();
+  if (!id) return "";
+  return resolveBoxIdForEventId(id, boxHint ? { boxId: boxHint } : null, seatAddEventsCache) || "";
+}
+
+/** 칸 팝업에서 고른 카드·Box 를 패널 Seat 추가 줄에도 반영(다음 생성 기본값) */
+export function setSeatAddSelection(eventId, boxId) {
+  const id = String(eventId || "").trim();
+  if (!id) return;
+  const hidden = document.getElementById("seatEventInput");
+  const boxInput = document.getElementById("seatBoxInput");
+  if (hidden) hidden.value = id;
+  if (boxInput && boxId) boxInput.value = String(boxId);
+  writePersistedSeatAddForm(id, String(boxId || "").trim());
+  syncSeatAddEventPickerFromHidden();
+  const list = document.getElementById("seatAddEventList");
+  list?.querySelectorAll("li[data-event-id]").forEach((node) => {
+    node.classList.toggle("is-active", node.dataset.eventId === id);
+  });
+}
+
+export function formatSeatAddEventLabel(eventId) {
+  return formatSeatAddTriggerLabel(eventId).replace(/ ▾$/, "");
+}

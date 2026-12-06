@@ -15,7 +15,13 @@ import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { escapeHtml } from "./utils.js";
 import { layoutIsMobile } from "../layout/layout-main-route-env.js";
 import { getDefaultEventBoxForNewSeat } from "./panel-ui.js";
-import { getSeatAddEventsCache } from "./seat-add-event-picker.js";
+import {
+  getSeatAddEventsCache,
+  getSeatAddEventOptions,
+  resolveSeatAddBoxForEvent,
+  setSeatAddSelection,
+  formatSeatAddEventLabel
+} from "./seat-add-event-picker.js";
 import { showToast } from "../shared/toast.js";
 
 /** 칸 안쪽 여백 — Seat 은 칸 왼쪽 위에서 이만큼 들어가 놓인다 */
@@ -398,7 +404,15 @@ function openPlacePopover(cell) {
       <span>SEAT</span>
       <input type="text" name="label" value="${escapeHtml(typed || nextSeatLabel())}" autocomplete="off" maxlength="20" />
     </label>
-    <div class="gl-place-pop__meta" title="오른쪽 패널 Seat 추가에서 고른 카드">카드 ${escapeHtml(eb.title || "-")} · Box ${escapeHtml(eb.boxId || "-")}</div>
+    <div class="gl-place-pop__row">
+      <div class="gl-place-pop__pick">
+        <button type="button" class="gl-place-pop__trigger" data-place-card aria-haspopup="listbox" aria-expanded="false" title="카드 ID">
+          <span data-place-card-text>${escapeHtml(formatSeatAddEventLabel(eb.eventId) || "카드 선택")}</span><span aria-hidden="true">▾</span>
+        </button>
+        <ul class="gl-place-pop__list global-seat-edit-modal__select-list" role="listbox" hidden></ul>
+      </div>
+      <input class="gl-place-pop__box" type="text" name="box" value="${escapeHtml(eb.boxId || "")}" placeholder="Box" autocomplete="off" aria-label="Box ID" title="Box ID" />
+    </div>
     <div class="gl-place-pop__actions">
       <button type="button" class="pill-inline" data-place-cancel>취소</button>
       <button type="submit" class="pill-inline primary">만들기</button>
@@ -419,11 +433,60 @@ function openPlacePopover(cell) {
   input?.focus();
   input?.select();
 
+  // 카드 ID 고르기 — 패널 Seat 추가와 같은 목록, 고르면 Box 자동 채움
+  let pickedEventId = eb.eventId;
+  const boxEl = popEl.querySelector("input[name=box]");
+  const trig = popEl.querySelector("[data-place-card]");
+  const trigText = popEl.querySelector("[data-place-card-text]");
+  const listEl = popEl.querySelector(".gl-place-pop__list");
+  const closeList = () => {
+    listEl.hidden = true;
+    trig.setAttribute("aria-expanded", "false");
+  };
+  const fillList = (opts) => {
+    listEl.innerHTML = opts.length
+      ? opts
+          .map(
+            (o) =>
+              `<li role="option" data-event-id="${escapeHtml(o.id)}" data-event-box="${escapeHtml(o.boxId)}" class="${o.id === pickedEventId ? "is-active" : ""}">${escapeHtml(o.label)}${
+                o.title && o.title !== o.label && o.title !== o.id ? `<span class="global-seat-edit-modal__opt-sub">${escapeHtml(o.title)}</span>` : ""
+              }</li>`
+          )
+          .join("")
+      : `<li class="global-seat-edit-modal__select-empty" role="presentation">카드 없음</li>`;
+  };
+  trig.addEventListener("click", async () => {
+    if (!listEl.hidden) return closeList();
+    listEl.innerHTML = `<li class="global-seat-edit-modal__select-empty" role="presentation">불러오는 중…</li>`;
+    listEl.hidden = false;
+    trig.setAttribute("aria-expanded", "true");
+    // 화면 아래쪽이 모자라면 위로 펼친다
+    const tr = trig.getBoundingClientRect();
+    const up = window.innerHeight - tr.bottom < 240 && tr.top > window.innerHeight - tr.bottom;
+    listEl.style.top = up ? "auto" : "";
+    listEl.style.bottom = up ? "calc(100% + 6px)" : "";
+    const opts = await getSeatAddEventOptions();
+    if (!popEl || listEl.hidden) return;
+    fillList(opts);
+    listEl.querySelector("li.is-active")?.scrollIntoView({ block: "nearest" });
+  });
+  listEl.addEventListener("click", (e) => {
+    const li = e.target?.closest?.("li[data-event-id]");
+    if (!li) return;
+    pickedEventId = String(li.dataset.eventId || "").trim();
+    trigText.textContent = formatSeatAddEventLabel(pickedEventId);
+    const box = resolveSeatAddBoxForEvent(pickedEventId, String(li.dataset.eventBox || "").trim());
+    if (box && boxEl) boxEl.value = box;
+    closeList();
+    input?.focus();
+  });
+
   popEl.querySelector("[data-place-cancel]")?.addEventListener("click", closePlacePopover);
   popEl.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       e.stopPropagation();
-      closePlacePopover();
+      if (!listEl.hidden) closeList();
+      else closePlacePopover();
     }
   });
   popEl.addEventListener("submit", async (e) => {
@@ -433,7 +496,11 @@ function openPlacePopover(cell) {
       input?.focus();
       return;
     }
-    const { eventId, boxId } = currentEventBox();
+    const fb = currentEventBox();
+    const eventId = pickedEventId || fb.eventId;
+    const boxId = String(boxEl?.value || "").trim() || fb.boxId;
+    // 다음 생성 때도 같은 카드가 기본값이 되게 패널 Seat 추가 줄에도 반영
+    if (eventId !== fb.eventId || boxId !== fb.boxId) setSeatAddSelection(eventId, boxId);
     closePlacePopover();
     const { addGlobalSeatFromValues } = await import("./firestore-ops.js");
     try {
