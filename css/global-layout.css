@@ -2876,144 +2876,293 @@ body.page-global-layout .pc-panel .wait-search-row .wait-tool-btn {
   font-size: 14px;
 }
 
-/* 교대 추천 — 로테이션 체인 시작 Seat 줄 */
-.gl-rot-chain {
-  grid-column: 2 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px;
-  color: #9aa6bb;
-  font-size: 12px;
-  line-height: 1.45;
-}
+/* ── 교대 추천 ── */
 
-.gl-rot-chain__tag {
-  color: #f5c451;
-  font-weight: 800;
-}
-
-/* 교대 추천 — 추천 종류 필터 */
+/* 추천 종류 필터 — 작은 토글 칩 */
 .gl-rot-filter {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 0 10px;
+  gap: 6px;
+  margin: 2px 0 12px;
 }
 
 .gl-rot-filter__opt {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px 0 10px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
+  border-radius: 9px;
   background: rgba(255, 255, 255, 0.03);
-  color: #c9d2e3;
+  color: #aeb8cc;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   user-select: none;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.gl-rot-filter__opt:hover {
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .gl-rot-filter__opt:has(input:checked) {
-  border-color: rgba(61, 219, 196, 0.55);
-  background: rgba(61, 219, 196, 0.1);
+  border-color: rgba(61, 219, 196, 0.6);
+  background: rgba(61, 219, 196, 0.12);
   color: #e8fbf8;
 }
 
 .gl-rot-filter__opt--rotation:has(input:checked) {
-  border-color: rgba(245, 196, 81, 0.6);
-  background: rgba(245, 196, 81, 0.1);
+  border-color: rgba(245, 196, 81, 0.65);
+  background: rgba(245, 196, 81, 0.12);
   color: #fff3d1;
 }
 
 .gl-rot-filter__opt.is-disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
-.gl-rot-filter__opt input {
+.gl-rot-filter__opt input,
+.gl-rot-check {
+  flex: none;
   width: 16px;
   height: 16px;
   margin: 0;
   accent-color: #3ddbc4;
+  cursor: pointer;
 }
 
-/* 교대 추천 목록 */
+.gl-rot-filter__opt--rotation input {
+  accent-color: #f5c451;
+}
+
+/* 전체 선택 + 요약 */
+.gl-rot-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 10px;
+  padding: 0 2px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.gl-rot-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  color: #dfe6f3;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.gl-rot-summary__meta {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: #7f8aa0;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 구역 (빈 Seat / 교대) */
+.gl-rot-section + .gl-rot-section {
+  margin-top: 14px;
+}
+
+.gl-rot-section__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 2px 6px;
+  color: #9aa6bb;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.gl-rot-section__head::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3ddbc4;
+}
+
+.gl-rot-section.is-fill .gl-rot-section__head::before {
+  background: #7aa7ff;
+}
+
+.gl-rot-section.is-rotation .gl-rot-section__head::before {
+  background: #f5c451;
+}
+
+.gl-rot-section__head b {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #dfe6f3;
+  font-size: 11px;
+}
+
+/* 목록 */
 .gl-rot-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .gl-rot-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: 16px 62px minmax(0, 1fr) 20px minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.03);
+  column-gap: 12px;
+  row-gap: 4px;
+  min-height: 48px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
   cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+}
+
+.gl-rot-row:hover {
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .gl-rot-row:has(input:checked) {
-  border-color: rgba(61, 219, 196, 0.55);
-  background: rgba(61, 219, 196, 0.07);
+  border-color: rgba(61, 219, 196, 0.35);
+  background: rgba(61, 219, 196, 0.06);
 }
 
-.gl-rot-row input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: #3ddbc4;
+.gl-rot-row:not(:has(input:checked)) .gl-rot-seat,
+.gl-rot-row:not(:has(input:checked)) .gl-rot-out,
+.gl-rot-row:not(:has(input:checked)) .gl-rot-go,
+.gl-rot-row:not(:has(input:checked)) .gl-rot-in,
+.gl-rot-row:not(:has(input:checked)) .gl-rot-chain {
+  opacity: 0.4;
 }
 
-.gl-rot-left,
-.gl-rot-right {
+.gl-rot-seat {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 0;
+  border-radius: 7px;
+  background: rgba(255, 212, 59, 0.12);
+  color: #ffd43b;
+  font-size: 15px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.gl-rot-seat small {
+  font-size: 9px;
+  font-weight: 800;
+  opacity: 0.75;
+}
+
+.gl-rot-out,
+.gl-rot-in {
   display: flex;
   align-items: baseline;
   gap: 8px;
   min-width: 0;
-  white-space: nowrap;
+}
+
+.gl-rot-name {
+  min-width: 0;
   overflow: hidden;
-}
-
-.gl-rot-seat {
-  color: #ffd43b;
-  font-weight: 800;
-  font-size: 13px;
-}
-
-.gl-rot-cur,
-.gl-rot-next {
-  font-weight: 800;
+  color: #f2f5fb;
   font-size: 15px;
-  overflow: hidden;
+  font-weight: 800;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.gl-rot-cur.is-empty {
+.gl-rot-in .gl-rot-name {
+  color: #7ff0de;
+}
+
+.gl-rot-out.is-empty .gl-rot-name {
   color: #7f8aa0;
   font-weight: 600;
+  font-style: italic;
 }
 
 .gl-rot-time,
 .gl-rot-wait {
-  color: #9aa6bb;
+  flex: none;
+  color: #8c97ab;
   font-size: 12px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gl-rot-time.is-mid {
+  color: #f5c451;
 }
 
 .gl-rot-time.is-long {
   color: #ff8a65;
 }
 
-.gl-rot-arrow {
+.gl-rot-go {
   color: #3ddbc4;
+  font-size: 15px;
   font-weight: 900;
+  text-align: center;
+}
+
+/* 로테이션 시작 Seat 줄 — 밀려나는 순서 */
+.gl-rot-chain {
+  grid-column: 3 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  color: #9aa6bb;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.gl-rot-chain__tag {
+  flex: none;
+  color: #f5c451;
+  font-weight: 800;
+}
+
+.gl-rot-chain__moves {
+  min-width: 0;
+}
+
+@media (max-width: 520px) {
+  .gl-rot-row {
+    grid-template-columns: 16px 52px minmax(0, 1fr) 16px minmax(0, 1fr);
+    column-gap: 8px;
+    padding: 7px 10px;
+  }
+
+  .gl-rot-out,
+  .gl-rot-in {
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .gl-rot-name {
+    font-size: 14px;
+  }
+
+  .gl-rot-summary__meta {
+    display: none;
+  }
 }
 
 /* 오늘 근무 요약 표 */

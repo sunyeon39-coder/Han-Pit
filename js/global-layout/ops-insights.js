@@ -236,34 +236,47 @@ function rotationBodyHtml() {
     else why = rotationMode ? "빈 Seat 도, 교대할 수 있는 ▶ 시작 Seat 도 없습니다." : "빈 Seat 도, 교대할 수 있는 착석 Seat 도 없습니다.";
     return `${rotationFilterHtml()}<p class="gl-insight-empty">${escapeHtml(why)}</p>`;
   }
-  const rows = suggestions
-    .map((x, i) => {
-      const s = x.seat;
-      const cur = String(s.person || "").trim();
-      const left =
-        x.kind === "fill"
-          ? `<span class="gl-rot-seat">${escapeHtml(seatLabel(s))}</span><span class="gl-rot-cur is-empty">빈 자리</span>`
-          : `<span class="gl-rot-seat">${escapeHtml(seatLabel(s))}</span><span class="gl-rot-cur">${escapeHtml(cur)}</span><span class="gl-rot-time ${x.seatedMs >= 60 * MIN ? "is-long" : ""}">${escapeHtml(fmtShort(x.seatedMs))}</span>`;
-      return `
+  const timeTone = (ms) => (ms >= 60 * MIN ? "is-long" : ms >= 30 * MIN ? "is-mid" : "");
+  const rowHtml = (x, i) => {
+    const s = x.seat;
+    const cur = String(s.person || "").trim();
+    const seatNo = seatCanvasDigitsOnly(s?.label, s?.no) || String(s?.label ?? s?.no ?? "").trim() || "-";
+    const out =
+      x.kind === "fill"
+        ? `<span class="gl-rot-out is-empty"><span class="gl-rot-name">빈 자리</span></span>`
+        : `<span class="gl-rot-out"><span class="gl-rot-name">${escapeHtml(cur)}</span><span class="gl-rot-time ${timeTone(x.seatedMs)}">${escapeHtml(fmtShort(x.seatedMs))}</span></span>`;
+    const chain = x.plan
+      ? `<span class="gl-rot-chain"><span class="gl-rot-chain__tag">▶ 로테이션${x.plan.chainName ? ` · ${escapeHtml(x.plan.chainName)}` : ""}</span><span class="gl-rot-chain__moves">${escapeHtml(describeChainPlan(x.plan))}</span></span>`
+      : "";
+    return `
         <label class="gl-rot-row">
-          <input type="checkbox" data-rot-idx="${i}" checked />
-          <span class="gl-rot-left">${left}</span>
-          <span class="gl-rot-arrow" aria-hidden="true">→</span>
-          <span class="gl-rot-right"><span class="gl-rot-next">${escapeHtml(String(x.waiting.name || x.waiting.uid || "-"))}</span><span class="gl-rot-wait">대기 ${escapeHtml(fmtShort(x.waitMs))}</span></span>
-          ${
-            x.plan
-              ? `<span class="gl-rot-chain"><span class="gl-rot-chain__tag">▶ 로테이션${x.plan.chainName ? ` · ${escapeHtml(x.plan.chainName)}` : ""}</span>${escapeHtml(describeChainPlan(x.plan))}</span>`
-              : ""
-          }
+          <input type="checkbox" class="gl-rot-check" data-rot-idx="${i}" checked />
+          <span class="gl-rot-seat"><small>SEAT</small>${escapeHtml(seatNo)}</span>
+          ${out}
+          <span class="gl-rot-go" aria-hidden="true">→</span>
+          <span class="gl-rot-in"><span class="gl-rot-name">${escapeHtml(String(x.waiting.name || x.waiting.uid || "-"))}</span><span class="gl-rot-wait">대기 ${escapeHtml(fmtShort(x.waitMs))}</span></span>
+          ${chain}
         </label>`;
-    })
-    .join("");
-  const swapHow = rotationMode ? "로테이션 ▶ 시작 Seat 에" : "오래 앉은 순으로";
-  const how = rotFilter.fill && swapOn ? `빈 Seat 먼저, 그다음 ${swapHow}` : rotFilter.fill ? "빈 Seat 에" : swapHow;
+  };
+  const indexed = suggestions.map((x, i) => ({ x, i }));
+  const section = (title, items, tone) =>
+    items.length
+      ? `<section class="gl-rot-section ${tone}">
+          <div class="gl-rot-section__head"><span>${escapeHtml(title)}</span><b>${items.length}</b></div>
+          <div class="gl-rot-list">${items.map(({ x, i }) => rowHtml(x, i)).join("")}</div>
+        </section>`
+      : "";
+  const swapTitle = rotationMode ? "▶ 로테이션 시작 Seat 교대" : "오래 앉은 순 교대";
+  const swapHow = rotationMode ? "로테이션 ▶ 시작 Seat" : "오래 앉은 순";
+  const how = rotFilter.fill && swapOn ? `빈 Seat → ${swapHow}` : rotFilter.fill ? "빈 Seat" : swapHow;
   return `
     ${rotationFilterHtml()}
-    <p class="gl-insight-hint">${how} 오래 기다린 대기자를 짝지었습니다. 고른 줄만 임시 배치되고, 저장은 배치확인에서 합니다.</p>
-    <div class="gl-rot-list">${rows}</div>`;
+    <div class="gl-rot-summary">
+      <label class="gl-rot-all"><input type="checkbox" class="gl-rot-check" data-rot-all checked />전체 선택</label>
+      <span class="gl-rot-summary__meta">${escapeHtml(how)} · 오래 기다린 대기자부터 · 저장은 배치확인에서</span>
+    </div>
+    ${section("빈 Seat 채우기", indexed.filter(({ x }) => x.kind === "fill"), "is-fill")}
+    ${section(swapTitle, indexed.filter(({ x }) => x.kind !== "fill"), rotationMode ? "is-rotation" : "is-swap")}`;
 }
 
 function rotationFootHtml() {
@@ -282,6 +295,12 @@ export function openRotationSuggestModal() {
 function updateRotationApplyCount() {
   if (!modalEl || modalKind !== "rotation") return;
   const n = modalEl.querySelectorAll("input[data-rot-idx]:checked").length;
+  const total = modalEl.querySelectorAll("input[data-rot-idx]").length;
+  const all = modalEl.querySelector("input[data-rot-all]");
+  if (all) {
+    all.checked = n > 0 && n === total;
+    all.indeterminate = n > 0 && n < total;
+  }
   const btn = modalEl.querySelector("#glRotApplyBtn");
   if (btn) {
     btn.textContent = `선택 임시 배치 (${n})`;
@@ -502,6 +521,11 @@ function onModalChange(e) {
   const el = e.target instanceof Element ? e.target : null;
   if (!el) return;
   if (el.matches("input[data-rot-idx]")) {
+    updateRotationApplyCount();
+    return;
+  }
+  if (el.matches("input[data-rot-all]")) {
+    modalEl?.querySelectorAll("input[data-rot-idx]").forEach((cb) => (cb.checked = el.checked));
     updateRotationApplyCount();
     return;
   }
