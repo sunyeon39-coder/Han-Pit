@@ -684,6 +684,8 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
               boxId: m.boxId,
               seatId: m.seatId,
               seatLabel: m.seatLabel,
+              // merge 라 안 쓰면 이전 배치의 이동 주소(다른 카드·Box)가 남는다
+              targetUrl: `./global-layout.html?${new URLSearchParams({tournamentId, eventId: m.eventId || "", boxId: m.boxId || ""})}`,
               createdAt: now,
               notifyAt: now,
               supersededAt: now,
