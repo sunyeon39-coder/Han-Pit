@@ -37,6 +37,7 @@ import {
 } from "./waiting.js";
 import { chainPreviewLabelForSeat, listChainPreviews, getRotationConfig } from "./rotation-chain.js";
 import { renderChainGroups } from "./chain-groups.js";
+import { renderSeatPlaceGrid } from "./seat-place-grid.js";
 import {
   buildOperatorLegendHtml,
   buildWaitingPickBadgesHtml,
@@ -406,6 +407,8 @@ export function renderSeats(seats = []) {
   if (!GL.app) return;
   // 그리기가 끝난 직후(같은 틱) 체인 묶음 테두리도 Seat 위치에 맞춰 다시 그린다
   queueMicrotask(renderChainGroups);
+  // Seat 배치 칸도 Seat 위치가 바뀔 때마다 다시 계산(켜져 있을 때만 그려짐)
+  queueMicrotask(renderSeatPlaceGrid);
   updateGlobalLayoutMetaCounts(seats);
   if (layoutIsMobile()) {
     updateGlobalLayoutMetaCounts(GL.globalSeats);

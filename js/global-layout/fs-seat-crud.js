@@ -899,16 +899,21 @@ export async function addGlobalSeat() {
 }
 
 /** 모바일 Seat 추가 모달 등 — DOM 없이 카드·Box 지정 */
-export async function addGlobalSeatFromValues({ label = "", eventId = "", boxId = "" } = {}) {
-  await addGlobalSeatCore({
+export async function addGlobalSeatFromValues({ label = "", eventId = "", boxId = "", x = 0, y = 0 } = {}) {
+  return addGlobalSeatCore({
     label,
     eventId,
     boxId,
+    x,
+    y,
     clearFormInputs: false
   });
 }
 
-async function addGlobalSeatCore({ label = "", eventId = "", boxId = "", clearFormInputs = false } = {}) {
+async function addGlobalSeatCore({ label = "", eventId = "", boxId = "", x = 0, y = 0, clearFormInputs = false } = {}) {
+  // 배치 칸을 눌러 만들 때 그 칸 위치 — 없으면 예전처럼 (0, 0)
+  const posX = Math.max(0, Math.round(Number(x) || 0));
+  const posY = Math.max(0, Math.round(Number(y) || 0));
   const lid = String(label || "").trim();
   const eid = String(eventId || "").trim();
   const bid = String(boxId || "").trim();
@@ -948,8 +953,8 @@ async function addGlobalSeatCore({ label = "", eventId = "", boxId = "", clearFo
     label: lid,
     no: order,
     order,
-    x: 0,
-    y: 0,
+    x: posX,
+    y: posY,
     person: "비어있음",
     personUid: "",
     personEmail: "",
@@ -1010,8 +1015,8 @@ async function addGlobalSeatCore({ label = "", eventId = "", boxId = "", clearFo
         label: lid,
         no: order,
         order,
-        x: 0,
-        y: 0,
+        x: posX,
+        y: posY,
         person: "비어있음",
         personUid: "",
         personEmail: "",
@@ -1046,8 +1051,8 @@ async function addGlobalSeatCore({ label = "", eventId = "", boxId = "", clearFo
         label: lid,
         no: order,
         order,
-        x: 0,
-        y: 0,
+        x: posX,
+        y: posY,
         person: "비어있음",
         personUid: "",
         personEmail: "",

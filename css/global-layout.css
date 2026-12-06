@@ -4498,3 +4498,160 @@ body.gl-tv-open .gl-tv-fab {
     font-size: 12px;
   }
 }
+
+/* ── Seat 배치 칸 (js/global-layout/seat-place-grid.js) ── */
+.layout-canvas-zoom-btn.layout-canvas-place-btn {
+  min-width: auto;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.layout-canvas-zoom-btn.layout-canvas-place-btn[hidden] {
+  display: none;
+}
+
+.layout-canvas-zoom-btn.layout-canvas-place-btn.is-active {
+  border-color: rgba(61, 219, 196, 0.7);
+  background: rgba(61, 219, 196, 0.18);
+  color: #e8fbf8;
+}
+
+.pc-canvas .gl-place-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+}
+
+.pc-canvas .gl-place-cell {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0;
+}
+
+/* 칸 테두리는 안쪽에 그려 이웃 칸과 겹치지 않게 */
+.pc-canvas .gl-place-cell::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px dashed rgba(160, 180, 215, 0.28);
+  border-radius: 8px;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.pc-canvas .gl-place-cell[data-place-x] {
+  cursor: copy;
+}
+
+.pc-canvas .gl-place-cell[data-place-x]:hover::after {
+  border-color: rgba(61, 219, 196, 0.85);
+  border-style: dashed;
+  background: rgba(61, 219, 196, 0.1);
+}
+
+.pc-canvas .gl-place-cell[data-place-x]:hover::before {
+  content: "+";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(61, 219, 196, 0.9);
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.pc-canvas .gl-place-cell.is-picked::after {
+  border: 2px solid #3ddbc4;
+  background: rgba(61, 219, 196, 0.16);
+}
+
+/* Seat 과 겹치는 칸 — 쓸 수 없음 */
+.pc-canvas .gl-place-cell.is-taken::after {
+  border-color: transparent;
+}
+
+/* 배치 모드에서는 Seat 이 칸 위에 그대로 보이고, 화면 이동 커서 대신 칸 커서 */
+body.gl-seat-place-mode .layout-canvas-viewport {
+  cursor: default;
+}
+
+/* 칸 클릭 → 새 Seat 입력 창 */
+.gl-place-pop {
+  position: fixed;
+  z-index: 10060;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 220px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: #11161f;
+  color: #eef3ff;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+
+.gl-place-pop__head {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.gl-place-pop__field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gl-place-pop__field span {
+  color: #ffd43b;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.gl-place-pop__field input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.gl-place-pop__field input:focus {
+  outline: none;
+  border-color: #3ddbc4;
+}
+
+.gl-place-pop__meta {
+  overflow: hidden;
+  color: #8c97ab;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gl-place-pop__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.gl-place-pop__actions .pill-inline {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* 배치 모드에서는 캔버스 배경 격자선을 지워 점선 칸만 보이게 */
+body.gl-seat-place-mode .layout-canvas-viewport .pc-canvas {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.015));
+}

@@ -1,5 +1,6 @@
 import { GL } from "./state.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
+import { handleSeatPlaceCellTap, toggleSeatPlaceMode, isSeatPlaceMode } from "./seat-place-grid.js";
 
 const CANVAS_ZOOM_MIN = 0.35;
 const CANVAS_ZOOM_MAX = 1.85;
@@ -61,7 +62,9 @@ export function initGlobalLayoutZoomBarDom() {
   const bar = GL.canvasZoomBar || document.getElementById("canvasZoomBar");
   if (!bar) return;
   const needsMarkup =
-    !bar.querySelector("[data-zoom-label]") || !bar.querySelector("[data-align-row]");
+    !bar.querySelector("[data-zoom-label]") ||
+    !bar.querySelector("[data-align-row]") ||
+    !bar.querySelector("[data-place-toggle]");
   if (needsMarkup) {
     bar.innerHTML = zoomBarHtml();
     delete bar.dataset.zoomButtonsBound;
@@ -70,6 +73,7 @@ export function initGlobalLayoutZoomBarDom() {
 
 export function zoomBarHtml() {
   return `
+      <button type="button" class="layout-canvas-zoom-btn layout-canvas-place-btn" data-place-toggle aria-pressed="false" title="캔버스에 점선 칸을 깔고, 빈 칸을 눌러 그 자리에 Seat 을 만듭니다 (Esc 로 끄기)" hidden>Seat 배치</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-align-btn" data-align-row title="선택 Seat 2개 이상 · 같은 높이(가로 한 줄). ⌘/Ctrl+클릭으로 다중 선택">가로 정렬</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-align-btn" data-align-col title="선택 Seat 2개 이상 · 같은 좌우(세로 한 줄). ⌘/Ctrl+클릭으로 다중 선택">세로 정렬</button>
       <button type="button" class="layout-canvas-zoom-btn" data-zoom-out aria-label="축소">−</button>
@@ -88,6 +92,12 @@ export function refreshGlobalLayoutAlignButtonState() {
     if (!btn) continue;
     btn.disabled = !ok;
     btn.setAttribute("aria-disabled", ok ? "false" : "true");
+  }
+  const placeBtn = bar.querySelector("[data-place-toggle]");
+  if (placeBtn) {
+    placeBtn.hidden = !canManageGlobalLayoutOps();
+    placeBtn.classList.toggle("is-active", isSeatPlaceMode());
+    placeBtn.setAttribute("aria-pressed", isSeatPlaceMode() ? "true" : "false");
   }
 }
 
@@ -178,6 +188,11 @@ function endGlobalLayoutPanSession(ev) {
   s.viewport.classList.remove("is-panning");
   layoutPanSession = null;
   saveCanvasViewToStorage();
+  // Seat 배치 모드: 드래그 없이 빈 칸을 눌렀으면 그 칸에 Seat 만들기
+  if (isSeatPlaceMode() && s.startTarget && ev && typeof ev.clientX === "number") {
+    const moved = Math.hypot(ev.clientX - s.sx, ev.clientY - s.sy);
+    if (moved < 6) handleSeatPlaceCellTap(s.startTarget);
+  }
 }
 
 function ensureGlobalPanListeners() {
@@ -241,6 +256,11 @@ export function wireGlobalLayoutZoomBarOnce() {
     GL.canvasZoom = 1;
     applyGlobalLayoutCanvasTransform(getGlobalLayoutCanvasEl());
     saveCanvasViewToStorage();
+  });
+
+  bar.querySelector("[data-place-toggle]")?.addEventListener("click", () => {
+    if (!canManageGlobalLayoutOps()) return;
+    toggleSeatPlaceMode();
   });
 
   bar.querySelector("[data-align-row]")?.addEventListener("click", async () => {
@@ -315,7 +335,8 @@ export function wireGlobalLayoutCanvasViewport(viewport, canvas) {
         sy: e.clientY,
         ox: GL.canvasPanX,
         oy: GL.canvasPanY,
-        pointerId: e.pointerId
+        pointerId: e.pointerId,
+        startTarget: e.target
       };
       viewport.classList.add("is-panning");
       try {

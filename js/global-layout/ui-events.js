@@ -1,5 +1,6 @@
 import { GL } from "./state.js";
 import { showToast } from "../shared/toast.js";
+import { setSeatPlaceMode } from "./seat-place-grid.js";
 import { bindWaitingDragDrop } from "./waiting-drag-drop.js";
 import { openRotationSuggestModal, openWorkSummaryModal } from "./ops-insights.js";
 import { openTvMode } from "./tv-mode.js";
@@ -213,6 +214,12 @@ export function bindGlobalLayoutEventHandlers() {
     if (!canManageGlobalLayoutOps()) return;
 
     if (e.target.closest("#addSeatToolbarBtn")) {
+      // PC 캔버스: 바로 왼쪽 위(0,0)에 만들지 않고 Seat 배치 칸을 켜서 놓을 자리를 고르게 한다
+      if (!layoutIsMobile() && GL.app?.querySelector(".pc-canvas .canvas-inner")) {
+        setSeatPlaceMode(true);
+        showToast("점선 칸을 눌러 Seat 을 놓을 자리를 고르세요. (Esc 로 끄기)");
+        return;
+      }
       try {
         await addGlobalSeat();
         renderSeatPanel();
