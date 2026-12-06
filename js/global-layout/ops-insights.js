@@ -26,6 +26,7 @@ import { stagePendingSeatAssignment } from "./pending-seat-assignments.js";
 import { getRemoteStagedForSeat, getRemoteStagedForWaiting } from "./remote-staged-seats.js";
 import { seatAlertKind } from "../shared/seat-alert.js";
 import { renderSeats, renderWaiting } from "./panel-ui.js";
+import { planChainForStaging, describeChainPlan, findActiveChainForSeat } from "./rotation-chain.js";
 import { showToast } from "../shared/toast.js";
 import { seatHistoryReasonLabel } from "./seat-history.js";
 
@@ -152,25 +153,58 @@ export function computeRotationSuggestions(nowMs = Date.now(), { fill = true, sw
     return true;
   });
 
-  const empty = usable
+  // 로테이션 체인: 체인 안 Seat 은 시작 Seat(▶)에 한 명 넣어 밀어내기로 돌린다.
+  // 시작 Seat 계획이 서면 그 계획에 밀려 움직이는 Seat 들은 따로 추천하지 않는다.
+  const seatedMsOf = (s) => nowMs - (getGlobalSeatSeatedAtMs(s) || nowMs);
+  const chainHeads = [];
+  const chainCovered = new Set();
+  for (const s of usable) {
+    if (isEmptyPerson(String(s?.person || "").trim())) continue;
+    const sid = String(s.seatId || "").trim();
+    if (findActiveChainForSeat(sid)?.index !== 0) continue; // 시작 Seat(▶)만
+    const plan = planChainForStaging(sid);
+    if (!plan) continue;
+    const moved = plan.moves.map((m) => m.seat);
+    moved.forEach((m) => chainCovered.add(String(m?.seatId || "").trim()));
+    // 오래된 순 정렬 기준: 체인에서 이번에 움직이는 사람 중 가장 오래 앉은 시간
+    const seatedMs = Math.max(
+      seatedMsOf(s),
+      ...moved.filter((m) => !isEmptyPerson(String(m?.person || "").trim())).map(seatedMsOf)
+    );
+    chainHeads.push({ s, plan, seatedMs, fills: !plan.rest });
+  }
+  const chainHeadIds = new Set(chainHeads.map((x) => String(x.s.seatId || "").trim()));
+  const plainUsable = usable.filter((s) => {
+    const sid = String(s.seatId || "").trim();
+    return !chainCovered.has(sid) && !chainHeadIds.has(sid);
+  });
+
+  const emptySeats = plainUsable
     .filter((s) => isEmptyPerson(String(s?.person || "").trim()))
     .sort((a, b) => String(a.label ?? a.no ?? "").localeCompare(String(b.label ?? b.no ?? ""), "ko", { numeric: true }));
-  const longSeated = usable
-    .filter((s) => !isEmptyPerson(String(s?.person || "").trim()))
-    .map((s) => ({ s, seatedMs: nowMs - (getGlobalSeatSeatedAtMs(s) || nowMs) }))
-    .sort((a, b) => b.seatedMs - a.seatedMs);
+  // 빈 Seat 채우기: 일반 빈 Seat + 체인 안 빈 Seat 을 시작 Seat 밀어내기로 채우는 것(휴식자 없음)
+  const empty = [
+    ...emptySeats.map((s) => ({ s, seatedMs: 0, plan: null })),
+    ...chainHeads.filter((x) => x.fills).sort((a, b) => b.seatedMs - a.seatedMs)
+  ];
+  const longSeated = [
+    ...plainUsable
+      .filter((s) => !isEmptyPerson(String(s?.person || "").trim()))
+      .map((s) => ({ s, seatedMs: seatedMsOf(s), plan: null })),
+    ...chainHeads.filter((x) => !x.fills)
+  ].sort((a, b) => b.seatedMs - a.seatedMs);
 
   const out = [];
   let wi = 0;
-  for (const s of fill ? empty : []) {
+  for (const { s, seatedMs, plan } of fill ? empty : []) {
     if (wi >= waiting.length) break;
     const w = waiting[wi++];
-    out.push({ seat: s, waiting: w, kind: "fill", seatedMs: 0, waitMs: nowMs - getWaitingDisplayStartMs(w) });
+    out.push({ seat: s, waiting: w, kind: "fill", seatedMs, plan, waitMs: nowMs - getWaitingDisplayStartMs(w) });
   }
-  for (const { s, seatedMs } of swap ? longSeated : []) {
+  for (const { s, seatedMs, plan } of swap ? longSeated : []) {
     if (wi >= waiting.length) break;
     const w = waiting[wi++];
-    out.push({ seat: s, waiting: w, kind: "swap", seatedMs, waitMs: nowMs - getWaitingDisplayStartMs(w) });
+    out.push({ seat: s, waiting: w, kind: "swap", seatedMs, plan, waitMs: nowMs - getWaitingDisplayStartMs(w) });
   }
   return { suggestions: out, waitingCount: waiting.length, longSeatedCount: longSeated.length, emptyCount: empty.length };
 }
@@ -202,7 +236,7 @@ function rotationBodyHtml() {
       const s = x.seat;
       const cur = String(s.person || "").trim();
       const left =
-        x.kind === "fill"
+        x.kind === "fill" && !x.plan
           ? `<span class="gl-rot-seat">${escapeHtml(seatLabel(s))}</span><span class="gl-rot-cur is-empty">빈 자리</span>`
           : `<span class="gl-rot-seat">${escapeHtml(seatLabel(s))}</span><span class="gl-rot-cur">${escapeHtml(cur)}</span><span class="gl-rot-time ${x.seatedMs >= 60 * MIN ? "is-long" : ""}">${escapeHtml(fmtShort(x.seatedMs))}</span>`;
       return `
@@ -211,12 +245,17 @@ function rotationBodyHtml() {
           <span class="gl-rot-left">${left}</span>
           <span class="gl-rot-arrow" aria-hidden="true">→</span>
           <span class="gl-rot-right"><span class="gl-rot-next">${escapeHtml(String(x.waiting.name || x.waiting.uid || "-"))}</span><span class="gl-rot-wait">대기 ${escapeHtml(fmtShort(x.waitMs))}</span></span>
+          ${
+            x.plan
+              ? `<span class="gl-rot-chain"><span class="gl-rot-chain__tag">▶ 로테이션${x.plan.chainName ? ` · ${escapeHtml(x.plan.chainName)}` : ""}</span>${escapeHtml(describeChainPlan(x.plan))}</span>`
+              : ""
+          }
         </label>`;
     })
     .join("");
   const how =
     rotFilter.fill && rotFilter.swap
-      ? "빈 Seat 먼저, 그다음 오래 앉은 순으로"
+      ? "빈 Seat 먼저, 그다음 오래 앉은 순으로 (로테이션 체인은 ▶ 시작 Seat 으로)"
       : rotFilter.fill
         ? "빈 Seat 에"
         : "오래 앉은 순으로";

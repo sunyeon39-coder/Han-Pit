@@ -2876,6 +2876,23 @@ body.page-global-layout .pc-panel .wait-search-row .wait-tool-btn {
   font-size: 14px;
 }
 
+/* 교대 추천 — 로테이션 체인 시작 Seat 줄 */
+.gl-rot-chain {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  color: #9aa6bb;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.gl-rot-chain__tag {
+  color: #f5c451;
+  font-weight: 800;
+}
+
 /* 교대 추천 — 추천 종류 필터 */
 .gl-rot-filter {
   display: flex;
