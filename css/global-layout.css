@@ -2922,6 +2922,17 @@ body.page-global-layout .pc-panel .wait-search-row .wait-tool-btn {
   color: #e8fbf8;
 }
 
+.gl-rot-filter__opt--rotation:has(input:checked) {
+  border-color: rgba(245, 196, 81, 0.6);
+  background: rgba(245, 196, 81, 0.1);
+  color: #fff3d1;
+}
+
+.gl-rot-filter__opt.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .gl-rot-filter__opt input {
   width: 16px;
   height: 16px;
