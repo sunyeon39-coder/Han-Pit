@@ -18,7 +18,6 @@ import { runFirestoreTransactionWithRetry } from "../shared/firestore-transactio
 import {
   applyWaitingBlockLocal,
   applyWaitingBlockToWaitingArray,
-  getCurrentTournamentWaiting,
   replaceGlobalWaitingLocal,
   resolveWaitingEntryById,
   setPendingWaitingBlock

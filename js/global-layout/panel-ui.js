@@ -44,7 +44,7 @@ import {
   waitingRowPickClass,
   getWaitingRowPickState
 } from "./waiting-picks.js";
-import { updateTabUi, updateGlobalMetaToolbar } from "./toolbar.js";
+import { updateGlobalMetaToolbar } from "./toolbar.js";
 import {
   applyGlobalLayoutCanvasTransform,
   wireGlobalLayoutCanvasViewport,

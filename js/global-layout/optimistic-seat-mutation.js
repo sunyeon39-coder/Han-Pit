@@ -5,7 +5,7 @@ import { updateGlobalLayoutWaitingMeta, updateGlobalLayoutMetaCounts } from "./m
 import { layoutIsMobile } from "../layout/layout-main-route-env.js";
 import { renderSeats, refreshGlobalLayoutPcOpsPanel, invalidateWaitingPanelFingerprint } from "./panel-ui.js";
 import { renderGlobalLayoutMobile } from "./mobile-panel-render.js";
-import { getCurrentTournamentWaiting } from "./waiting.js";
+
 import { isEmptyPerson } from "./utils.js";
 import {
   rebuildWaitingAfterSeatToWait,

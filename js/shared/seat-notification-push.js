@@ -70,7 +70,6 @@ export function seatAssignedNotificationMergeExtras() {
  * 동일 문서의 이전 미확인 배치는 새 createdAt·좌석으로 대체됩니다.
  */
 export function buildSeatAssignedNotificationWrite(uid, fields = {}) {
-  const u = String(uid || "").trim();
   const now = Number(fields.createdAt) || Date.now();
   return {
     type: "seat_assigned",

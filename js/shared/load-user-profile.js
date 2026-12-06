@@ -1,21 +1,13 @@
 import { db } from "../firebase.js";
 import {
-  collection,
   doc,
   getDoc,
-  getDocFromServer,
-  getDocs,
-  getDocsFromServer,
-  query,
-  where,
-  limit
+  getDocFromServer
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import {
   hasAnyDirectEventAllow,
   isSystemAdminEmail,
-  mergeAllowedEventsMaps,
   normalizeUserProfile,
-  opsAllowedEventsFromProfile,
   sanitizeAllowedEvents
 } from "./auth-helpers.js";
 import { readLoginProfileCache, isLoginProfileCacheFresh } from "./login-profile-cache.js";
@@ -77,51 +69,6 @@ async function readUserDocSnap(uid, options = {}) {
     return runFirestoreReadWithRetry(readOnce, { maxAttempts: 2 });
   }
   return readOnce();
-}
-
-async function readUsersByEmailVariant(variant, options = {}) {
-  const forceServer = options.forceServer === true;
-  const preferCacheFirst = !forceServer && options.preferCacheFirst !== false;
-  const q = query(collection(db, "users"), where("email", "==", variant), limit(12));
-
-  const readOnce = async () => {
-    if (forceServer) {
-      try {
-        return await getDocsFromServer(q);
-      } catch (err) {
-        noteFirestoreQuotaExceeded(err);
-        return await getDocs(q);
-      }
-    }
-    if (preferCacheFirst) {
-      const cached = await getDocs(q);
-      if (!cached.empty) return cached;
-      if (isFirestoreQuotaCoolingDown()) return cached;
-      try {
-        return await getDocsFromServer(q);
-      } catch (err) {
-        noteFirestoreQuotaExceeded(err);
-        return cached;
-      }
-    }
-    try {
-      return await getDocsFromServer(q);
-    } catch (err) {
-      noteFirestoreQuotaExceeded(err);
-      return await getDocs(q);
-    }
-  };
-
-  if (forceServer) {
-    return runFirestoreReadWithRetry(readOnce, { maxAttempts: 2 });
-  }
-  return readOnce();
-}
-
-function emailQueryVariants(email = "") {
-  const raw = String(email || "").trim();
-  const lower = raw.toLowerCase();
-  return [...new Set([raw, lower].filter(Boolean))];
 }
 
 /** 같은 이메일 users 문서가 여러 uid 로 있어도 **현재 uid 문서** allowedEvents 만 사용 */

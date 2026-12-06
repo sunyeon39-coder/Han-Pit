@@ -67,7 +67,7 @@ import {
 } from "./waiting-picks.js";
 import { refreshGlobalLayoutAlignButtonState } from "./canvas-viewport.js";
 import { releaseStuckGlobalLayoutMutationFlags } from "./layout-mutation-guard.js";
-import { fmtElapsed, isEmptyPerson, timerClass } from "./utils.js";
+import { isEmptyPerson } from "./utils.js";
 import { getGlobalRedoCount, getGlobalUndoCount } from "./undo-stack.js";
 
 const GLOBAL_SEAT_DOUBLE_ACTIVATE_MS = 350;

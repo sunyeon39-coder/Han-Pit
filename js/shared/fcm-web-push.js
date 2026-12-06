@@ -115,10 +115,6 @@ function notifyIconUrl() {
   }
 }
 
-function sleep(ms = 0) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 /** layout·hub·index 공통 — SW 경유 OS 알림 (백그라운드·숨김 탭 포함) */
 export async function showSeatAssignedOsNotification({
   title = "Han Pit",

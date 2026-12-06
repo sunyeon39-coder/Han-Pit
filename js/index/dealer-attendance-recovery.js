@@ -1,5 +1,5 @@
 import { db } from "../firebase.js";
-import { doc, getDoc, getDocs, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getDocs, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { runFirestoreTransactionWithRetry } from "../shared/firestore-transaction-retry.js";
 import { runSerializedGlobalWaitingWrite } from "../global-layout/global-waiting-write-lock.js";
 

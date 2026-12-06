@@ -121,7 +121,6 @@ function vibrate(pattern) {
   }
 }
 
-
 function stopAlerting() {
   if (soundTimer) clearInterval(soundTimer);
   soundTimer = null;

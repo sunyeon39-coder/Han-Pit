@@ -1,6 +1,6 @@
 import { GL } from "./state.js";
 import { layoutIsMobile } from "../layout/layout-main-route-env.js";
-import { updateGlobalLayoutMetaCounts, updateGlobalLayoutWaitingMeta } from "./meta-ui.js";
+import { updateGlobalLayoutMetaCounts } from "./meta-ui.js";
 import { renderSeats, renderSeatPanel, renderWaiting } from "./panel-ui.js";
 import { renderGlobalLayoutMobile } from "./mobile-panel-render.js";
 

@@ -13,7 +13,6 @@ import {
   isStaleSeatNotification,
   isSeatNotificationPastSettleWindow,
   seatNotificationDelayMs,
-  seatNotificationKey,
   SEAT_SWAP_SETTLE_MS
 } from "../shared/seat-notification-push.js";
 import { db, getMessagingSafe } from "../firebase.js";

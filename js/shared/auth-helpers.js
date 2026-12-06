@@ -47,7 +47,6 @@ export function hasPersistedDirectOpsAllow(profile = {}) {
 
 /** 직접 허용 유저 Firestore 동기화용 — role·allowedEvents·opsTournamentIds */
 export function buildDirectOpsPersistPatch(profile = {}, email = "") {
-  const mail = String(email || profile?.email || "").trim();
   const allowed = sanitizeAllowedEvents(profile?.allowedEvents);
   if (!hasAnyDirectEventAllow(allowed)) return null;
 

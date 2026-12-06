@@ -649,7 +649,6 @@ async function handleWorkSummarySessionPickerClick(e) {
   const field = String(btn.getAttribute("data-session-picker") || "").trim();
   if (field !== "start" && field !== "end") return;
 
-  const isOpen = row.dataset.open === "1";
   const previousStartMs = Number(row.dataset.prevStart || 0);
   const previousEndMs = Number(row.dataset.prevEnd || 0);
   const now = getNowMs();

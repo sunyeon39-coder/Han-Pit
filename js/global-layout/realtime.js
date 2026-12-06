@@ -3,8 +3,6 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDoc,
-  getDocFromServer,
   getDocs,
   getDocsFromServer,
   onSnapshot,
@@ -29,7 +27,7 @@ import {
 import { GL } from "./state.js";
 import { updateGlobalLayoutWaitingMeta } from "./meta-ui.js";
 import { applyOperatorPicksFromDoc } from "./waiting-picks.js";
-import { getAttendanceRef, isEmptyPerson, dedupeGlobalSeats, normalizeGlobalSeatFromFirestore, parseGlobalSeatDocIdParts, getGlobalSeatRowKey, getGlobalSeatSeatedAtMs } from "./utils.js";
+import { getAttendanceRef, isEmptyPerson, dedupeGlobalSeats, normalizeGlobalSeatFromFirestore, getGlobalSeatSeatedAtMs } from "./utils.js";
 import { rebuildWaitingAfterSeatToWait, waitingRowMatchesPerson } from "./fs-waiting-merge.js";
 import {
   bumpGlobalLayoutDataRevision,

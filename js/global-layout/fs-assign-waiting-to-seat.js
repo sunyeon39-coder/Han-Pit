@@ -1,3 +1,4 @@
+import "./panel-ui.js";
 import {
   buildSeatAssignedNotificationWrite,
   buildSeatAssignedTargetUrl,
@@ -8,7 +9,6 @@ import { runFirestoreTransactionWithRetry } from "../shared/firestore-transactio
 import { auth, db } from "../firebase.js";
 import {
   doc,
-  setDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { GL } from "./state.js";
@@ -28,8 +28,8 @@ import {
   isPersonSeatedInGlobalSeats,
   waitingRowBelongsToTournament
 } from "../shared/tournament-waiting-queue.js";
-import { getCurrentTournamentWaiting, resolveSelectedWaitingForAssign } from "./waiting.js";
-import { renderWaiting } from "./panel-ui.js";
+import { resolveSelectedWaitingForAssign } from "./waiting.js";
+
 import {
   hasGlobalSeatForEventBox,
   scheduleEnsureLayoutEventShellDebounced,

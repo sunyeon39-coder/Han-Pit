@@ -1,25 +1,26 @@
 import { bindMyDealerCallWatch } from "../shared/dealer-call.js";
 import { auth, db } from "../firebase.js";
 
+import "./dealer-attendance-roster.js";
 import {
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 import {
   doc,
-  getDoc,
   setDoc
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
-import { isAdminEmail } from "../app_config.js";
+import "../app_config.js";
 import { resolveStoredUserRole } from "../shared/auth-helpers.js";
 import { canShowTournamentOpsUi } from "../shared/tournament-ops-access.js";
 import { normalizeAndPersistUserRole } from "../login/user-sync.js";
-import { isAppDebugEnabled } from "../shared/app-debug.js";
+
+import "../shared/app-debug.js";
 import { isSameAuthSession } from "../shared/auth-session-guard.js";
 import { openModal, closeModal, escapeHtml } from "../shared/dom-utils.js";
 import { openDatetimeScrollPicker } from "../shared/datetime-scroll-picker.js";
-import { getTournamentId, resolveRelativePage, sleep } from "./core-utils.js";
+import { getTournamentId, resolveRelativePage } from "./core-utils.js";
 import {
   buildEventInstanceDocId,
   normalizeEventCardDate
@@ -45,7 +46,6 @@ import {
   bindMySeatAssignment
 } from "./event-cards.js";
 import { refreshIndexEventsNow, seedIndexEventsFromSessionCache } from "./event-cards-loaders.js";
-import { loadTournamentDealerRosterOnce } from "./dealer-attendance-roster.js";
 
 import {
   loadDealerAttendanceOnce,
@@ -59,9 +59,7 @@ import {
   setupWorkSummaryEvents,
   handleShowWorkSummaryClick,
   openAdminWorkSummaryModal,
-  bindAttendanceLogsRealtime,
   joinSharedWaitingOnCheckIn,
-  removeFromSharedWaitingOnCheckOut,
   updateMyAttendanceStatus,
   forceSelfCheckedOut,
   forceAdminCheckedOut,
@@ -109,7 +107,6 @@ import {
 import { prefetchPageOnce } from "../shared/page-prefetch.js";
 import {
   bindMyUserProfileRealtime,
-  disposeMyUserProfileRealtime,
   seedMyUserProfileCache
 } from "../shared/bind-my-user-profile-realtime.js";
 import { disposeIndexRealtimeWatches } from "./index-realtime-dispose.js";

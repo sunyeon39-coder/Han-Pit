@@ -16,7 +16,6 @@ import { isAdminEmail } from "../app_config.js";
 import {
   hasAnyDirectEventAllow,
   hasDirectEventAllowFor,
-  normalizeUserProfile,
   resolveDirectOpsRole,
   sanitizeAllowedEvents
 } from "../shared/auth-helpers.js";

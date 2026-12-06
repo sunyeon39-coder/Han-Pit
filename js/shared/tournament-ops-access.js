@@ -1,6 +1,5 @@
 import {
   canUseTournamentOps,
-  hasDirectEventAllowForTournament,
   hasPersistedDirectOpsAllow,
   isSystemAdminEmail,
   normalizeUserProfile,

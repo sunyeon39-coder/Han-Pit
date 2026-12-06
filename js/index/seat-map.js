@@ -7,9 +7,9 @@ import {
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
-import { openModal, closeModal, escapeHtml } from "../shared/dom-utils.js";
+import { openModal, closeModal } from "../shared/dom-utils.js";
 import { getStableEventBoxPaletteClass } from "../global-layout/event-box-palette.js";
-import { IX, refreshIndexDomRefs } from "./state.js";
+import { IX } from "./state.js";
 import { getTournamentId } from "./core-utils.js";
 
 /* ===============================
@@ -66,22 +66,6 @@ function focusSeatMapViewportTopLeft(scrollEl) {
   if (!scrollEl) return;
   scrollEl.scrollLeft = 0;
   scrollEl.scrollTop = 0;
-}
-
-/** 로딩 문구로 scroll 을 통째로 바꾸면 canvas 가 사라져 렌더가 막힙니다. */
-function ensureSeatMapDom() {
-  refreshIndexDomRefs();
-  if (!IX.seatMapScroll) return false;
-  const canvas = IX.seatMapCanvas;
-  if (!canvas || !IX.seatMapScroll.contains(canvas)) {
-    IX.seatMapScroll.innerHTML = '<div id="seatMapCanvas" class="seat-map-canvas"></div>';
-    IX.seatMapCanvas = document.getElementById("seatMapCanvas");
-  }
-  return !!IX.seatMapCanvas;
-}
-
-function setSeatMapLoading(_active, _message = "") {
-  /* 배치도는 모달을 즉시 열고 백그라운드에서 로드 */
 }
 
 function isSeatMapMultiSelectPointer(e) {

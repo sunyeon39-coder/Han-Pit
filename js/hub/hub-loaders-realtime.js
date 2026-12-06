@@ -2,8 +2,6 @@ import { db } from "../firebase.js";
 import {
   collection,
   getDocs,
-  getDoc,
-  getDocFromServer,
   getDocsFromServer,
   doc,
   onSnapshot,
@@ -636,20 +634,6 @@ async function loadAllUsersImpl(options = {}) {
 
 export async function refreshHubUsersFromServer() {
   return refreshUsersFromServer();
-}
-
-async function readUserProfileSnap(uid) {
-  const userRef = doc(db, "users", uid);
-  try {
-    return await getDocFromServer(userRef);
-  } catch {
-    return await getDoc(userRef);
-  }
-}
-
-function profileFromUserSnap(snap, email = "") {
-  if (!snap?.exists()) return null;
-  return normalizeUserProfile(snap.data() || {}, email);
 }
 
 export async function loadUserProfile(uid, email = "") {

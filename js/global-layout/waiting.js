@@ -12,25 +12,12 @@ import {
   waitingPersonIdentityKey,
   personIdentityMatches
 } from "../shared/tournament-waiting-queue.js";
-import { fmtElapsed, isEmptyPerson, makeUid, timerClass, toMillis } from "./utils.js";
+import { fmtElapsed, makeUid, timerClass, toMillis } from "./utils.js";
 import { bumpGlobalLayoutDataRevision } from "./realtime-ui.js";
 
 function toPositiveMs(v) {
   const ms = toMillis(v);
   return Number.isFinite(ms) && ms > 0 ? Math.floor(ms) : 0;
-}
-
-function isSameWaitingPerson(a = {}, b = {}) {
-  const aUid = String(a?.uid || "").trim();
-  const bUid = String(b?.uid || "").trim();
-  const aEmail = String(a?.email || "").trim().toLowerCase();
-  const bEmail = String(b?.email || "").trim().toLowerCase();
-  const aName = String(a?.name || a?.nickname || "").trim();
-  const bName = String(b?.name || b?.nickname || "").trim();
-  if (aUid && bUid && aUid === bUid) return true;
-  if (aEmail && bEmail && aEmail === bEmail) return true;
-  if (!aUid && !aEmail && aName && bName === aName) return true;
-  return false;
 }
 
 function findGlobalWaitingForPerson(raw = {}, tournamentId = "") {

@@ -7,7 +7,6 @@ import { normalizeUserProfile } from "../shared/auth-helpers.js";
 import { ensureUserDoc, scheduleBackgroundUserProfileSync } from "../login/user-sync.js";
 import {
   readLoginProfileCache,
-  isLoginProfileCacheFresh,
   writeLoginProfileCache
 } from "../shared/login-profile-cache.js";
 import { getIsAdminUser } from "./hub-helpers.js";
@@ -20,7 +19,7 @@ import { armFirestoreStallWatchdog, showFirestoreStallBanner } from "../shared/f
 
 import { initHubRefs, hubRefs } from "./hub-dom-refs.js";
 import { hubState } from "./hub-state.js";
-import { sortTournaments } from "./hub-helpers.js";
+
 import { applyHubOpsChrome } from "./hub-ops-chrome.js";
 import {
   populateTournamentSelect,
@@ -51,7 +50,6 @@ import {
   loadTournaments,
   refreshHubTournamentsNow,
   loadUserProfile,
-  resyncHubAccessFromServer,
   healNonAdminUsersToBasic,
   seedHubTournamentsFromSessionCache,
   seedHubUsersFromSessionCache,

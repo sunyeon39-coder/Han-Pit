@@ -21,8 +21,6 @@ import { loadDealerAttendanceOnce } from "./dealer-attendance-load-once.js";
 import { loadTournamentDealerRosterOnce } from "./dealer-attendance-roster.js";
 import {
   readGlobalSeatsBootCache,
-  readGlobalSeatsCache,
-  readGlobalSeatsLegacyCache,
   readIndexGlobalWaitingCache,
   writeIndexGlobalWaitingCache,
   writeGlobalSeatsCache

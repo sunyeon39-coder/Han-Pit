@@ -1,37 +1,4 @@
 /**
- * Safari / Chrome 등에서 홈 화면(바로가기) 추가 방법 안내 — 한국어 + English
- * 이미 standalone PWA 로 열려 있거나 사용자가 숨긴 경우에는 표시하지 않습니다.
+ * 홈 화면(바로가기) 추가 안내 — 현재는 표시하지 않는다(안내 UI 꺼 둠).
+ * HTML 에서 이 파일을 불러오므로 모듈 자체는 남겨 둔다. 다시 켜려면 git 이력의 이전 구현을 참고.
  */
-
-const LS_NEVER = "hanpit:addToHomeHint:v1";
-const SS_SESSION = "hanpit:addToHomeHint:v1:session";
-
-function isStandaloneDisplay() {
-  if (typeof window === "undefined") return true;
-  try {
-    if (window.matchMedia?.("(display-mode: standalone)")?.matches) return true;
-    if (window.matchMedia?.("(display-mode: fullscreen)")?.matches) return true;
-  } catch (_) {}
-  return typeof navigator !== "undefined" && navigator.standalone === true;
-}
-
-function shouldSkip() {
-  if (isStandaloneDisplay()) return true;
-  try {
-    if (localStorage.getItem(LS_NEVER) === "never") return true;
-    if (sessionStorage.getItem(SS_SESSION) === "1") return true;
-  } catch (_) {}
-  return false;
-}
-
-function removeHint(el) {
-  el?.remove();
-}
-
-function mountAddToHomeHint() {}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", mountAddToHomeHint, { once: true });
-} else {
-  mountAddToHomeHint();
-}

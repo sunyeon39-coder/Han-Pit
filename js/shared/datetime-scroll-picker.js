@@ -127,10 +127,6 @@ function getSelectedItem(col) {
   return best;
 }
 
-function getCenteredItem(col) {
-  return getSelectedItem(col);
-}
-
 function scrollItemToCenter(col, item) {
   if (!col || !item) return;
   const offset = item.offsetTop - (COL_H / 2 - ITEM_H / 2);

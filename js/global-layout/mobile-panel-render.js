@@ -215,11 +215,6 @@ function resolveDealerCurrentSeat(dealer = {}) {
   return getSeatConfirmHighlightState(toMillis(seat.seatedAt)).isRecent ? null : seat;
 }
 
-function resolveDealerCurrentSeatLabel(dealer = {}) {
-  const seat = resolveDealerCurrentSeat(dealer);
-  return seat ? seatCanvasDigitsOnly(seat.label, seat.no) : "";
-}
-
 /** resolveDealerNextSeat 이 돌려준 좌석의 반전(blink) 기준 시각 — 스왑이면 incomingAt, 아니면 seatedAt */
 function resolveNextSeatBlinkAtMs(nextSeat, dealer = {}) {
   if (!nextSeat) return 0;

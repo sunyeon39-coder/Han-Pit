@@ -4,9 +4,7 @@
 export function syncSeatBoxesInContainer(inner, seats, options) {
   const {
     getSeatId,
-    getPosition,
     buildBoxState,
-    escapeHtml,
     emptyMessage = "아직 생성된 전역 좌석이 없습니다."
   } = options;
 
