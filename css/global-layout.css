@@ -3013,7 +3013,7 @@ body.page-global-layout .pc-panel .wait-search-row .wait-tool-btn {
 .gl-rot-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
 .gl-rot-row {
@@ -3021,9 +3021,9 @@ body.page-global-layout .pc-panel .wait-search-row .wait-tool-btn {
   grid-template-columns: 16px 62px minmax(0, 1fr) 20px minmax(0, 1fr);
   align-items: center;
   column-gap: 12px;
-  row-gap: 4px;
-  min-height: 48px;
-  padding: 7px 12px;
+  row-gap: 2px;
+  min-height: 0;
+  padding: 4px 12px;
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.025);
@@ -3053,8 +3053,8 @@ body.page-global-layout .pc-panel .wait-search-row .wait-tool-btn {
   align-items: baseline;
   justify-content: center;
   gap: 3px;
-  padding: 4px 0;
-  border-radius: 7px;
+  padding: 2px 0;
+  border-radius: 6px;
   background: rgba(255, 212, 59, 0.12);
   color: #ffd43b;
   font-size: 15px;
@@ -3147,7 +3147,7 @@ body.page-global-layout .pc-panel .wait-search-row .wait-tool-btn {
   .gl-rot-row {
     grid-template-columns: 16px 52px minmax(0, 1fr) 16px minmax(0, 1fr);
     column-gap: 8px;
-    padding: 7px 10px;
+    padding: 4px 10px;
   }
 
   .gl-rot-out,
