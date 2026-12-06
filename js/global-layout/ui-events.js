@@ -1,6 +1,6 @@
 import { GL } from "./state.js";
 import { showToast } from "../shared/toast.js";
-import { setSeatPlaceMode } from "./seat-place-grid.js";
+import { setSeatPlaceMode, snapDroppedSeatPosition, renderSeatPlaceGrid } from "./seat-place-grid.js";
 import { bindWaitingDragDrop } from "./waiting-drag-drop.js";
 import { openRotationSuggestModal, openWorkSummaryModal } from "./ops-insights.js";
 import { openTvMode } from "./tv-mode.js";
@@ -950,16 +950,24 @@ export function bindGlobalLayoutEventHandlers() {
       }
       return;
     }
+    // 놓은 자리에서 가장 가까운 빈 칸에 붙여 저장 — Seat 은 항상 칸에 고정된다
+    const claimed = new Set();
+    const targets = current.seatIds
+      .map((sid) => {
+        const b = current.boxesById.get(sid);
+        if (!b) return null;
+        const left = Number.parseFloat(b.style.left || "0") || 0;
+        const top = Number.parseFloat(b.style.top || "0") || 0;
+        const pos = snapDroppedSeatPosition(left, top, current.seatIds, claimed);
+        b.style.left = `${pos.x}px`;
+        b.style.top = `${pos.y}px`;
+        return { sid, ...pos };
+      })
+      .filter(Boolean);
+    scheduleChainGroupsRender();
     try {
-      await Promise.all(
-        current.seatIds.map(async (sid) => {
-          const b = current.boxesById.get(sid);
-          if (!b) return;
-          const left = Number.parseFloat(b.style.left || "0") || 0;
-          const top = Number.parseFloat(b.style.top || "0") || 0;
-          await saveSeatPosition(sid, left, top);
-        })
-      );
+      await Promise.all(targets.map((t) => saveSeatPosition(t.sid, t.x, t.y)));
+      renderSeatPlaceGrid();
     } catch (err) {
       console.error("saveSeatPosition error:", err);
     }

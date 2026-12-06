@@ -3,7 +3,9 @@
  *
  * 「Seat 배치」를 켜면 캔버스 전체에 Seat 크기의 점선 칸이 깔리고, 빈 칸을 누르면 그 자리에
  * 새 Seat 을 만든다(예전엔 새 Seat 이 항상 왼쪽 위 (0,0)에 생겼다).
- * - 이미 있는 Seat 은 위치를 전혀 건드리지 않는다. Seat 과 겹치는 칸은 비활성으로 흐리게만 보인다.
+ * - 칸은 고정 격자(시작점·간격 일정). 「칸에 맞추기」로 기존 Seat 을 모두 칸에 넣고,
+ *   Seat 을 끌어 놓으면 가장 가까운 빈 칸에 붙는다(snapDroppedSeatPosition) — 항상 칸에 고정.
+ * - Seat 과 겹치는 칸은 비활성.
  * - 칸은 캔버스 레이어(.canvas-inner) 안에 그려서 화면 이동·확대와 함께 움직인다.
  * - 빈 영역 드래그(화면 이동)는 그대로 — 거의 움직이지 않은 클릭일 때만 칸 클릭으로 본다
  *   (canvas-viewport.js 의 이동 세션 끝에서 handleSeatPlaceCellTap 호출).
@@ -22,6 +24,10 @@ const FALLBACK_SEAT_W = 108;
 const FALLBACK_SEAT_H = 78;
 /** Seat 오른쪽·아래로 몇 칸 더 깔지 */
 const EXTRA_CELLS = 4;
+/** 격자 시작점과 칸 사이 간격(px, 캔버스 좌표) */
+const GRID_ORIGIN = 20;
+const GAP_X = 14;
+const GAP_Y = 8;
 
 let popEl = null;
 
@@ -93,76 +99,41 @@ function clusterCenters(values, tol) {
 }
 
 /**
- * 한 축의 칸 기준선 — 기존 Seat 열(줄) 위치는 그대로 쓰고,
- * 그 사이 빈 공간엔 칸 간격으로 들어갈 만큼 채우고, 바깥쪽은 화면 끝까지 늘린다.
- */
-function axisLines(centers, pitch, extent) {
-  const lines = [];
-  if (!centers.length) {
-    for (let p = CELL_INSET; p < extent; p += pitch) lines.push(p);
-    return lines;
-  }
-  let first = centers[0];
-  while (first - pitch >= CELL_INSET - 1) first -= pitch;
-  for (let p = first; p < centers[0] - 1; p += pitch) lines.push(Math.round(p));
-  for (let i = 0; i < centers.length; i += 1) {
-    const a = centers[i];
-    lines.push(a);
-    const b = centers[i + 1];
-    if (b === undefined) break;
-    const k = Math.floor((b - a) / pitch);
-    for (let j = 1; j < k; j += 1) lines.push(Math.round(a + (j * (b - a)) / k));
-  }
-  const last = centers[centers.length - 1];
-  for (let p = last + pitch; p < extent; p += pitch) lines.push(Math.round(p));
-  return lines;
-}
-
-/**
- * 열 간격 고르게 — 붙어 있는 열(간격 < Seat 너비 × 1.35) 사이는 모두 같은 간격,
- * 통로(그보다 넓은 간격)는 모두 같은 통로 폭으로. 가장 왼쪽 열은 그대로 둔다.
- * → { centers: 고른 위치, pitch: 붙은 열 간격 }
- */
-function evenColumns(centers, seatW) {
-  if (centers.length < 2) return { centers: [...centers], pitch: seatW + 22 };
-  const limit = seatW * 1.35;
-  const gaps = centers.slice(1).map((v, i) => v - centers[i]);
-  const near = gaps.filter((g) => g < limit);
-  const far = gaps.filter((g) => g >= limit);
-  const pitch = Math.round(median(near, seatW + 22));
-  const aisle = Math.round(median(far, pitch * 1.5));
-  const out = [centers[0]];
-  gaps.forEach((g) => out.push(out[out.length - 1] + (g < limit ? pitch : aisle)));
-  return { centers: out, pitch };
-}
-
-/**
- * 칸 기준선 — 지금 놓인 Seat 들의 열·줄에 맞춘다.
- * 열 = Seat x 를 Seat 너비 절반 이내끼리 묶은 위치, 줄 = y 를 높이 절반 이내끼리 묶은 위치.
- * 칸 간격 = 이웃 열(줄) 사이 거리 중 가까운 것들의 중앙값.
- * 그래서 묶음 사이 통로는 유지되고, 새 Seat 은 기존 줄·열에 나란히 놓인다.
+ * 고정 격자 — 칸 크기는 Seat 크기(4px 단위로 올림) + 간격, 시작점은 항상 (GRID_ORIGIN, GRID_ORIGIN).
+ * Seat 위치와 상관없이 늘 같은 칸이라, 한 번 칸에 맞춘 Seat 은 계속 칸에 고정된다.
  */
 function gridGeometry(rects, extentW = 0, extentH = 0) {
-  const seatW = Math.round(median(rects.map((r) => r.w), FALLBACK_SEAT_W));
-  const seatH = Math.round(median(rects.map((r) => r.h), FALLBACK_SEAT_H));
-  const xRaw = clusterCenters(rects.map((r) => r.x), seatW / 2);
-  const { centers: xs, pitch: pitchX } = evenColumns(xRaw, seatW);
-  const ys = clusterCenters(rects.map((r) => r.y), seatH / 2);
-  const gaps = (c, lo, hi) =>
-    c.slice(1).map((v, i) => v - c[i]).filter((g) => g >= lo && g < hi);
-  const pitchY = Math.round(median(gaps(ys, seatH, seatH * 1.6), seatH + 10));
+  // 4px 단위로 올림 — Seat 크기가 1~2px 흔들려도 칸이 바뀌지 않게
+  const seatW = Math.ceil(median(rects.map((r) => r.w), FALLBACK_SEAT_W) / 4) * 4;
+  const seatH = Math.ceil(median(rects.map((r) => r.h), FALLBACK_SEAT_H) / 4) * 4;
+  const pitchX = seatW + GAP_X;
+  const pitchY = seatH + GAP_Y;
   const maxRight = Math.max(0, ...rects.map((r) => r.x + r.w));
   const maxBottom = Math.max(0, ...rects.map((r) => r.y + r.h));
-  return {
-    seatW,
-    seatH,
-    xRaw,
-    xs,
-    pitchX,
-    pitchY,
-    xLines: axisLines(xs, pitchX, Math.max(extentW, maxRight + pitchX * EXTRA_CELLS)),
-    yLines: axisLines(ys, pitchY, Math.max(extentH, maxBottom + pitchY * EXTRA_CELLS))
-  };
+  const cols = Math.ceil((Math.max(extentW, maxRight + pitchX * EXTRA_CELLS) - GRID_ORIGIN) / pitchX);
+  const rows = Math.ceil((Math.max(extentH, maxBottom + pitchY * EXTRA_CELLS) - GRID_ORIGIN) / pitchY);
+  const xLines = Array.from({ length: Math.max(1, cols) }, (_, i) => GRID_ORIGIN + i * pitchX);
+  const yLines = Array.from({ length: Math.max(1, rows) }, (_, i) => GRID_ORIGIN + i * pitchY);
+  return { seatW, seatH, pitchX, pitchY, xLines, yLines };
+}
+
+/**
+ * 기존 Seat 열(줄) → 격자 열(줄) 번호. 붙어 있던 열은 바로 옆 칸, 통로였던 간격은
+ * 빈 칸으로(최소 1칸) 바꿔서 원래 배치 모양(묶음·통로)을 지킨다.
+ * → Map(원래 열 중심값 → 격자 번호)
+ */
+function axisIndexMap(values, seatSize, pitch) {
+  const centers = clusterCenters(values, seatSize / 2);
+  const map = new Map();
+  if (!centers.length) return { centers, map };
+  let idx = Math.max(0, Math.round((centers[0] - GRID_ORIGIN) / pitch));
+  map.set(centers[0], idx);
+  for (let i = 1; i < centers.length; i += 1) {
+    const gap = centers[i] - centers[i - 1];
+    idx += gap < seatSize * 1.35 ? 1 : Math.max(2, Math.round(gap / pitch));
+    map.set(centers[i], idx);
+  }
+  return { centers, map };
 }
 
 function overlaps(a, b) {
@@ -221,45 +192,71 @@ export function hasSnapBackup() {
  * → [{ id, x, y, fromX, fromY }]
  */
 function computeSnapPlan(rects) {
-  const { xLines, yLines, xRaw, xs } = gridGeometry(rects);
-  const nearest = (lines, v) => {
-    let best = 0;
-    for (let i = 1; i < lines.length; i += 1) if (Math.abs(lines[i] - v) < Math.abs(lines[best] - v)) best = i;
-    return best;
-  };
-  // 열은 "원래 어느 열이었는지"로 찾고 → 간격을 고른 그 열 위치로 보낸다
-  const columnOf = (x) => {
-    const k = nearest(xRaw, x);
-    const idx = xLines.indexOf(xs[k]);
-    return idx >= 0 ? idx : nearest(xLines, x);
-  };
+  const { seatW, seatH, pitchX, pitchY, xLines, yLines } = gridGeometry(rects);
+  const xs = axisIndexMap(rects.map((r) => r.x), seatW, pitchX);
+  const ys = axisIndexMap(rects.map((r) => r.y), seatH, pitchY);
+  const nearestCenter = (centers, v) =>
+    centers.reduce((best, c) => (Math.abs(c - v) < Math.abs(best - v) ? c : best), centers[0]);
   const used = new Set();
   const plan = [];
   const order = [...rects].sort((a, b) => a.y - b.y || a.x - b.x);
   for (const r of order) {
-    const c0 = columnOf(r.x);
-    const r0 = nearest(yLines, r.y);
-    let pick = null;
-    for (let rad = 0; rad <= 6 && !pick; rad += 1) {
-      const cands = [];
-      for (let dr = -rad; dr <= rad; dr += 1) {
-        for (let dc = -rad; dc <= rad; dc += 1) {
-          if (Math.max(Math.abs(dr), Math.abs(dc)) !== rad) continue;
-          const rr = r0 + dr;
-          const cc = c0 + dc;
-          if (rr < 0 || cc < 0 || rr >= yLines.length || cc >= xLines.length || used.has(`${rr},${cc}`)) continue;
-          // 같은 열(위아래)을 먼저, 그다음 가까운 순
-          cands.push({ rr, cc, score: Math.abs(dc) * 10 + Math.abs(dr) });
-        }
-      }
-      cands.sort((a, b) => a.score - b.score);
-      if (cands.length) pick = cands[0];
-    }
-    if (!pick) pick = { rr: r0, cc: c0 };
+    const c0 = xs.map.get(nearestCenter(xs.centers, r.x)) ?? 0;
+    const r0 = ys.map.get(nearestCenter(ys.centers, r.y)) ?? 0;
+    const pick = nearestFreeCell(r0, c0, used) || { rr: r0, cc: c0 };
     used.add(`${pick.rr},${pick.cc}`);
-    plan.push({ id: r.id, x: xLines[pick.cc], y: yLines[pick.rr], fromX: Math.round(r.x), fromY: Math.round(r.y) });
+    plan.push({
+      id: r.id,
+      x: xLines[pick.cc] ?? GRID_ORIGIN + pick.cc * pitchX,
+      y: yLines[pick.rr] ?? GRID_ORIGIN + pick.rr * pitchY,
+      fromX: Math.round(r.x),
+      fromY: Math.round(r.y)
+    });
   }
   return plan;
+}
+
+/** (r0, c0) 에서 가장 가까운 빈 칸 — 같은 열(위아래)을 먼저 */
+function nearestFreeCell(r0, c0, used, maxRad = 8) {
+  for (let rad = 0; rad <= maxRad; rad += 1) {
+    const cands = [];
+    for (let dr = -rad; dr <= rad; dr += 1) {
+      for (let dc = -rad; dc <= rad; dc += 1) {
+        if (Math.max(Math.abs(dr), Math.abs(dc)) !== rad) continue;
+        const rr = r0 + dr;
+        const cc = c0 + dc;
+        if (rr < 0 || cc < 0 || used.has(`${rr},${cc}`)) continue;
+        cands.push({ rr, cc, score: Math.abs(dc) * 10 + Math.abs(dr) });
+      }
+    }
+    if (cands.length) return cands.sort((a, b) => a.score - b.score)[0];
+  }
+  return null;
+}
+
+/**
+ * Seat 을 끌어 놓았을 때 — 놓은 위치에서 가장 가까운 빈 칸 위치. (excludeIds = 함께 옮기는 Seat)
+ * 칸에 고정해 두기 위해 ui-events.js 드롭 처리에서 저장 전에 부른다.
+ * → { x, y } (캔버스가 없으면 그대로)
+ */
+export function snapDroppedSeatPosition(left, top, excludeIds = [], claimed = new Set()) {
+  const inner = getInner();
+  if (!inner) return { x: left, y: top };
+  const all = seatRects(inner);
+  const { pitchX, pitchY } = gridGeometry(all);
+  const skip = new Set(excludeIds.map(String));
+  const used = new Set(claimed);
+  for (const r of all) {
+    if (skip.has(r.id)) continue;
+    const cc = Math.round((r.x - GRID_ORIGIN) / pitchX);
+    const rr = Math.round((r.y - GRID_ORIGIN) / pitchY);
+    used.add(`${rr},${cc}`);
+  }
+  const c0 = Math.max(0, Math.round((left - GRID_ORIGIN) / pitchX));
+  const r0 = Math.max(0, Math.round((top - GRID_ORIGIN) / pitchY));
+  const pick = nearestFreeCell(r0, c0, used) || { rr: r0, cc: c0 };
+  claimed.add(`${pick.rr},${pick.cc}`);
+  return { x: GRID_ORIGIN + pick.cc * pitchX, y: GRID_ORIGIN + pick.rr * pitchY };
 }
 
 async function applyPositions(moves) {
