@@ -409,6 +409,7 @@ export function computeWorkSummary(nowMs = Date.now()) {
         totalMs: 0,
         sessions: 0,
         longestMs: 0,
+        spans: [],
         lastLeftAt: 0,
         status: "",
         statusMs: 0,
@@ -424,9 +425,8 @@ export function computeWorkSummary(nowMs = Date.now()) {
     const a = Math.max(Number(from) || 0, dayStart);
     const b = Math.min(Number(to) || 0, nowMs);
     if (!(b > a)) return;
-    p.totalMs += b - a;
     p.sessions += 1;
-    p.longestMs = Math.max(p.longestMs, b - a);
+    p.spans.push([a, b]);
     sessionRows.push({ name: p.name, seat: detail.seat || "", from: a, to: b, ms: b - a, reason: detail.reason || "" });
   };
 
@@ -457,6 +457,30 @@ export function computeWorkSummary(nowMs = Date.now()) {
     p.status = "대기";
     p.statusMs = nowMs - getWaitingDisplayStartMs(w);
     p.statusSort = 1;
+  }
+
+  // 근무 시간은 구간을 합친 뒤 계산 — 배치 10분 안에 다른 Seat 으로 옮기면 새 Seat 착석 시각이
+  // 처음 시각을 이어받아 두 구간이 겹친다(같은 시간을 두 번 세지 않게). 1분 안쪽 틈은 연속으로 본다.
+  for (const p of people.values()) {
+    const spans = p.spans.sort((x, y) => x[0] - y[0]);
+    let total = 0;
+    let longest = 0;
+    let cur = null;
+    for (const [a, b] of spans) {
+      if (cur && a <= cur[1] + MIN) {
+        if (b > cur[1]) {
+          total += b - Math.max(a, cur[1]);
+          cur[1] = b;
+        }
+      } else {
+        total += b - a;
+        cur = [a, b];
+      }
+      longest = Math.max(longest, cur[1] - cur[0]);
+    }
+    p.totalMs = total;
+    p.longestMs = longest;
+    delete p.spans;
   }
 
   const list = [...people.values()];
