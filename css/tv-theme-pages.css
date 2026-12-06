@@ -1,0 +1,399 @@
+/* ───────── TV 스타일 테마 — Hub(대회 목록) · Index(대회 화면) ─────────
+   통합 배치도(css/tv-theme.css)와 같은 말투: 어두운 그라데이션 · 강조색은 청록 하나 · 노랑은 포인트
+   테두리 대신 은은한 배경 카드. body.tv-theme 로 켜진다(hub.html · index.html).
+   이 파일을 빼면 예전 모습으로 돌아간다. */
+
+body.tv-theme {
+  --tv-bg: radial-gradient(ellipse at top, #141b2b 0%, #080b12 70%);
+  --tv-card: rgba(255, 255, 255, 0.045);
+  --tv-card-hover: rgba(255, 255, 255, 0.075);
+  --tv-line: rgba(255, 255, 255, 0.07);
+  --tv-teal: #3ddbc4;
+  --tv-teal-soft: rgba(61, 219, 196, 0.14);
+  --tv-yellow: #ffd43b;
+  --tv-text: #f2f5fb;
+  --tv-sub: #8f9ab0;
+  --tv-dim: #5f6a80;
+  --tv-red: #ff6b6b;
+  background: #080b12 !important;
+  background-image: var(--tv-bg) !important;
+  background-attachment: fixed !important;
+  color: var(--tv-text);
+}
+
+/* ── 공통: 상단 막대 ── */
+body.tv-theme .hub-top,
+body.tv-theme .index-topbar {
+  background: linear-gradient(180deg, rgba(20, 27, 43, 0.96), rgba(10, 13, 21, 0.96)) !important;
+  border-bottom: 1px solid var(--tv-line) !important;
+  box-shadow: none !important;
+}
+body.tv-theme .index-topbar .topbar-title {
+  color: var(--tv-text) !important;
+}
+
+/* 상단 버튼: 테두리 없는 평평한 버튼 */
+body.tv-theme .hub-top .top-btn,
+body.tv-theme .index-topbar .back-btn,
+body.tv-theme .index-topbar .manage-btn {
+  border: 0 !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #cfd6e4 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+body.tv-theme .hub-top .top-btn:hover,
+body.tv-theme .index-topbar .back-btn:hover,
+body.tv-theme .index-topbar .manage-btn:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #fff !important;
+}
+/* 금색이던 주 버튼(Access Manage · 전체 배치도) → 청록 */
+body.tv-theme .hub-top .top-btn.admin,
+body.tv-theme .index-topbar #seatMapBtn {
+  background: var(--tv-teal-soft) !important;
+  color: var(--tv-teal) !important;
+}
+body.tv-theme .hub-top .top-btn.logout {
+  color: #9aa4b8 !important;
+}
+
+/* ── 공통: 버튼 ── */
+body.tv-theme .btn,
+body.tv-theme .mini-btn {
+  border: 0 !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #cfd6e4 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+body.tv-theme .btn:hover:not(:disabled),
+body.tv-theme .mini-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11) !important;
+  color: #fff !important;
+}
+body.tv-theme .btn.primary {
+  background: var(--tv-teal) !important;
+  color: #062420 !important;
+}
+body.tv-theme .btn.primary:hover:not(:disabled) {
+  background: #5ee6d2 !important;
+  color: #062420 !important;
+}
+body.tv-theme .btn.danger,
+body.tv-theme .mini-btn.danger {
+  background: rgba(255, 107, 107, 0.14) !important;
+  color: #ff8a8a !important;
+}
+
+/* ── 공통: 입력칸 ── */
+body.tv-theme input[type="text"],
+body.tv-theme input[type="tel"],
+body.tv-theme input[type="search"],
+body.tv-theme input[type="number"],
+body.tv-theme input:not([type]),
+body.tv-theme select,
+body.tv-theme textarea {
+  border: 0 !important;
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+body.tv-theme input:focus,
+body.tv-theme select:focus,
+body.tv-theme textarea:focus {
+  outline: none !important;
+  box-shadow: 0 0 0 1px var(--tv-teal) !important;
+}
+body.tv-theme input:disabled {
+  color: var(--tv-sub) !important;
+}
+
+/* ── 공통: 팝업 창 ── */
+body.tv-theme .modal-backdrop {
+  background: rgba(3, 5, 10, 0.68) !important;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+body.tv-theme .modal-card {
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 18px !important;
+  background: radial-gradient(ellipse at top, #18203a 0%, #0c1019 75%) !important;
+  color: var(--tv-text) !important;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.6) !important;
+}
+body.tv-theme .modal-card h2 {
+  color: var(--tv-teal) !important;
+}
+body.tv-theme .modal-card h3 {
+  color: var(--tv-text) !important;
+}
+body.tv-theme .modal-card label,
+body.tv-theme .modal-card .info-label {
+  color: var(--tv-sub) !important;
+}
+body.tv-theme .admin-block {
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: var(--tv-card) !important;
+  box-shadow: none !important;
+}
+
+/* ───────── Hub: 대회 목록 ───────── */
+body.tv-theme .hub-main .event-card {
+  border: 0 !important;
+  border-radius: 18px !important;
+  background: var(--tv-card) !important;
+  box-shadow: inset 3px 0 0 var(--tv-teal) !important;
+  transition: background 0.15s ease;
+}
+body.tv-theme .hub-main .event-card.is-enabled:hover {
+  background: var(--tv-card-hover) !important;
+}
+body.tv-theme .hub-main .event-card.is-locked {
+  box-shadow: inset 3px 0 0 var(--tv-dim) !important;
+  opacity: 0.6;
+}
+/* 로고 칸: 테두리 없이 노란 글자 */
+body.tv-theme .hub-main .event-left {
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  box-shadow: none !important;
+  color: var(--tv-yellow) !important;
+  font-family: inherit !important;
+  font-weight: 900 !important;
+  text-shadow: none !important;
+}
+body.tv-theme .hub-main .event-card.is-locked .event-left {
+  color: var(--tv-sub) !important;
+}
+body.tv-theme .hub-main .event-title {
+  color: var(--tv-text) !important;
+}
+body.tv-theme .hub-main .event-date {
+  color: var(--tv-sub) !important;
+  font-family: inherit !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+}
+body.tv-theme .hub-main .event-access {
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: var(--tv-sub) !important;
+  font-family: inherit !important;
+  letter-spacing: 0 !important;
+}
+body.tv-theme .hub-main .event-access--ok {
+  background: var(--tv-teal-soft) !important;
+  color: var(--tv-teal) !important;
+}
+body.tv-theme .hub-main .event-access-ops {
+  color: var(--tv-yellow) !important;
+}
+body.tv-theme .hub-main .detail-btn {
+  border: 0 !important;
+  background: var(--tv-teal) !important;
+  color: #062420 !important;
+  box-shadow: none !important;
+}
+body.tv-theme .hub-main .detail-btn:hover {
+  background: #5ee6d2 !important;
+}
+body.tv-theme .hub-main .lock-badge {
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: var(--tv-sub) !important;
+}
+
+/* ───────── Index: 딜러 운영 현황 ───────── */
+body.tv-theme .dealer-admin-card,
+body.tv-theme .dealer-self-card {
+  border: 0 !important;
+  border-radius: 18px !important;
+  background: var(--tv-card) !important;
+  box-shadow: none !important;
+}
+body.tv-theme .dealer-self-inline {
+  border-color: var(--tv-line) !important;
+}
+body.tv-theme .dealer-ops-title {
+  color: var(--tv-teal) !important;
+}
+body.tv-theme .dealer-toggle-btn {
+  border: 0 !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #cfd6e4 !important;
+  box-shadow: none !important;
+}
+
+/* 숫자 칸: TV 통계처럼 — 작은 회색 이름 + 큰 흰 숫자 */
+body.tv-theme .dealer-metric {
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  box-shadow: none !important;
+}
+body.tv-theme .dealer-metric-label {
+  color: var(--tv-sub) !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+}
+body.tv-theme .dealer-metric-value {
+  color: var(--tv-text) !important;
+  font-size: 22px !important;
+  font-weight: 900 !important;
+  font-variant-numeric: tabular-nums;
+}
+body.tv-theme .dealer-metric--blocked .dealer-metric-value {
+  color: var(--tv-red) !important;
+}
+
+/* 딜러 줄 */
+body.tv-theme .dealer-row {
+  border: 0 !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  box-shadow: none !important;
+}
+body.tv-theme .dealer-row:hover {
+  background: var(--tv-card-hover) !important;
+}
+body.tv-theme .dealer-row-name {
+  color: var(--tv-text) !important;
+}
+body.tv-theme .dealer-row-meta {
+  color: var(--tv-dim) !important;
+}
+body.tv-theme .dealer-status-pill {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+body.tv-theme .dealer-mini-btn {
+  border: 0 !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #cfd6e4 !important;
+  box-shadow: none !important;
+}
+body.tv-theme .dealer-mini-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11) !important;
+  color: #fff !important;
+}
+body.tv-theme .dealer-mini-btn--summary {
+  color: var(--tv-teal) !important;
+}
+body.tv-theme .dealer-action-btn {
+  border: 0 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+body.tv-theme .dealer-action-btn.primary {
+  background: var(--tv-teal) !important;
+  color: #062420 !important;
+}
+body.tv-theme .dealer-action-btn.danger {
+  background: rgba(255, 107, 107, 0.16) !important;
+  color: #ff8a8a !important;
+}
+body.tv-theme .dealer-action-btn.ghost {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #cfd6e4 !important;
+}
+body.tv-theme .dealer-action-btn:disabled {
+  opacity: 0.4;
+}
+body.tv-theme .dealer-time-chip {
+  border: 0 !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  box-shadow: none !important;
+}
+
+/* 통합 배치도 바로가기: 금색 큰 막대 → 청록 */
+body.tv-theme .topic-global-layout-btn {
+  border: 0 !important;
+  background: var(--tv-teal) !important;
+  color: #062420 !important;
+  box-shadow: 0 10px 28px rgba(61, 219, 196, 0.18) !important;
+  text-shadow: none !important;
+}
+body.tv-theme .topic-global-layout-btn:hover {
+  background: #5ee6d2 !important;
+}
+
+/* ───────── Index: 이벤트 카드 ───────── */
+body.tv-theme .date-header .date-title {
+  color: var(--tv-text) !important;
+}
+body.tv-theme .date-header .date-count {
+  color: var(--tv-sub) !important;
+}
+
+body.tv-theme .index-root .event-card {
+  --tv-stripe: var(--tv-dim);
+  border: 0 !important;
+  border-radius: 18px !important;
+  background: var(--tv-card) !important;
+  box-shadow: inset 3px 0 0 var(--tv-stripe) !important;
+}
+body.tv-theme .index-root .event-card.running { --tv-stripe: #5fe3a1; }
+body.tv-theme .index-root .event-card.opened { --tv-stripe: var(--tv-yellow); }
+body.tv-theme .index-root .event-card.scheduled { --tv-stripe: #74c0fc; }
+body.tv-theme .index-root .event-card.closed { --tv-stripe: var(--tv-dim); opacity: 0.6; }
+
+body.tv-theme .index-root .event-title {
+  color: var(--tv-text) !important;
+}
+/* 상태 칩: 테두리·고정폭 글꼴 없이 색 칩 */
+body.tv-theme .index-root .pill {
+  border: 0 !important;
+  border-radius: 6px !important;
+  font-family: inherit !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.04em !important;
+  box-shadow: none !important;
+}
+body.tv-theme .index-root .pill.running { background: rgba(95, 227, 161, 0.16) !important; color: #5fe3a1 !important; }
+body.tv-theme .index-root .pill.opened { background: rgba(255, 212, 59, 0.14) !important; color: var(--tv-yellow) !important; }
+body.tv-theme .index-root .pill.scheduled { background: rgba(116, 192, 252, 0.14) !important; color: #74c0fc !important; }
+body.tv-theme .index-root .pill.closed { background: rgba(255, 255, 255, 0.06) !important; color: var(--tv-sub) !important; }
+
+body.tv-theme .index-root .info-box {
+  border: 0 !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  box-shadow: none !important;
+  color: var(--tv-text) !important;
+}
+body.tv-theme .index-root .info-label {
+  color: var(--tv-sub) !important;
+}
+body.tv-theme .index-root .entries-table {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding-left: 0 !important;
+  color: var(--tv-text) !important;
+  font-family: inherit !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums;
+}
+body.tv-theme .index-root .my-seat-badge {
+  border: 0 !important;
+  background: var(--tv-teal-soft) !important;
+  color: var(--tv-teal) !important;
+  box-shadow: none !important;
+}
+
+/* 잠긴 대회 안내 문구는 배경 없이 */
+body.tv-theme .hub-main .event-card.is-locked .event-access {
+  background: transparent !important;
+  padding-left: 0 !important;
+}
+/* TABLE 값도 다른 칸 숫자와 같은 크기 */
+body.tv-theme .index-root .entries-table {
+  font-size: inherit !important;
+  min-height: 0 !important;
+  height: auto !important;
+}
