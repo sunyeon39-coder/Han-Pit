@@ -4882,3 +4882,9 @@ body.page-global-layout .global-pc-ops-col {
     gap: 6px;
   }
 }
+
+/* PC 패널 Seat 추가 줄 — 캔버스 「Seat 배치」 칸 팝업으로 대체돼 숨김.
+   카드·Box 값은 팝업 기본값으로 계속 쓰이므로 DOM 은 남겨 둔다. */
+body.page-global-layout .global-pc-ops-col .global-form-seat-add {
+  display: none !important;
+}

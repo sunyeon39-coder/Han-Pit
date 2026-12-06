@@ -664,10 +664,8 @@ export function bindGlobalLayoutEventHandlers() {
       void runGlobalMobileAddSeat();
       return;
     }
-    GL.activeTab = "seat";
-    setPanelOpen(true);
-    renderSeatPanel();
-    requestAnimationFrame(() => document.getElementById("seatLabelInput")?.focus());
+    // PC: Seat 추가 줄은 없어졌다 — 캔버스 칸을 눌러 만드는 배치 모드로
+    setSeatPlaceMode(true);
   });
 
   GL.mobileAddWaitingBtn?.addEventListener("click", () => {
