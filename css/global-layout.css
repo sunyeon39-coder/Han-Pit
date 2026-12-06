@@ -4655,3 +4655,118 @@ body.gl-seat-place-mode .layout-canvas-viewport {
 body.gl-seat-place-mode .layout-canvas-viewport .pc-canvas {
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.015));
 }
+
+/* ───────── 13~14인치 노트북(맥북 에어 1280~1536px) — 패널·상단 막대가 잘리지 않게 ───────── */
+body.page-global-layout .pc-panel {
+  box-sizing: border-box;
+  max-width: 100vw;
+}
+
+body.page-global-layout .global-pc-ops-col__body,
+body.page-global-layout .global-pc-ops-col .gl-panel-seat-toolbar,
+body.page-global-layout .pc-panel .global-form-seat-add,
+body.page-global-layout .pc-panel .seat-sort-row,
+body.page-global-layout .global-pc-ops-scroll {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+body.page-global-layout .pc-panel .seat-sort-row .pill-inline {
+  min-width: 0;
+}
+
+/* 마우스를 연결하면 스크롤바가 항상 보여 목록 폭을 15px 먹는다 — 얇게 */
+body.page-global-layout .global-pc-ops-scroll {
+  scrollbar-width: thin;
+}
+
+@media (min-width: 1181px) and (max-width: 1536px) {
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .panel-body {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  body.page-global-layout:not(.gl-mobile-mode) .global-pc-ops-split {
+    column-gap: 6px;
+  }
+
+  /* Seat 줄: 번호·버튼을 조금 줄여 이름 칸을 확보 */
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-list > .gl-panel-list-row:not(.wait-panel-row),
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-list > .seat-manage-row:not(.wait-panel-row) {
+    padding: 0 8px !important;
+  }
+
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-list > .gl-panel-list-row:not(.wait-panel-row) .seat-manage-main--oneline {
+    gap: 6px;
+  }
+
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-list > .gl-panel-list-row:not(.wait-panel-row) .seat-manage-namewrap--with-num {
+    flex: 1 1 auto;
+    max-width: none;
+    gap: 6px;
+  }
+
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-list > .gl-panel-list-row:not(.wait-panel-row) .seat-manage-num {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    max-width: 30px;
+    max-height: 30px;
+    font-size: 12px;
+  }
+
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-list > .gl-panel-list-row:not(.wait-panel-row) .seat-inline-actions {
+    gap: 4px;
+  }
+
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-list > .gl-panel-list-row:not(.wait-panel-row) .seat-inline-actions .seat-icon-btn {
+    width: 25px;
+    min-width: 25px;
+    height: 25px;
+    min-height: 25px;
+    max-height: 25px;
+    font-size: 12px;
+    border-radius: 8px;
+  }
+
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-list > .gl-panel-list-row .seat-inline-actions .time-chip {
+    padding: 3px 5px;
+    font-size: 10.5px;
+  }
+
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-list > .gl-panel-list-row .seat-inline-actions .pill-inline:not(.seat-icon-btn) {
+    padding: 0 7px;
+  }
+
+  /* Seat 추가 줄 */
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-form-seat-add .seat-add-input,
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-form-seat-add .seat-add-event-trigger {
+    padding: 0 7px;
+  }
+
+  body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-form-seat-add .seat-add-one-row > button.seat-add-action-btn.pill-inline {
+    padding: 0 9px !important;
+  }
+
+  /* 상단 확대·Seat 배치 막대: 두 줄로 내려앉지 않게 한 줄·작은 버튼 */
+  body.page-global-layout:not(.gl-mobile-mode) .layout-canvas-zoom-bar--topbar {
+    flex-wrap: nowrap;
+    max-width: none;
+    gap: 4px;
+    padding: 4px 6px;
+  }
+
+  body.page-global-layout:not(.gl-mobile-mode) .layout-canvas-zoom-bar--topbar .layout-canvas-zoom-btn {
+    min-width: 28px;
+    height: 28px;
+    padding: 0 7px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  body.page-global-layout:not(.gl-mobile-mode) .topbar .top-right {
+    gap: 6px;
+  }
+}
