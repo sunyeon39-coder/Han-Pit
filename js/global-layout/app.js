@@ -99,8 +99,10 @@ let globalLayoutSessionUid = "";
 let globalLayoutSessionStarted = false;
 let globalLayoutOpsRefreshInflight = null;
 
+// 화면 폭과 관계없이 켠다 — 태블릿·가로 화면처럼 "모바일" 폭이 아니면 근무자에게 배치 알림 창이 안 떴다.
+// 알림은 본인 uid 문서(layout_notifications/{uid})만 보므로 관리자 PC 에는 사실상 뜨지 않는다.
 function ensureGlobalLayoutMobileSeatNotify(user) {
-  if (!layoutIsMobile() || !user?.uid) return null;
+  if (!user?.uid) return null;
   if (!globalLayoutMobileSeatNotify) {
     globalLayoutMobileSeatNotify = createLayoutSeatNotifyController({
       soundEnabledKey: SOUND_ENABLED_KEY,
@@ -471,7 +473,7 @@ export function startGlobalLayoutApp() {
    * 포그라운드 복귀 시 getDoc 으로 한 번 더 직접 확인해 놓친 알림을 잡아준다.
    */
   function recheckGlobalLayoutSeatNotifyOnResume() {
-    if (!layoutIsMobile() || !globalLayoutMobileSeatNotify) return;
+    if (!globalLayoutMobileSeatNotify) return;
     void globalLayoutMobileSeatNotify.showPendingSeatNotificationOnce();
   }
 

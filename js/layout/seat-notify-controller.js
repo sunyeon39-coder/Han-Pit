@@ -186,8 +186,9 @@ export function createLayoutSeatNotifyController({
   }
 
   async function startAlertSoundLoop() {
-    if (!hasSavedSoundPreference()) return;
-
+    // 예전엔 「알림 소리 활성화」를 한 번 눌러야만 소리가 났는데, 통합 배치도에는 그 안내가
+    // 뜨지 않아 근무자 대부분이 무음이었다. 호출 알림(dealer-call.js)처럼 항상 울린다
+    // (오디오 잠금 해제는 alert-audio-session.js 가 첫 터치 때 해 둔다).
     await playAlertSound();
     stopAlertSoundLoop();
     pulseSeatAlertVibration();
@@ -304,13 +305,26 @@ export function createLayoutSeatNotifyController({
       const user = getCurrentUser();
       const tag = buildSeatNotifyTag(uid || user?.uid || "");
 
-      new Notification(title, {
+      const opts = {
         body,
         tag,
         renotify: true,
         lang: "ko",
+        icon: "./icons/icon-192.png",
         vibrate: [180, 80, 180]
-      });
+      };
+      // 안드로이드 Chrome·아이폰 홈 화면 앱은 new Notification() 이 막혀 있다 → 서비스 워커로 띄운다
+      const viaSw = navigator.serviceWorker?.getRegistration?.();
+      if (viaSw) {
+        void viaSw
+          .then((reg) => {
+            if (reg?.showNotification) return reg.showNotification(title, opts);
+            new Notification(title, opts);
+          })
+          .catch((err) => console.warn("showBrowserNotification:", err));
+        return;
+      }
+      new Notification(title, opts);
     } catch (err) {
       console.error("showBrowserNotification error:", err);
     }
@@ -446,6 +460,13 @@ export function createLayoutSeatNotifyController({
     // notifyAt(교대 공개 시점, REVEAL) 전에는 아직 보여주지 않는다 — 그 시점에 다시 확인.
     const delayMs = seatNotificationDelayMs(data);
     if (delayMs > 0) {
+      // 앞 배치 알림 창이 떠 있는 채로 새 배치(공개 전)가 오면, 옛 Seat 이 계속 보이지 않게 닫는다
+      if (activeNotificationId) {
+        clearPendingSettleTimer();
+        stopAlertSoundLoop();
+        hideSeatAlert();
+        activeNotificationId = "";
+      }
       pendingRevealTimer = setTimeout(() => {
         pendingRevealTimer = null;
         void showPendingSeatNotificationOnce();
