@@ -486,3 +486,17 @@ body.gl-tv-theme .global-layout-mobile .mobile-pill-btn:not(.primary) {
     display: inline-flex !important;
   }
 }
+
+/* 흰 배경 강조(배치확인 전 임시 배치 · 확인 후 교대 임박 깜빡임)일 때만 글자를 검정으로 —
+   위의 시간 색·흰 이름 규칙이 원래 검정 글자를 덮어 이름이 안 보였다 */
+body.gl-tv-theme .pc-canvas .seat-box.is-pending-assign .seat-title,
+body.gl-tv-theme .pc-canvas .seat-box.is-confirm-blink .seat-title,
+body.gl-tv-theme .pc-canvas .seat-box.is-pending-assign .seat-person,
+body.gl-tv-theme .pc-canvas .seat-box.is-confirm-blink .seat-person,
+body.gl-tv-theme .pc-canvas .seat-box.is-occupied.is-pending-assign .seat-person:not(.is-empty):not(.is-self),
+body.gl-tv-theme .pc-canvas .seat-box.is-occupied.is-confirm-blink .seat-person:not(.is-empty):not(.is-self),
+body.gl-tv-theme .pc-canvas .seat-box.is-occupied.is-pending-assign[class*="t-"] .seat-title,
+body.gl-tv-theme .pc-canvas .seat-box.is-occupied.is-confirm-blink[class*="t-"] .seat-title {
+  color: #000 !important;
+  text-shadow: none !important;
+}
