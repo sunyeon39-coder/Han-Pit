@@ -1,0 +1,488 @@
+/* ───────── TV 스타일 테마 (통합 배치도 전체) ─────────
+   body.gl-tv-theme 로 켜진다(global-layout.html). 이 파일을 빼면 예전 모습으로 돌아간다.
+
+   ── 1. 오른쪽 패널 ──
+   TV 화면과 같은 말투: 어두운 그라데이션 · 강조색은 청록 하나 · Seat 번호는 노랑
+   테두리 대신 은은한 배경 카드 · 카드(이벤트) 색은 왼쪽 띠로 · 줄 버튼은 마우스를 올릴 때만 */
+
+body.gl-tv-theme {
+  --tv-bg: radial-gradient(ellipse at top, #141b2b 0%, #080b12 70%);
+  --tv-card: rgba(255, 255, 255, 0.045);
+  --tv-card-hover: rgba(255, 255, 255, 0.075);
+  --tv-line: rgba(255, 255, 255, 0.07);
+  --tv-teal: #3ddbc4;
+  --tv-teal-soft: rgba(61, 219, 196, 0.14);
+  --tv-yellow: #ffd43b;
+  --tv-text: #f2f5fb;
+  --tv-sub: #8f9ab0;
+  --tv-dim: #5f6a80;
+}
+
+/* 패널 바탕 */
+body.gl-tv-theme .pc-panel {
+  background: var(--tv-bg) !important;
+  border-left: 1px solid var(--tv-line) !important;
+  box-shadow: -20px 0 48px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* 상단 통계 — TV 의 "근무 · 빈 Seat · 대기" 처럼 */
+body.gl-tv-theme .pc-panel .global-meta {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 2px 2px 8px !important;
+}
+body.gl-tv-theme .pc-panel .global-meta .hint-pill {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 10px 0 0 !important;
+  color: var(--tv-sub) !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+}
+body.gl-tv-theme .pc-panel .global-meta .hint-pill--block {
+  color: #ff8a8a !important;
+}
+
+/* 칸 제목 · 구분선 */
+body.gl-tv-theme .global-pc-ops-col__head h3 {
+  color: var(--tv-teal) !important;
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  letter-spacing: -0.01em;
+}
+body.gl-tv-theme .global-pc-ops-divider {
+  background: var(--tv-line) !important;
+  box-shadow: none !important;
+}
+
+/* 버튼 공통: 테두리 없는 평평한 버튼, 켜진 것은 청록 */
+body.gl-tv-theme .pc-panel .pill-inline {
+  border: 0 !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #cfd6e4 !important;
+  box-shadow: none !important;
+  border-radius: 8px !important;
+}
+body.gl-tv-theme .pc-panel .pill-inline:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #fff !important;
+}
+body.gl-tv-theme .pc-panel .pill-inline.active,
+body.gl-tv-theme .pc-panel .pill-inline.is-on {
+  background: var(--tv-teal-soft) !important;
+  color: var(--tv-teal) !important;
+}
+
+/* 입력칸 */
+body.gl-tv-theme .pc-panel input[type="text"],
+body.gl-tv-theme .pc-panel input[type="search"],
+body.gl-tv-theme .pc-panel input:not([type]) {
+  border: 0 !important;
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  box-shadow: none !important;
+  border-radius: 8px !important;
+  color: #fff !important;
+}
+body.gl-tv-theme .pc-panel input:focus {
+  outline: none !important;
+  box-shadow: 0 0 0 1px var(--tv-teal) !important;
+}
+body.gl-tv-theme .pc-panel .gl-manual-wait-form,
+body.gl-tv-theme .pc-panel .wait-search-row,
+body.gl-tv-theme .pc-panel .gl-panel-seat-toolbar,
+body.gl-tv-theme .pc-panel .seat-sort-row {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* 대기 · Seat 줄: 테두리 없는 카드 */
+body.gl-tv-theme .pc-panel .global-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+body.gl-tv-theme .pc-panel .global-list > .gl-panel-list-row,
+body.gl-tv-theme .pc-panel .global-list > .seat-manage-row {
+  --tv-stripe: transparent;
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px !important;
+  border-radius: 10px !important;
+  transition: background 0.12s;
+}
+/* 평소 줄만 카드 모양 — 임시 배치·다른 관리자 배치·깜빡임·BLOCK 등 상태 색은 기존 그대로 */
+body.gl-tv-theme .pc-panel .global-list > .gl-panel-list-row:not(.seat-alert-on):not(.is-pending-assign):not(.is-remote-pending-assign):not(.is-confirm-blink):not(.is-staged-for-seat):not(.is-remote-staged-for-seat):not(.is-blocked):not(.is-operator-pick-self):not(.has-operator-pick-remote):not(.selected) {
+  border: 0 !important;
+  background: var(--tv-card) !important;
+  box-shadow: inset 3px 0 0 var(--tv-stripe) !important;
+}
+body.gl-tv-theme .pc-panel .global-list > .gl-panel-list-row:not(.seat-alert-on):not(.is-pending-assign):not(.is-remote-pending-assign):not(.is-confirm-blink):not(.is-staged-for-seat):not(.is-remote-staged-for-seat):not(.is-blocked):not(.is-operator-pick-self):not(.has-operator-pick-remote):not(.selected):hover {
+  background: var(--tv-card-hover) !important;
+}
+body.gl-tv-theme .pc-panel .global-list > .gl-panel-list-row.selected:not(.wait-panel-row):not(.seat-alert-on) {
+  background: var(--tv-teal-soft) !important;
+  box-shadow: inset 3px 0 0 var(--tv-stripe), inset 0 0 0 1px rgba(61, 219, 196, 0.45) !important;
+}
+
+/* 카드(이벤트) 색 → 왼쪽 띠 */
+body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-0 { --tv-stripe: rgba(255, 255, 255, 0.3); }
+body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-1 { --tv-stripe: #ff5c5c; }
+body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-2 { --tv-stripe: #ff9e48; }
+body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-3 { --tv-stripe: #76d68a; }
+body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-4 { --tv-stripe: #c67cff; }
+body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-5 { --tv-stripe: #ff76b2; }
+body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-6 { --tv-stripe: #ffd058; }
+body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-7 { --tv-stripe: #48c4ba; }
+body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-8 { --tv-stripe: #ff8a66; }
+body.gl-tv-theme .pc-panel .seat-manage-row.eb-palette-9 { --tv-stripe: #b2e460; }
+
+/* 비상 · Break 깜빡임은 그대로 눈에 띄게 (테두리 대신 바깥 빛) */
+body.gl-tv-theme .pc-panel .global-list > .seat-alert-on.seat-alert-break {
+  background: rgba(47, 125, 255, 0.16) !important;
+  box-shadow: inset 3px 0 0 #2f7dff, 0 0 0 1px #2f7dff !important;
+}
+body.gl-tv-theme .pc-panel .global-list > .seat-alert-on.seat-alert-emergency {
+  background: rgba(255, 38, 38, 0.16) !important;
+  box-shadow: inset 3px 0 0 #ff2626, 0 0 0 1px #ff2626 !important;
+}
+
+/* Seat 번호: 금색 원 대신 TV 처럼 노란 숫자 */
+body.gl-tv-theme .pc-panel .global-list > .gl-panel-list-row:not(.wait-panel-row) .seat-manage-num {
+  width: 30px !important;
+  min-width: 30px !important;
+  max-width: 30px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--tv-yellow) !important;
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 이름 */
+body.gl-tv-theme .pc-panel .global-list > .gl-panel-list-row .seat-manage-name {
+  color: var(--tv-text) !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+}
+body.gl-tv-theme .pc-panel .global-list > .gl-panel-list-row .seat-manage-name.is-empty {
+  color: var(--tv-dim) !important;
+}
+body.gl-tv-theme .pc-panel .seat-manage-empty-dash {
+  color: var(--tv-dim) !important;
+}
+
+/* 시간: 상자 없이 색 숫자만 */
+body.gl-tv-theme .pc-panel .global-list .time-chip {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 2px !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums;
+}
+body.gl-tv-theme .pc-panel .time-chip.t-green { color: #5fe3a1 !important; }
+body.gl-tv-theme .pc-panel .time-chip.t-yellow { color: #ffd43b !important; }
+body.gl-tv-theme .pc-panel .time-chip.t-orange { color: #ff8a65 !important; }
+body.gl-tv-theme .pc-panel .time-chip.t-red { color: #ff5c5c !important; }
+
+/* 줄 버튼(🧹 ⚙ 🗑): 평소엔 숨기고 마우스를 올린 줄에서만 */
+body.gl-tv-theme .pc-panel .global-list > .gl-panel-list-row .seat-icon-btn {
+  display: none !important;
+  width: 26px !important;
+  min-width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  font-size: 12px !important;
+}
+body.gl-tv-theme .pc-panel .global-list > .gl-panel-list-row:hover .seat-icon-btn,
+body.gl-tv-theme .pc-panel .global-list > .gl-panel-list-row.selected .seat-icon-btn {
+  display: inline-flex !important;
+}
+body.gl-tv-theme .pc-panel .seat-icon-btn.danger:hover {
+  background: rgba(255, 92, 92, 0.22) !important;
+  color: #ff8a8a !important;
+}
+
+/* 대기: 맨 위(다음 차례)는 TV 처럼 청록 */
+body.gl-tv-theme .pc-panel .global-pc-ops-col--wait .global-list > .wait-panel-row:first-child:not(.seat-alert-on):not(.is-pending-assign):not(.is-remote-pending-assign):not(.is-confirm-blink):not(.is-staged-for-seat):not(.is-remote-staged-for-seat):not(.is-blocked):not(.is-operator-pick-self):not(.has-operator-pick-remote):not(.selected) {
+  background: var(--tv-teal-soft) !important;
+  box-shadow: inset 3px 0 0 var(--tv-teal) !important;
+}
+body.gl-tv-theme .pc-panel .wait-panel-row .wait-block-check {
+  opacity: 0.55;
+}
+body.gl-tv-theme .pc-panel .wait-panel-row .wait-call-btn {
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 9px !important;
+  background: rgba(255, 212, 59, 0.12) !important;
+  color: var(--tv-yellow) !important;
+  font-size: 11px !important;
+}
+
+/* ── 2. 페이지 바탕 · 상단 막대 ── */
+body.gl-tv-theme {
+  background: #080b12;
+}
+body.gl-tv-theme .topbar {
+  background: linear-gradient(180deg, rgba(20, 27, 43, 0.96), rgba(10, 13, 21, 0.96)) !important;
+  border-bottom: 1px solid var(--tv-line) !important;
+  box-shadow: none !important;
+}
+body.gl-tv-theme .topbar .pill-btn,
+body.gl-tv-theme .topbar .icon-btn {
+  border: 0 !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #cfd6e4 !important;
+  box-shadow: none !important;
+}
+body.gl-tv-theme .topbar .pill-btn:hover,
+body.gl-tv-theme .topbar .icon-btn:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #fff !important;
+}
+body.gl-tv-theme .topbar .pill-btn.active,
+body.gl-tv-theme .topbar .pill-btn.is-on,
+body.gl-tv-theme .topbar .pill-btn[aria-pressed="true"] {
+  background: var(--tv-teal-soft) !important;
+  color: var(--tv-teal) !important;
+}
+body.gl-tv-theme .layout-canvas-zoom-bar {
+  border: 0 !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  box-shadow: none !important;
+}
+body.gl-tv-theme .layout-canvas-zoom-btn {
+  border: 0 !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #cfd6e4 !important;
+  box-shadow: none !important;
+}
+body.gl-tv-theme .layout-canvas-zoom-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #fff !important;
+}
+body.gl-tv-theme .layout-canvas-zoom-btn.is-on,
+body.gl-tv-theme .layout-canvas-zoom-btn[aria-pressed="true"] {
+  background: var(--tv-teal-soft) !important;
+  color: var(--tv-teal) !important;
+}
+body.gl-tv-theme .layout-canvas-zoom-label {
+  color: var(--tv-sub) !important;
+}
+
+/* ── 3. 캔버스 ── */
+body.gl-tv-theme .layout-canvas-viewport {
+  border: 1px solid var(--tv-line) !important;
+  border-radius: 16px !important;
+  background: var(--tv-bg) !important;
+  box-shadow: none !important;
+}
+body.gl-tv-theme:not(.gl-seat-place-mode) .layout-canvas-viewport .pc-canvas {
+  background-color: transparent !important;
+}
+
+/* Seat 박스: 평소(선택·임시배치·알림·깜빡임이 아닐 때)만 TV 카드 모양으로 — 상태 표시는 기존 그대로 */
+body.gl-tv-theme .pc-canvas .seat-box {
+  --tv-stripe: rgba(255, 255, 255, 0.22);
+  border-radius: 10px !important;
+}
+body.gl-tv-theme .pc-canvas .seat-box.eb-palette-0 { --tv-stripe: rgba(255, 255, 255, 0.3); }
+body.gl-tv-theme .pc-canvas .seat-box.eb-palette-1 { --tv-stripe: #ff5c5c; }
+body.gl-tv-theme .pc-canvas .seat-box.eb-palette-2 { --tv-stripe: #ff9e48; }
+body.gl-tv-theme .pc-canvas .seat-box.eb-palette-3 { --tv-stripe: #76d68a; }
+body.gl-tv-theme .pc-canvas .seat-box.eb-palette-4 { --tv-stripe: #c67cff; }
+body.gl-tv-theme .pc-canvas .seat-box.eb-palette-5 { --tv-stripe: #ff76b2; }
+body.gl-tv-theme .pc-canvas .seat-box.eb-palette-6 { --tv-stripe: #ffd058; }
+body.gl-tv-theme .pc-canvas .seat-box.eb-palette-7 { --tv-stripe: #48c4ba; }
+body.gl-tv-theme .pc-canvas .seat-box.eb-palette-8 { --tv-stripe: #ff8a66; }
+body.gl-tv-theme .pc-canvas .seat-box.eb-palette-9 { --tv-stripe: #b2e460; }
+
+body.gl-tv-theme .pc-canvas .seat-box:not(.selected):not(.seat-alert-on):not(.is-pending-assign):not(.is-remote-pending-assign):not(.is-confirm-blink) {
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  background:
+    linear-gradient(90deg, var(--tv-stripe) 0 3px, transparent 3px),
+    rgba(255, 255, 255, 0.045) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25) !important;
+}
+body.gl-tv-theme .pc-canvas .seat-box.is-occupied:not(.selected):not(.seat-alert-on):not(.is-pending-assign):not(.is-remote-pending-assign):not(.is-confirm-blink) {
+  background:
+    linear-gradient(90deg, var(--tv-stripe) 0 3px, transparent 3px),
+    rgba(255, 255, 255, 0.07) !important;
+}
+body.gl-tv-theme .pc-canvas .seat-box:not(.selected):not(.seat-alert-on):not(.is-pending-assign):not(.is-remote-pending-assign):not(.is-confirm-blink):hover {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+body.gl-tv-theme .pc-canvas .seat-box.selected:not(.seat-alert-on):not(.is-pending-assign):not(.is-confirm-blink) {
+  border-color: var(--tv-teal) !important;
+  background: var(--tv-teal-soft) !important;
+}
+
+/* 글자: SEAT 번호는 시간 색(초록→빨강), 비었으면 노랑 · 이름은 흰색 */
+body.gl-tv-theme .pc-canvas .seat-box .seat-title {
+  color: var(--tv-yellow) !important;
+  text-shadow: none !important;
+  font-weight: 900 !important;
+}
+body.gl-tv-theme .pc-canvas .seat-box.is-occupied.t-green .seat-title { color: #5fe3a1 !important; }
+body.gl-tv-theme .pc-canvas .seat-box.is-occupied.t-yellow .seat-title { color: #ffd43b !important; }
+body.gl-tv-theme .pc-canvas .seat-box.is-occupied.t-orange .seat-title { color: #ff8a65 !important; }
+body.gl-tv-theme .pc-canvas .seat-box.is-occupied.t-red .seat-title { color: #ff5c5c !important; }
+body.gl-tv-theme .pc-canvas .seat-box .seat-person.is-empty {
+  color: var(--tv-dim) !important;
+}
+body.gl-tv-theme .pc-canvas .seat-box.is-occupied .seat-person:not(.is-empty):not(.is-self) {
+  color: var(--tv-text) !important;
+}
+
+/* ── 4. 팝업 창 ── */
+body.gl-tv-theme .global-seat-edit-modal__card,
+body.gl-tv-theme .global-seat-history-modal__card,
+body.gl-tv-theme .gl-insight-modal__card,
+body.gl-tv-theme .seat-alert-modal,
+body.gl-tv-theme .gl-place-pop {
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 18px !important;
+  background: radial-gradient(ellipse at top, #18203a 0%, #0c1019 75%) !important;
+  color: var(--tv-text) !important;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.6) !important;
+}
+body.gl-tv-theme .gl-place-pop {
+  border-radius: 14px !important;
+}
+body.gl-tv-theme .global-seat-edit-modal__backdrop,
+body.gl-tv-theme .gl-insight-modal__backdrop,
+body.gl-tv-theme .seat-alert-modal-backdrop {
+  background: rgba(3, 5, 10, 0.68) !important;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+body.gl-tv-theme .global-seat-edit-modal__title,
+body.gl-tv-theme .gl-insight-modal__title,
+body.gl-tv-theme .seat-alert-modal-title,
+body.gl-tv-theme .gl-place-pop__head {
+  color: var(--tv-teal) !important;
+}
+body.gl-tv-theme .gl-insight-modal__head,
+body.gl-tv-theme .gl-insight-modal__foot {
+  border-color: var(--tv-line) !important;
+}
+body.gl-tv-theme .global-seat-edit-modal__input,
+body.gl-tv-theme .global-seat-edit-modal__select-trigger,
+body.gl-tv-theme .gl-insight-modal input[type="text"],
+body.gl-tv-theme .gl-insight-modal input[type="number"],
+body.gl-tv-theme .gl-insight-modal select,
+body.gl-tv-theme .gl-place-pop__label,
+body.gl-tv-theme .gl-place-pop__box,
+body.gl-tv-theme .gl-place-pop__trigger {
+  border: 0 !important;
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  box-shadow: none !important;
+}
+body.gl-tv-theme .global-seat-edit-modal__input:focus,
+body.gl-tv-theme .gl-insight-modal input:focus,
+body.gl-tv-theme .gl-insight-modal select:focus,
+body.gl-tv-theme .gl-place-pop__label:focus,
+body.gl-tv-theme .gl-place-pop__box:focus,
+body.gl-tv-theme .gl-place-pop__trigger[aria-expanded="true"] {
+  outline: none !important;
+  box-shadow: 0 0 0 1px var(--tv-teal) !important;
+}
+body.gl-tv-theme .global-seat-edit-modal__select-list {
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: #121828 !important;
+}
+body.gl-tv-theme .global-seat-edit-modal__btn,
+body.gl-tv-theme .gl-insight-modal .pill-inline,
+body.gl-tv-theme .gl-place-pop .pill-inline,
+body.gl-tv-theme .seat-alert-modal .btn {
+  border: 0 !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #cfd6e4 !important;
+  box-shadow: none !important;
+}
+body.gl-tv-theme .global-seat-edit-modal__btn:hover:not(:disabled),
+body.gl-tv-theme .gl-insight-modal .pill-inline:hover:not(:disabled),
+body.gl-tv-theme .gl-place-pop .pill-inline:hover {
+  background: rgba(255, 255, 255, 0.11) !important;
+  color: #fff !important;
+}
+
+/* 주 버튼(만들기·저장·배치 등): 금색 → 청록 */
+body.gl-tv-theme .pill-inline.primary,
+body.gl-tv-theme .btn.primary,
+body.gl-tv-theme .mobile-pill-btn.primary,
+body.gl-tv-theme .global-seat-edit-modal__btn--primary,
+body.gl-tv-theme .gl-insight-modal .pill-inline.primary,
+body.gl-tv-theme .gl-place-pop .pill-inline.primary {
+  border: 0 !important;
+  background: var(--tv-teal) !important;
+  color: #062420 !important;
+  box-shadow: none !important;
+}
+body.gl-tv-theme .pill-inline.primary:hover:not(:disabled),
+body.gl-tv-theme .btn.primary:hover:not(:disabled),
+body.gl-tv-theme .mobile-pill-btn.primary:hover:not(:disabled),
+body.gl-tv-theme .global-seat-edit-modal__btn--primary:hover:not(:disabled) {
+  background: #5ee6d2 !important;
+  color: #062420 !important;
+}
+
+/* 교대 추천 등 체크 칩 · 행 */
+body.gl-tv-theme .gl-rot-row {
+  border-color: transparent !important;
+  background: var(--tv-card) !important;
+}
+body.gl-tv-theme .gl-rot-row:hover {
+  background: var(--tv-card-hover) !important;
+}
+body.gl-tv-theme .gl-rot-seat {
+  color: var(--tv-yellow) !important;
+}
+
+/* ── 5. 모바일 목록 ── */
+body.gl-tv-theme .global-layout-mobile {
+  background: var(--tv-bg) !important;
+}
+body.gl-tv-theme .global-layout-mobile .mobile-seat-row:not(.seat-alert-on):not(.selected):not(.is-pending-assign):not(.is-remote-pending-assign):not(.is-confirm-blink),
+body.gl-tv-theme .global-layout-mobile .mobile-wait-row:not(.selected):not(.is-blocked):not(.is-staged-for-seat):not(.is-operator-pick-self):not(.has-operator-pick-remote) {
+  border-color: transparent !important;
+  background:
+    linear-gradient(90deg, var(--eb-accent, transparent) 0 3px, transparent 3px),
+    var(--tv-card) !important;
+  box-shadow: none !important;
+}
+body.gl-tv-theme .global-layout-mobile .time-chip {
+  border: 0 !important;
+  background: transparent !important;
+  font-variant-numeric: tabular-nums;
+}
+body.gl-tv-theme .global-layout-mobile .time-chip.t-green { color: #5fe3a1 !important; }
+body.gl-tv-theme .global-layout-mobile .time-chip.t-yellow { color: #ffd43b !important; }
+body.gl-tv-theme .global-layout-mobile .time-chip.t-orange { color: #ff8a65 !important; }
+body.gl-tv-theme .global-layout-mobile .time-chip.t-red { color: #ff5c5c !important; }
+body.gl-tv-theme .global-layout-mobile .mobile-pill-btn:not(.primary) {
+  border: 0 !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+/* 터치 화면(태블릿)은 마우스를 올릴 수 없으니 줄 버튼을 항상 보인다 */
+@media (hover: none) {
+  body.gl-tv-theme .pc-panel .global-list > .gl-panel-list-row .seat-icon-btn {
+    display: inline-flex !important;
+  }
+}
