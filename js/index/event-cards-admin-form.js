@@ -2,6 +2,7 @@ import { escapeHtml } from "../shared/dom-utils.js";
 import { getOperationalEventDate } from "../shared/tournament-event-instance.js";
 import { getNowInAppTime } from "./time-utils.js";
 import { IX } from "./state.js";
+import { cardGameOf, cardGamePillHtml, setFormCardGame } from "./event-card-games.js";
 
 export function resetEventForm() {
   if (!IX.eventCardId) return;
@@ -11,6 +12,7 @@ export function resetEventForm() {
   IX.eventCardTitle.value = "";
   IX.eventCardStart.value = "";
   IX.eventCardClose.value = "";
+  setFormCardGame("");
 }
 
 export function makeNextEventDefaults() {
@@ -42,6 +44,7 @@ export function syncSelectedEventForm() {
   IX.eventCardTitle.value = selected.title || "";
   IX.eventCardStart.value = selected.start || "";
   IX.eventCardClose.value = selected.close || "";
+  setFormCardGame(cardGameOf(selected.id));
 }
 
 export function populateEventSelect(preferredId = "") {
@@ -81,7 +84,7 @@ export function renderEventAdminList() {
       (e) => `
     <div class="event-admin-row" data-id="${escapeHtml(e.id)}">
       <div class="event-admin-main">
-        <div class="event-admin-name">${escapeHtml(e.title)}</div>
+        <div class="event-admin-name">${escapeHtml(e.title)}${cardGamePillHtml(e.id, "event-admin-game")}</div>
         <div class="event-admin-meta">
           ${escapeHtml(e.date)} · ${escapeHtml(e.start)} ~ ${escapeHtml(e.close)} · 카드 ${escapeHtml(e.cardId || e.id)} · ${escapeHtml(e.boxId)}
         </div>

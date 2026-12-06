@@ -5414,3 +5414,4 @@ body.gl-chain-picking .gl-chain-legend {
   box-shadow: inset 0 0 0 2px var(--c);
 }
 body.gl-chain-picking .gl-game-legend { display: none; }
+.gl-games-note { margin: -6px 0 16px; color: #8f9ab0; font-size: 12px; }

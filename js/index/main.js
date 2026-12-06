@@ -1,3 +1,4 @@
+import { ensureCardGamesWatch, wireFormGameRowOnce, renderFormGameRow } from "./event-card-games.js";
 import { bindMyDealerCallWatch } from "../shared/dealer-call.js";
 import { auth, db } from "../firebase.js";
 
@@ -472,6 +473,8 @@ function wireIndexPageControls() {
   IX.topicGlobalLayoutBtn?.addEventListener("click", goToGlobalLayout);
 
   IX.eventAdminBtn?.addEventListener("click", () => {
+    wireFormGameRowOnce();
+    ensureCardGamesWatch(onCardGamesChangedInAdmin);
     populateEventSelect();
     renderEventAdminList();
     openModal(IX.eventAdminModal);
@@ -869,3 +872,9 @@ setInterval(() => {
 window.addEventListener("beforeunload", () => {
   disposeIndexRealtimeWatches();
 });
+
+/** 게임 설정이 바뀌면(다른 관리자 · 게임 추가) 카드 관리 폼 · 목록 칩 다시 */
+function onCardGamesChangedInAdmin() {
+  renderFormGameRow();
+  renderEventAdminList();
+}

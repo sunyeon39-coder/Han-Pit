@@ -2825,3 +2825,64 @@ button.work-summary-time-chip{
 .dealer-metric--blocked .dealer-metric-value{
   color:#ffb27a;
 }
+
+/* ───────── 이벤트 카드 게임 (카드 관리 · 이벤트 카드 칩) ───────── */
+.event-card-game {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.event-card-game__opt {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cfd6e4;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.event-card-game__opt:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.event-card-game__opt.is-on {
+  background: rgba(198, 124, 255, 0.22);
+  color: #e2c2ff;
+  box-shadow: 0 0 0 1.5px #c67cff;
+}
+.event-card-game__opt.is-none.is-on {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+}
+.event-card-game__opt.is-add { background: rgba(61, 219, 196, 0.12); color: #3ddbc4; }
+.event-card-game-hint { margin-top: 6px; color: #8f9ab0; font-size: 11.5px; }
+.event-admin-game {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: rgba(198, 124, 255, 0.2);
+  color: #e2c2ff;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 17px;
+  vertical-align: 2px;
+}
+.event-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.pill-game {
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgba(198, 124, 255, 0.18);
+  color: #e2c2ff;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}

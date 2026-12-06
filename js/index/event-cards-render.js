@@ -1,6 +1,7 @@
 import { escapeHtml } from "../shared/dom-utils.js";
 import { formatDateTitle, getNowInAppTime, parseDateTime } from "./time-utils.js";
 import { getTournamentId } from "./core-utils.js";
+import { cardGamePillHtml, ensureCardGamesWatch } from "./event-card-games.js";
 import { IX, refreshIndexDomRefs } from "./state.js";
 import { readIndexEventsTodayCache } from "./index-events-session-cache.js";
 import {
@@ -54,7 +55,7 @@ function buildEventCardInnerHtml(e, status) {
             <div class="event-title">${escapeHtml(e.title)}</div>
             ${assignmentBadge}
           </div>
-          <span class="pill ${status}">${escapeHtml(getStatusLabel(status))}</span>
+          <span class="event-pills">${cardGamePillHtml(e.id)}<span class="pill ${status}">${escapeHtml(getStatusLabel(status))}</span></span>
         </div>
 
         <div class="event-info">
@@ -109,6 +110,8 @@ function restoreEventsForRender() {
 }
 
 export function render() {
+  // 카드 게임 칩 — 설정이 바뀌면 다시 그린다
+  ensureCardGamesWatch(rerenderForCardGames);
   refreshIndexDomRefs();
   if (!IX.root) return;
 
@@ -193,4 +196,8 @@ export function refreshCardStatuses() {
   });
   // 아침 6시를 넘겨 내려가야 할 날짜가 생기면 순서를 다시 맞춘다
   if (IX.events.length && currentDoneKey() !== renderedDoneKey) render();
+}
+
+function rerenderForCardGames() {
+  render();
 }

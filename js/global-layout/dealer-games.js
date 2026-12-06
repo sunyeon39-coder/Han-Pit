@@ -13,7 +13,6 @@ import { GL } from "./state.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { escapeHtml, isEmptyPerson } from "./utils.js";
 import { getCurrentTournamentWaiting } from "./waiting.js";
-import { formatSeatAddEventLabel } from "./seat-add-event-picker.js";
 import { showToast } from "../shared/toast.js";
 
 export const DEALER_GAMES_DOC = "dealerGames";
@@ -176,24 +175,6 @@ function knownDealers() {
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "ko"));
 }
 
-function knownCards() {
-  const ids = new Set();
-  for (const s of GL.globalSeats || []) {
-    const eid = seatEventId(s);
-    if (eid) ids.add(eid);
-  }
-  for (const k of Object.keys(draft?.cards || {})) ids.add(k);
-  return [...ids].sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
-}
-
-function cardLabel(eid) {
-  try {
-    return formatSeatAddEventLabel(eid) || eid;
-  } catch {
-    return eid;
-  }
-}
-
 function modalBodyHtml() {
   const games = draft.games;
   const gamesHtml = `
@@ -206,26 +187,6 @@ function modalBodyHtml() {
           <button type="submit" class="gl-games-add__btn">추가</button>
         </form>
       </div>
-    </div>`;
-
-  const cards = knownCards();
-  const cardsHtml = `
-    <div class="gl-games-sec">
-      <div class="gl-games-sec__title">카드별 게임 <span class="gl-games-sec__hint">정해 두면 그 카드 Seat 에는 태그 있는 딜러만 추천돼요</span></div>
-      ${cards.length
-        ? `<div class="gl-games-cards">${cards
-            .map(
-              (eid) => `
-          <label class="gl-games-card">
-            <span class="gl-games-card__name">${escapeHtml(cardLabel(eid))}</span>
-            <select data-card-game="${escapeHtml(eid)}">
-              <option value="">조건 없음</option>
-              ${games.map((g) => `<option value="${escapeHtml(g)}" ${draft.cards[eid] === g ? "selected" : ""}>${escapeHtml(g)}</option>`).join("")}
-            </select>
-          </label>`
-            )
-            .join("")}</div>`
-        : `<div class="gl-games-empty">카드가 지정된 Seat 이 아직 없어요.</div>`}
     </div>`;
 
   const q = dealerQuery.trim().toLowerCase();
@@ -252,7 +213,7 @@ function modalBodyHtml() {
           : `<div class="gl-games-empty">딜러가 없어요.</div>`}
       </div>
     </div>`;
-  return gamesHtml + cardsHtml + dealersHtml;
+  return gamesHtml + `<p class="gl-games-note">카드별 게임은 대회 화면 「카드 관리」에서 카드마다 정해요.</p>` + dealersHtml;
 }
 
 function renderModal({ keepSearchFocus = false } = {}) {
@@ -314,7 +275,6 @@ export function openDealerGamesModal() {
       </div>
     </div>`;
   modalEl.addEventListener("click", onClick);
-  modalEl.addEventListener("change", onChange);
   modalEl.addEventListener("input", onInput);
   modalEl.addEventListener("submit", onSubmit);
   document.body.appendChild(modalEl);
@@ -365,15 +325,6 @@ function onClick(e) {
         save.textContent = "저장";
       });
   }
-}
-
-function onChange(e) {
-  const sel = e.target.closest("[data-card-game]");
-  if (!sel) return;
-  const eid = sel.getAttribute("data-card-game");
-  if (sel.value) draft.cards[eid] = sel.value;
-  else delete draft.cards[eid];
-  markDirty();
 }
 
 function onInput(e) {

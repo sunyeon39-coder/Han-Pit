@@ -18,6 +18,7 @@ import {
   purgeDeletedEventData
 } from "./event-cards-delete-cleanup.js";
 import { upsertIndexEventInCache, removeIndexEventFromCache } from "./event-cards-loaders.js";
+import { saveCardGame } from "./event-card-games.js";
 
 function canManageCurrentTournamentOps() {
   const tournamentId = getTournamentId();
@@ -117,8 +118,16 @@ export async function saveEventCard() {
       tournamentId
     );
 
+    let gameNote = "";
+    try {
+      await saveCardGame(docId);
+    } catch (gameErr) {
+      console.warn("card game save:", gameErr);
+      gameNote = "\n(게임 설정은 저장하지 못했습니다. 다시 저장해 주세요.)";
+    }
+
     alert(
-      "카드가 저장되었습니다.\n같은 카드 ID·Box ID라도 날짜가 다르면 별도 카드로 생성됩니다."
+      "카드가 저장되었습니다.\n같은 카드 ID·Box ID라도 날짜가 다르면 별도 카드로 생성됩니다." + gameNote
     );
   } catch (err) {
     console.error(err);
