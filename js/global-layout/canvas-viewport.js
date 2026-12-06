@@ -6,7 +6,8 @@ import {
   isSeatPlaceMode,
   snapAllSeatsToGrid,
   undoSnapAllSeats,
-  syncPlaceToggleButton
+  syncPlaceToggleButton,
+  scheduleSeatPlaceGrid
 } from "./seat-place-grid.js";
 
 const CANVAS_ZOOM_MIN = 0.35;
@@ -58,6 +59,8 @@ export function applyGlobalLayoutCanvasTransform(canvas) {
   GL.canvasZoom = clampCanvasZoom(GL.canvasZoom || 1);
   layer.style.transform = `translate(${GL.canvasPanX}px, ${GL.canvasPanY}px) scale(${GL.canvasZoom})`;
   layer.style.transformOrigin = "center center";
+  // Seat 배치 칸: 축소·이동으로 보이는 영역이 넓어지면 칸도 그만큼 더 깐다
+  scheduleSeatPlaceGrid();
   const label = GL.canvasZoomBar?.querySelector("[data-zoom-label]");
   if (label) {
     label.textContent = `${Math.round(GL.canvasZoom * 100)}%`;

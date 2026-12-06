@@ -140,6 +140,29 @@ function overlaps(a, b) {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
+/** 지금 화면(뷰포트)에 보이는 영역의 오른쪽·아래 끝 — 캔버스 좌표(확대 비율·이동 반영) */
+function visibleExtent(inner) {
+  const vp = inner.closest(".layout-canvas-viewport") || inner.parentElement;
+  if (!vp) return { w: 0, h: 0 };
+  const zoom = Math.max(0.1, Number(GL.canvasZoom) || 1);
+  const ir = inner.getBoundingClientRect();
+  const vr = vp.getBoundingClientRect();
+  return {
+    w: Math.ceil((vr.right - ir.left) / zoom) + 400,
+    h: Math.ceil((vr.bottom - ir.top) / zoom) + 300
+  };
+}
+
+let gridRaf = 0;
+/** 확대·축소·이동 때 — 다음 프레임에 한 번만 다시 계산 */
+export function scheduleSeatPlaceGrid() {
+  if (!isSeatPlaceMode() || gridRaf) return;
+  gridRaf = requestAnimationFrame(() => {
+    gridRaf = 0;
+    renderSeatPlaceGrid();
+  });
+}
+
 export function renderSeatPlaceGrid() {
   const inner = getInner();
   if (!inner) return;
@@ -156,9 +179,19 @@ export function renderSeatPlaceGrid() {
   if (inner.firstChild !== layer) inner.insertBefore(layer, inner.firstChild);
 
   const rects = seatRects(inner);
-  const { seatW, seatH, xLines, yLines } = gridGeometry(rects, inner.clientWidth, inner.clientHeight);
+  // 축소하면 화면에 보이는 영역이 캔버스 원래 크기보다 넓어진다 — 보이는 영역 끝까지(+여유) 칸을 깐다
+  const { w: visW, h: visH } = visibleExtent(inner);
+  const { seatW, seatH, xLines, yLines } = gridGeometry(
+    rects,
+    Math.max(inner.clientWidth, visW),
+    Math.max(inner.clientHeight, visH)
+  );
   const cw = seatW + CELL_INSET * 2;
   const ch = seatH + CELL_INSET * 2;
+  // 칸·Seat 이 그대로면 다시 그리지 않는다(확대·이동 중 매 프레임 호출돼도 가볍게)
+  const sig = `${xLines.length}x${yLines.length}|${seatW}x${seatH}|${rects.map((r) => `${r.x},${r.y},${r.w},${r.h}`).join(";")}`;
+  if (layer.dataset.sig === sig) return;
+  layer.dataset.sig = sig;
 
   const parts = [];
   for (const sy of yLines) {
