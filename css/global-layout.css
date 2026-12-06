@@ -2876,6 +2876,42 @@ body.page-global-layout .pc-panel .wait-search-row .wait-tool-btn {
   font-size: 14px;
 }
 
+/* 교대 추천 — 추천 종류 필터 */
+.gl-rot-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.gl-rot-filter__opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #c9d2e3;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+}
+
+.gl-rot-filter__opt:has(input:checked) {
+  border-color: rgba(61, 219, 196, 0.55);
+  background: rgba(61, 219, 196, 0.1);
+  color: #e8fbf8;
+}
+
+.gl-rot-filter__opt input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #3ddbc4;
+}
+
 /* 교대 추천 목록 */
 .gl-rot-list {
   display: flex;

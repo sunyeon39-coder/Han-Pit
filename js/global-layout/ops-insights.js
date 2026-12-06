@@ -107,8 +107,30 @@ function personKey({ uid = "", name = "" } = {}) {
 
 /* ---------------- 1) 교대 추천 ---------------- */
 
+/** 추천 종류 필터 — 빈 Seat 채우기(fill) / 오래 앉은 Seat 교대(swap). 기기별로 기억 */
+const ROT_FILTER_KEY = "hanpit.rotationFilter";
+let rotFilter = loadRotFilter();
+
+function loadRotFilter() {
+  try {
+    const v = JSON.parse(localStorage.getItem(ROT_FILTER_KEY) || "null");
+    if (v && typeof v === "object") return { fill: v.fill !== false, swap: v.swap !== false };
+  } catch {
+    /* ignore */
+  }
+  return { fill: true, swap: true };
+}
+
+function saveRotFilter() {
+  try {
+    localStorage.setItem(ROT_FILTER_KEY, JSON.stringify(rotFilter));
+  } catch {
+    /* ignore */
+  }
+}
+
 /** 지금 상태로 추천 목록 계산 — [{ seat, waiting, kind: "fill"|"swap", seatedMs, waitMs }] */
-export function computeRotationSuggestions(nowMs = Date.now()) {
+export function computeRotationSuggestions(nowMs = Date.now(), { fill = true, swap = true } = {}) {
   const seats = Array.isArray(GL.globalSeats) ? GL.globalSeats : [];
   const pendingWids = new Set(
     [...GL.pendingSeatAssignments.values()].map((p) => String(p?.waiting?.id || "").trim()).filter(Boolean)
@@ -143,12 +165,12 @@ export function computeRotationSuggestions(nowMs = Date.now()) {
 
   const out = [];
   let wi = 0;
-  for (const s of empty) {
+  for (const s of fill ? empty : []) {
     if (wi >= waiting.length) break;
     const w = waiting[wi++];
     out.push({ seat: s, waiting: w, kind: "fill", seatedMs: 0, waitMs: nowMs - getWaitingDisplayStartMs(w) });
   }
-  for (const { s, seatedMs } of longSeated) {
+  for (const { s, seatedMs } of swap ? longSeated : []) {
     if (wi >= waiting.length) break;
     const w = waiting[wi++];
     out.push({ seat: s, waiting: w, kind: "swap", seatedMs, waitMs: nowMs - getWaitingDisplayStartMs(w) });
@@ -158,14 +180,25 @@ export function computeRotationSuggestions(nowMs = Date.now()) {
 
 let lastSuggestions = [];
 
+function rotationFilterHtml() {
+  return `
+    <div class="gl-rot-filter" role="group" aria-label="추천 종류">
+      <label class="gl-rot-filter__opt"><input type="checkbox" data-rot-filter="fill" ${rotFilter.fill ? "checked" : ""} />빈 Seat 채우기</label>
+      <label class="gl-rot-filter__opt"><input type="checkbox" data-rot-filter="swap" ${rotFilter.swap ? "checked" : ""} />오래 앉은 Seat 교대</label>
+    </div>`;
+}
+
 function rotationBodyHtml() {
-  const { suggestions, waitingCount } = computeRotationSuggestions();
+  const { suggestions, waitingCount } = computeRotationSuggestions(Date.now(), rotFilter);
   lastSuggestions = suggestions;
   if (!suggestions.length) {
-    const why = !waitingCount
-      ? "배치할 수 있는 대기자가 없습니다. (BLOCK·임시 배치된 사람 제외)"
-      : "빈 Seat 이 없고, 30분 이상 앉아 있는 Seat 도 없습니다.";
-    return `<p class="gl-insight-empty">${escapeHtml(why)}</p>`;
+    let why;
+    if (!rotFilter.fill && !rotFilter.swap) why = "추천 종류를 하나 이상 선택하세요.";
+    else if (!waitingCount) why = "배치할 수 있는 대기자가 없습니다. (BLOCK·임시 배치된 사람 제외)";
+    else if (!rotFilter.swap) why = "빈 Seat 이 없습니다.";
+    else if (!rotFilter.fill) why = "30분 이상 앉아 있는 Seat 이 없습니다.";
+    else why = "빈 Seat 이 없고, 30분 이상 앉아 있는 Seat 도 없습니다.";
+    return `${rotationFilterHtml()}<p class="gl-insight-empty">${escapeHtml(why)}</p>`;
   }
   const rows = suggestions
     .map((x, i) => {
@@ -184,8 +217,15 @@ function rotationBodyHtml() {
         </label>`;
     })
     .join("");
+  const how =
+    rotFilter.fill && rotFilter.swap
+      ? "빈 Seat 먼저, 그다음 오래 앉은 순(30분 이상)으로"
+      : rotFilter.fill
+        ? "빈 Seat 에"
+        : "오래 앉은 순(30분 이상)으로";
   return `
-    <p class="gl-insight-hint">빈 Seat 먼저, 그다음 오래 앉은 순(30분 이상)으로 오래 기다린 대기자를 짝지었습니다. 고른 줄만 임시 배치되고, 저장은 배치확인에서 합니다.</p>
+    ${rotationFilterHtml()}
+    <p class="gl-insight-hint">${how} 오래 기다린 대기자를 짝지었습니다. 고른 줄만 임시 배치되고, 저장은 배치확인에서 합니다.</p>
     <div class="gl-rot-list">${rows}</div>`;
 }
 
@@ -422,7 +462,18 @@ function onModalClick(e) {
 }
 
 function onModalChange(e) {
-  if (e.target instanceof Element && e.target.matches("input[data-rot-idx]")) updateRotationApplyCount();
+  const el = e.target instanceof Element ? e.target : null;
+  if (!el) return;
+  if (el.matches("input[data-rot-idx]")) {
+    updateRotationApplyCount();
+    return;
+  }
+  const kind = el.matches("input[data-rot-filter]") ? el.getAttribute("data-rot-filter") : "";
+  if (kind === "fill" || kind === "swap") {
+    rotFilter = { ...rotFilter, [kind]: el.checked };
+    saveRotFilter();
+    if (modalKind === "rotation") setModalBody(rotationBodyHtml(), rotationFootHtml());
+  }
 }
 
 /* ---------------- 리포트 내보내기 (엑셀) ---------------- */
