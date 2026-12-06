@@ -9,6 +9,7 @@ import { scheduleChainGroupsRender } from "./chain-groups.js";
 import { openDealerGamesModal } from "./dealer-games.js";
 import { wireDealerFinderOnce } from "./dealer-finder.js";
 import { wireKeyboardShortcutsOnce } from "./keyboard-shortcuts.js";
+import { deleteSelectedSeats } from "./bulk-seat-delete.js";
 import { mergeSeatIntoChain, seatLabelText } from "./rotation-chain.js";
 import { clearOwnOtherSessionStaged } from "./remote-staged-seats.js";
 import { reclaimMyPickFromOtherWindow } from "./waiting-picks.js";
@@ -1049,30 +1050,13 @@ export function bindGlobalLayoutEventHandlers() {
       }
       return;
     }
-    const toDelete = [...GL.selectedSeatIds];
-    if (!toDelete.length) return;
-    if (toDelete.length > 1 && !confirm(`선택한 ${toDelete.length}개의 좌석을 삭제하시겠습니까?`)) {
-      return;
-    }
+    if (!GL.selectedSeatIds.size) return;
+    e.preventDefault();
+    // 버튼「선택 삭제」와 같은 경로 — 한 번 묻고, 앉아 있는 사람은 대기로 돌린 뒤 삭제
     try {
-      for (const key of toDelete) {
-        const seat = GL.globalSeats.find(
-          (s) =>
-            String(s.seatId || "").trim() === key ||
-            String(s.__firestoreDocId || "").trim() === key
-        );
-        await deleteGlobalSeat(String(seat?.seatId || key || "").trim(), {
-          firestoreDocId: String(seat?.__firestoreDocId || key || "").trim()
-        });
-      }
-      renderSeats(GL.globalSeats);
-      if (layoutIsMobile()) {
-        if (GL.activeTab === "seat") renderSeatPanel();
-      } else {
-        refreshGlobalLayoutPcOpsPanel();
-      }
+      await deleteSelectedSeats();
     } catch (err) {
-      console.error("keyboard deleteGlobalSeat error:", err);
+      console.error("keyboard deleteSelectedSeats error:", err);
     }
   });
 

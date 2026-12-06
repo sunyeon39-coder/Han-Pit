@@ -5426,3 +5426,14 @@ body.page-global-layout:not(.gl-mobile-mode) .pc-panel .global-pc-ops-scroll > .
 body.page-global-layout:not(.gl-mobile-mode) .pc-panel .panel-body {
   padding-bottom: 6px;
 }
+
+/* 상단 막대 「선택 삭제 (N)」 */
+.layout-canvas-zoom-btn.layout-canvas-bulk-del {
+  background: rgba(255, 92, 92, 0.16) !important;
+  color: #ff8a8a !important;
+}
+.layout-canvas-zoom-btn.layout-canvas-bulk-del:hover {
+  background: rgba(255, 92, 92, 0.28) !important;
+  color: #fff !important;
+}
+.layout-canvas-zoom-btn.layout-canvas-bulk-del[hidden] { display: none !important; }

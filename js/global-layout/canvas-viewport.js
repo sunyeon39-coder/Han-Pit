@@ -77,7 +77,8 @@ export function initGlobalLayoutZoomBarDom() {
     !bar.querySelector("[data-align-row]") ||
     !bar.querySelector("[data-place-toggle]") ||
     !bar.querySelector("[data-place-snap]") ||
-    !bar.querySelector("[data-find-input]");
+    !bar.querySelector("[data-find-input]") ||
+    !bar.querySelector("[data-bulk-delete]");
   if (needsMarkup) {
     bar.innerHTML = zoomBarHtml();
     delete bar.dataset.zoomButtonsBound;
@@ -91,6 +92,7 @@ export function zoomBarHtml() {
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-place-btn" data-place-unsnap title="칸에 맞추기 전 위치로 되돌립니다" hidden>되돌리기</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-align-btn" data-align-row title="선택 Seat 2개 이상 · 같은 높이(가로 한 줄). ⌘/Ctrl+클릭으로 다중 선택">가로 정렬</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-align-btn" data-align-col title="선택 Seat 2개 이상 · 같은 좌우(세로 한 줄). ⌘/Ctrl+클릭으로 다중 선택">세로 정렬</button>
+      <button type="button" class="layout-canvas-zoom-btn layout-canvas-bulk-del" data-bulk-delete title="선택한 Seat 삭제 (Delete 키) · 앉아 있는 사람은 대기로" hidden>선택 삭제</button>
       <button type="button" class="layout-canvas-zoom-btn" data-zoom-out aria-label="축소">−</button>
       <span class="layout-canvas-zoom-label" data-zoom-label>100%</span>
       <button type="button" class="layout-canvas-zoom-btn" data-zoom-in aria-label="확대">+</button>
@@ -110,6 +112,13 @@ export function refreshGlobalLayoutAlignButtonState() {
   }
   const placeBtn = bar.querySelector("[data-place-toggle]");
   if (placeBtn) placeBtn.hidden = !canManageGlobalLayoutOps();
+  const delBtn = bar.querySelector("[data-bulk-delete]");
+  if (delBtn) {
+    const n = canManageGlobalLayoutOps() ? GL.selectedSeatIds.size : 0;
+    delBtn.hidden = n < 1;
+    const text = `선택 삭제 (${n})`;
+    if (delBtn.textContent !== text) delBtn.textContent = text;
+  }
   syncPlaceToggleButton();
 }
 
@@ -282,6 +291,10 @@ export function wireGlobalLayoutZoomBarOnce() {
     void undoSnapAllSeats();
   });
 
+  bar.querySelector("[data-bulk-delete]")?.addEventListener("click", async () => {
+    const { deleteSelectedSeats } = await import("./bulk-seat-delete.js");
+    await deleteSelectedSeats();
+  });
   bar.querySelector("[data-align-row]")?.addEventListener("click", async () => {
     if (!canManageGlobalLayoutOps() || GL.selectedSeatIds.size < 2) return;
     const { alignSelectedGlobalSeats } = await import("./firestore-ops.js");
