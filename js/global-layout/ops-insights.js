@@ -1,7 +1,7 @@
 /**
  * 운영 보조 창 두 개 (관리자 전용, 읽기 + 임시 배치만 — Firestore 에 직접 쓰지 않는다)
  *
- * 1) 교대 추천: 빈 Seat 먼저, 그다음 오래 앉은 Seat 순으로 오래 기다린 대기자와 짝지어 보여주고,
+ * 1) 교대 추천: 빈 Seat 먼저, 그다음 오래 앉은 Seat 순으로(앉은 시간 제한 없음) 오래 기다린 대기자와 짝지어 보여주고,
  *    고른 줄만 "임시 배치"(stagePendingSeatAssignment)한다. 실제 저장은 기존 배치확인/즉시확인.
  * 2) 오늘 근무 요약: 운영일(06:00 시작) 기준으로 각 좌석의 seatHistory + 현재 착석을 합쳐
  *    사람별 총 근무 시간·배치 횟수·최장 연속·현재 상태를 보여준다.
@@ -30,8 +30,6 @@ import { showToast } from "../shared/toast.js";
 import { seatHistoryReasonLabel } from "./seat-history.js";
 
 const MIN = 60 * 1000;
-/** 이보다 짧게 앉은 Seat 은 교대 추천에서 뺀다 */
-const ROTATION_MIN_SEATED_MS = 30 * MIN;
 const OP_DAY_START_HOUR = 6;
 
 /* ---------------- 공통 모달 ---------------- */
@@ -160,7 +158,6 @@ export function computeRotationSuggestions(nowMs = Date.now(), { fill = true, sw
   const longSeated = usable
     .filter((s) => !isEmptyPerson(String(s?.person || "").trim()))
     .map((s) => ({ s, seatedMs: nowMs - (getGlobalSeatSeatedAtMs(s) || nowMs) }))
-    .filter((x) => x.seatedMs >= ROTATION_MIN_SEATED_MS)
     .sort((a, b) => b.seatedMs - a.seatedMs);
 
   const out = [];
@@ -196,8 +193,8 @@ function rotationBodyHtml() {
     if (!rotFilter.fill && !rotFilter.swap) why = "추천 종류를 하나 이상 선택하세요.";
     else if (!waitingCount) why = "배치할 수 있는 대기자가 없습니다. (BLOCK·임시 배치된 사람 제외)";
     else if (!rotFilter.swap) why = "빈 Seat 이 없습니다.";
-    else if (!rotFilter.fill) why = "30분 이상 앉아 있는 Seat 이 없습니다.";
-    else why = "빈 Seat 이 없고, 30분 이상 앉아 있는 Seat 도 없습니다.";
+    else if (!rotFilter.fill) why = "교대할 수 있는 착석 Seat 이 없습니다.";
+    else why = "빈 Seat 도, 교대할 수 있는 착석 Seat 도 없습니다.";
     return `${rotationFilterHtml()}<p class="gl-insight-empty">${escapeHtml(why)}</p>`;
   }
   const rows = suggestions
@@ -219,10 +216,10 @@ function rotationBodyHtml() {
     .join("");
   const how =
     rotFilter.fill && rotFilter.swap
-      ? "빈 Seat 먼저, 그다음 오래 앉은 순(30분 이상)으로"
+      ? "빈 Seat 먼저, 그다음 오래 앉은 순으로"
       : rotFilter.fill
         ? "빈 Seat 에"
-        : "오래 앉은 순(30분 이상)으로";
+        : "오래 앉은 순으로";
   return `
     ${rotationFilterHtml()}
     <p class="gl-insight-hint">${how} 오래 기다린 대기자를 짝지었습니다. 고른 줄만 임시 배치되고, 저장은 배치확인에서 합니다.</p>
