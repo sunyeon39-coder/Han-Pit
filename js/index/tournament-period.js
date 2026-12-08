@@ -21,6 +21,38 @@ import {
 /* ===============================
    TOURNAMENT PERIOD GUARD
 =============================== */
+/* 대회 기간 밖 — 운영 관리자(시스템 admin·직접 허용)는 그대로 들어가고, 근무자만 허브로 */
+let periodBypassCheck = () => false;
+export function setPeriodBypassCheck(fn) {
+  if (typeof fn === "function") periodBypassCheck = fn;
+}
+let bypassNoticeShown = false;
+let periodChecking = false;
+async function blockIfOutOfPeriod(message) {
+  if (IX.periodBlocked || periodChecking) return;
+  periodChecking = true;
+  try {
+    // 권한(프로필)을 아직 못 받았으면 잠깐 기다렸다가 판단 — 관리자가 튕기지 않게
+    for (let i = 0; i < 40 && !periodBypassCheck() && !IX.currentUserProfile; i += 1) {
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    if (isTournamentActive(IX.currentTournament)) return;
+    if (periodBypassCheck()) {
+      if (!bypassNoticeShown) {
+        bypassNoticeShown = true;
+        import("../shared/toast.js")
+          .then((m) => m.showToast?.("대회 기간이 아니에요 — 관리자라 들어왔어요", { durationMs: 3500 }))
+          .catch(() => {});
+      }
+      return;
+    }
+    routeToHub(message);
+  } finally {
+    periodChecking = false;
+  }
+}
+export { blockIfOutOfPeriod };
+
 function routeToHub(message) {
   if (IX.periodBlocked) return;
   IX.periodBlocked = true;
@@ -146,8 +178,7 @@ async function initTournamentPeriodWatch() {
       applyTournamentDoc(snap);
 
       if (!isTournamentActive(IX.currentTournament)) {
-        routeToHub("대회 기간이 아니거나 종료되어 허브로 이동합니다.");
-        return;
+        void blockIfOutOfPeriod("대회 기간이 아니거나 종료되어 허브로 이동합니다.");
       }
     }
 
@@ -169,7 +200,7 @@ async function initTournamentPeriodWatch() {
         applyTournamentDoc(docSnap);
 
         if (!isTournamentActive(IX.currentTournament)) {
-          routeToHub("대회 기간이 종료되어 허브로 이동합니다.");
+          void blockIfOutOfPeriod("대회 기간이 종료되어 허브로 이동합니다.");
         }
       },
       (error) => {

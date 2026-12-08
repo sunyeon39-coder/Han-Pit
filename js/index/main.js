@@ -77,7 +77,7 @@ import { getNowMs } from "./dealer-attendance-format.js";
 
 const ATTENDANCE_LOG_RETENTION_MS = 45 * 24 * 60 * 60 * 1000;
 
-import { routeToHub, initTournamentPeriodWatch } from "./tournament-period.js";
+import { initTournamentPeriodWatch, blockIfOutOfPeriod, setPeriodBypassCheck } from "./tournament-period.js";
 import {
   seedIndexOpsFromSessionCache,
   seedIndexTournamentMetaFromHubCache,
@@ -234,6 +234,9 @@ async function loadIndexUserProfile(user) {
     tournamentMeta: indexTournamentMeta()
   });
 }
+
+// 대회 기간 밖에도 운영 관리자는 들어올 수 있게
+setPeriodBypassCheck(() => indexOpsAccessOk(auth.currentUser));
 
 function indexOpsAccessOk(user = auth.currentUser) {
   const tid = getTournamentId();
@@ -870,7 +873,7 @@ setInterval(() => {
 
 setInterval(() => {
   if (IX.currentTournament && !isTournamentActive(IX.currentTournament)) {
-    routeToHub("대회 기간이 종료되어 허브로 이동합니다.");
+    void blockIfOutOfPeriod("대회 기간이 종료되어 허브로 이동합니다.");
   }
 }, 60000);
 
