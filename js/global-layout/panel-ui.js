@@ -98,7 +98,7 @@ function waitingPanelFingerprint(waiting = []) {
     })
     .join(";");
   const pendingKey = [...GL.pendingSeatAssignments.keys()].sort().join(",");
-  return `S:${seatedKey}|W:${waitingKey}|M:${GL.waitingViewMode}|P:${pendingKey}|R:${remoteStagedFingerprint()}|Q:${normalizeWaitSearch(GL.waitSearchQuery)}|DD:${canDragWaitingRows() ? 1 : 0}`;
+  return `S:${seatedKey}|W:${waitingKey}|M:${GL.waitingViewMode}|P:${pendingKey}|R:${remoteStagedFingerprint()}|Q:${normalizeWaitSearch(GL.waitSearchQuery)}|DD:${canDragWaitingRows() ? 1 : 0}|A:${canManageGlobalLayoutOps() ? 1 : 0}`;
 }
 
 /** 대기 검색어 정규화 — 공백 무시, 대소문자 무시 */
@@ -585,7 +585,7 @@ export function renderWaiting(_waiting) {
         <div class="seat-inline-actions">
           ${deleteBtn}
           ${isAdminViewForWaiting && isSelfCheckIn ? `<button class="pill-inline wait-call-btn" type="button" data-call-wid="${escapeHtml(wid)}" data-call-uid="${escapeHtml(String(w.uid || "").trim())}" data-call-name="${escapeHtml(String(w.name || "").trim())}" title="딜러에게 호출 알림 보내기">호출</button>` : ""}
-          <span class="time-chip ${tClass}" data-wait-start="${startMs}" data-wait-id="${escapeHtml(wid)}">${fmtElapsed(elapsed)}</span>
+          ${canManageGlobalLayoutOps() ? `<span class="time-chip ${tClass}" data-wait-start="${startMs}" data-wait-id="${escapeHtml(wid)}">${fmtElapsed(elapsed)}</span>` : ""}
         </div>
       </div>
     </div>

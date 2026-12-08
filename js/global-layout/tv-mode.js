@@ -168,6 +168,8 @@ function render() {
         .join("")
     : `<li class="gl-tv-empty">예정된 교대가 없습니다</li>`;
 
+  // 대기 시간은 관리자에게만 — 근무자 화면엔 순서와 이름만
+  const showWaitTime = canManageGlobalLayoutOps();
   root.querySelector(".gl-tv__waiting").innerHTML = waiting.length
     ? waiting
         .map(
@@ -175,7 +177,7 @@ function render() {
         <li class="gl-tv-w ${i < 3 ? "is-next" : ""} ${isMeUid(w.uid) ? "is-me" : ""}">
           <span class="gl-tv-w__n">${i + 1}</span>
           <span class="gl-tv-w__name">${escapeHtml(String(w.name || w.uid || "-"))}</span>
-          <span class="gl-tv-w__time">${escapeHtml(fmtWait(now - getWaitingDisplayStartMs(w)))}</span>
+          ${showWaitTime ? `<span class="gl-tv-w__time">${escapeHtml(fmtWait(now - getWaitingDisplayStartMs(w)))}</span>` : ""}
         </li>`
         )
         .join("")
