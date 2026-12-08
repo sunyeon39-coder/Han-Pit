@@ -276,8 +276,7 @@ function renderAdminToggles() {
   const btn = (key, label, title) =>
     `<button type="button" class="gl-tv__toggle ${st[key] ? "is-on" : ""}" data-tv-setting="${key}" title="${title}"><i></i>${label}</button>`;
   box.innerHTML =
-    btn("tvInstant", "바로 보이기", "배치확인 즉시 다음 교대에 표시 · 즉시확인/확정된 교대도 5분간 '완료'로 표시") +
-    btn("mobileTv", "모바일 TV", "관리자 휴대폰에서도 처음부터 TV 화면으로 (근무자는 항상 TV 화면)");
+    btn("tvInstant", "바로 보이기", "배치확인 즉시 다음 교대에 표시 · 즉시확인/확정된 교대도 5분간 '완료'로 표시");
 }
 
 function showChrome() {
@@ -413,14 +412,13 @@ let autoOpenedForWorker = false;
 
 /**
  * 근무자(운영 권한 없음) — 기기와 관계없이 처음부터 TV 화면. 닫아도 오른쪽 아래 TV 버튼으로 다시 연다.
- * 관리자 — 휴대폰에서는 항상 TV 버튼, 「모바일 TV」가 켜져 있으면 휴대폰에서 처음 한 번 자동으로 연다.
+ * 관리자 — 휴대폰 화면이면 처음부터 TV 화면(닫으면 일반 화면, TV 버튼으로 다시). PC 는 일반 화면.
  * 권한이 아직 확인되지 않았으면(GL.opsResolved) 아무것도 하지 않는다 — 관리자에게 TV 가 잠깐 떴다 사라지지 않게.
  */
 export function syncMobileTvEntry() {
   if (GL.opsResolved !== true) return;
   const admin = canManageGlobalLayoutOps();
   const mobile = layoutIsMobile();
-  const { mobileTv } = getDisplaySettings();
   const show = !admin || mobile;
   if (!show) {
     fab?.remove();
@@ -435,12 +433,13 @@ export function syncMobileTvEntry() {
     document.body.appendChild(fab);
   }
   // 근무자로 보고 자동으로 열었는데 관리자로 확인되면 닫는다(캐시된 권한이 늦게 바뀐 경우)
-  if (admin && autoOpenedForWorker && root) {
+  if (admin && !mobile && autoOpenedForWorker && root) {
     autoOpenedForWorker = false;
     closeTvMode();
   }
   if (autoOpened || root) return;
-  if (!admin || (mobile && mobileTv)) {
+  // 휴대폰 화면이면 관리자도 TV 로 시작(✕ 로 닫으면 일반 화면, TV 버튼으로 다시)
+  if (!admin || mobile) {
     autoOpened = true;
     autoOpenedForWorker = !admin;
     openTvMode();
