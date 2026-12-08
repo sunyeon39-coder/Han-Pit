@@ -407,6 +407,7 @@ export function startGlobalLayoutApp() {
       }
     });
     GL.topicText = String(GL.currentTournament?.topicText || "");
+    GL.topicI18n = GL.currentTournament?.topicI18n || null;
     renderGlobalLayoutTopicBar();
     syncGlobalLayoutMobileChrome();
     if (GL.urlEventId && GL.urlBoxId) {
@@ -544,6 +545,7 @@ export function startGlobalLayoutApp() {
           if (globalLayoutSessionUid !== user.uid) return;
           if (!GL.topicText) {
             GL.topicText = String(GL.currentTournament?.topicText || "");
+            GL.topicI18n = GL.currentTournament?.topicI18n || null;
             renderGlobalLayoutTopicBar();
           }
           refreshGlobalLayoutAdminUi();

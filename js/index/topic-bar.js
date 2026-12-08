@@ -1,4 +1,5 @@
 import { IX } from "./state.js";
+import { topicTextForLang } from "../shared/topic-i18n.js";
 
 // 텍스트가 실제로 안 바뀌었으면 DOM을 다시 안 건드린다 — 이 함수를 부르는 쪽(tournament
 // 문서 onSnapshot)은 공지 문구와 무관한 다른 필드가 바뀔 때도 매번 다시 호출하는데,
@@ -7,7 +8,7 @@ import { IX } from "./state.js";
 let lastRenderedTopicText = null;
 
 export function renderIndexTopicBar() {
-  const text = String(IX.currentTournament?.topicText || "").trim();
+  const text = topicTextForLang(IX.currentTournament?.topicText, IX.currentTournament?.topicI18n);
   if (IX.topicBar) IX.topicBar.hidden = !text;
   if (text === lastRenderedTopicText) return;
   lastRenderedTopicText = text;

@@ -1044,9 +1044,12 @@ export function bindRealtime() {
     doc(db, "tournaments", GL.tournamentId),
     (snap) => {
       if (!snap.exists()) return;
-      const next = String(snap.data()?.topicText || "");
-      if (next === GL.topicText) return;
+      const data = snap.data() || {};
+      const next = String(data.topicText || "");
+      const nextI18n = data.topicI18n && typeof data.topicI18n === "object" ? data.topicI18n : null;
+      if (next === GL.topicText && JSON.stringify(nextI18n) === JSON.stringify(GL.topicI18n || null)) return;
       GL.topicText = next;
+      GL.topicI18n = nextI18n;
       renderGlobalLayoutTopicBar();
     },
     (err) => onRealtimeWatchError("topic watch error", err)

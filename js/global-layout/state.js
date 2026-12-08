@@ -36,6 +36,8 @@ export const GL = {
   currentTournament: null,
   /** tournaments/{id}.topicText — 상단 공지 배너 */
   topicText: "",
+  /** tournaments/{id}.topicI18n — 서버가 만든 { src, ko, en, ja } */
+  topicI18n: null,
   globalSeats: [],
   globalWaiting: [],
   /** realtime 스냅샷마다 증가 — getCurrentTournamentWaiting 캐시 무효화 */

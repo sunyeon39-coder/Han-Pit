@@ -16,6 +16,7 @@ import { chainLetters, getBlockedSeatIds, getRotationConfig, listChainPreviews }
 import { getDisplaySettings, onDisplaySettingsChange, setDisplaySetting } from "./display-settings.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { layoutIsMobile } from "../layout/layout-main-route-env.js";
+import { topicTextForLang } from "../shared/topic-i18n.js";
 
 const MIN = 60 * 1000;
 let root = null;
@@ -126,7 +127,7 @@ function chainRowHtml(u) {
 function renderTopic() {
   const box = root?.querySelector(".gl-tv__topic");
   if (!box) return;
-  const text = String(GL.topicText || "").trim();
+  const text = topicTextForLang(GL.topicText, GL.topicI18n);
   box.hidden = !text;
   if (box.dataset.text === text) return;
   box.dataset.text = text;

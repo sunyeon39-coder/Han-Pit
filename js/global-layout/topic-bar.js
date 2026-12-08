@@ -2,6 +2,7 @@ import { db } from "../firebase.js";
 import { doc, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { GL } from "./state.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
+import { topicTextForLang } from "../shared/topic-i18n.js";
 
 export function initGlobalLayoutTopicBarDom() {
   GL.topicEditBtn?.addEventListener("click", () => void editGlobalLayoutTopic());
@@ -13,7 +14,8 @@ export function initGlobalLayoutTopicBarDom() {
 let lastRenderedTopicText = null;
 
 export function renderGlobalLayoutTopicBar() {
-  const text = String(GL.topicText || "").trim();
+  // 고른 언어로 번역된 글(없으면 원문) — 관리자가 고칠 때는 원문(GL.topicText)을 고친다
+  const text = topicTextForLang(GL.topicText, GL.topicI18n);
   document.body.classList.toggle("has-topic-bar", !!text);
   if (GL.topicBar) GL.topicBar.hidden = !text;
   if (text === lastRenderedTopicText) return;
