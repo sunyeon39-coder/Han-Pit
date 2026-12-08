@@ -110,9 +110,13 @@ export function findActiveChainForSeat(seatId) {
   const cfg = getRotationConfig();
   if (!cfg.enabled) return null;
   const sid = String(seatId || "").trim();
+  // 지운 Seat 은 체인 설정에 남아 있어도 건너뛴다 — 안 그러면 그 자리에서 밀어내기가 조용히 멈춘다
+  const live = new Set((GL.globalSeats || []).map((x) => String(x?.seatId || "").trim()).filter(Boolean));
   for (const [chainId, chain] of Object.entries(cfg.chains || {})) {
     if (!chain || chain.enabled === false) continue;
-    const ids = Array.isArray(chain.seatIds) ? chain.seatIds.map((x) => String(x || "").trim()) : [];
+    const ids = (Array.isArray(chain.seatIds) ? chain.seatIds.map((x) => String(x || "").trim()) : []).filter(
+      (x) => !live.size || live.has(x)
+    );
     const index = ids.indexOf(sid);
     if (index >= 0) return { chainId, chain, index, seatIds: ids };
   }
@@ -431,6 +435,8 @@ export async function finalizeChainImmediately(seatId, plan) {
       if (!snap.exists()) break;
       const d = snap.data() || {};
       if (!isEmptyPerson(String(d.incomingPerson || "").trim())) break;
+      // 서버와 같게 — 비상/Break 표시 Seat 에서 멈춘다(그 사이 표시가 켜졌을 수 있다)
+      if (seatAlertKind(d)) break;
       const occ = String(d.person || "").trim();
       const occEmpty = isEmptyPerson(occ);
       const hist = Array.isArray(d.seatHistory) ? d.seatHistory.filter(Boolean) : [];
@@ -465,10 +471,25 @@ export async function finalizeChainImmediately(seatId, plan) {
     }
     const rest = carry;
 
+    // 서버 finalize 와 같은 규칙 — 휴식으로 갈 사람이 이번에 덮어쓰는 Seat 말고 다른 Seat 에도
+    // 앉아 있으면 대기로 보내지 않는다(같은 사람이 앉아 있으면서 대기에도 있는 상태 방지)
+    const samePerson = (x, y) =>
+      x.uid && y.uid ? x.uid === y.uid : !x.uid && !y.uid && !!x.name && x.name === y.name;
+    const touchedSeatIds = new Set([String(seatId), ...succ.map((x) => String(x.sid))]);
+    const restHasOtherSeat = rest
+      ? moved.some((m) => samePerson(m, rest)) ||
+        (GL.globalSeats || []).some(
+          (s2) =>
+            !touchedSeatIds.has(String(s2?.seatId || "").trim()) &&
+            !isEmptyPerson(String(s2?.person || "").trim()) &&
+            samePerson({ uid: String(s2.personUid || "").trim(), name: String(s2.person || "").trim() }, rest)
+        )
+      : false;
+
     // 휴식으로 가는 사람의 기존 대기 문서(있으면) — 읽기는 쓰기보다 먼저
     let restRows = [];
     let restRefs = [];
-    if (rest) {
+    if (rest && !restHasOtherSeat) {
       const canonical = globalWaitingDocRef(db, tid, resolveCanonicalWaitingDocId({ uid: rest.uid, name: rest.name }));
       const found = findGlobalWaitingEntryRefs(db, tid, GL.globalWaiting, rest);
       restRefs = found.some((r) => r.path === canonical.path) ? found : [canonical, ...found];
@@ -522,7 +543,7 @@ export async function finalizeChainImmediately(seatId, plan) {
       attendance(m, "assigned");
       notify.push({ uid: m.uid, seat: m.seat });
     }
-    if (rest) {
+    if (rest && !restHasOtherSeat) {
       const nextRows = rebuildWaitingAfterSeatToWait(restRows, tid, rest, now, {
         source: "rotation_chain_rest",
         resetJoinedAt: true
