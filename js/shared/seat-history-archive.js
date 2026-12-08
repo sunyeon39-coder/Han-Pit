@@ -26,6 +26,7 @@ export function seatHistoryArchiveDocId(eventId = "", boxId = "", label = "") {
 }
 
 const ARCHIVE_MAX = 200;
+const RESTORE_MAX = 40; // global-layout/seat-history.js MAX_SEAT_HISTORY 와 같게
 
 /** 운영일 시작 이후 갱신된 보관 이력 — 근무 요약용 [{ label, seatHistory }] */
 export async function loadArchivedSeatHistorySince(tournamentId, sinceMs) {
@@ -100,7 +101,9 @@ export async function loadArchivedSeatHistory(tournamentId, { eventId, boxId, la
     const snap = await getDoc(doc(db, "tournaments", tid, "global_seats_archive", archiveId));
     if (!snap.exists()) return [];
     const data = snap.data() || {};
-    return Array.isArray(data.seatHistory) ? data.seatHistory.filter((h) => h && typeof h === "object") : [];
+    // 보관소는 최대 200건까지 모아 두지만 Seat 에는 원래대로 최근 40건만 되돌린다(Seat 문서가 커지지 않게)
+    const list = Array.isArray(data.seatHistory) ? data.seatHistory.filter((h) => h && typeof h === "object") : [];
+    return list.slice(-RESTORE_MAX);
   } catch (err) {
     console.warn("loadArchivedSeatHistory:", err?.code || err);
     return [];
@@ -121,7 +124,7 @@ export async function loadArchivedSeatHistoryByLayoutDoc(tournamentId, eventDocI
       const data = d.data() || {};
       const key = seatHistoryArchiveLabelKey(data.label);
       const history = Array.isArray(data.seatHistory)
-        ? data.seatHistory.filter((h) => h && typeof h === "object")
+        ? data.seatHistory.filter((h) => h && typeof h === "object").slice(-RESTORE_MAX)
         : [];
       if (history.length) map.set(key, history);
     });

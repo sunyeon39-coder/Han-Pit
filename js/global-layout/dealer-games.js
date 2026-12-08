@@ -8,7 +8,15 @@
  *   { games: ["PLO", …], cards: { eventId: "PLO" }, dealers: { "u:uid" | "n:이름": ["PLO", …] } }
  */
 import { db } from "../firebase.js";
-import { doc, onSnapshot, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import {
+  deleteField,
+  doc,
+  FieldPath,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+  updateDoc
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { GL } from "./state.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { escapeHtml, isEmptyPerson } from "./utils.js";
@@ -81,11 +89,32 @@ export function stopDealerGamesWatch() {
   watchTid = "";
 }
 
+/**
+ * 게임 종류·딜러 태그만 저장한다. 카드별 게임(cards)은 대회 화면 카드 관리가 따로 쓰므로
+ * 통째로 덮어쓰지 않는다(그 사이 다른 관리자가 정한 카드 게임이 지워지지 않게).
+ * 지운 게임을 쓰던 카드 지정만 골라서 지운다.
+ */
 async function saveDealerGamesConfig(config) {
   const tid = String(GL.tournamentId || "").trim();
   if (!tid || !canManageGlobalLayoutOps()) throw new Error("not_allowed");
   const c = normalizeConfig(config);
-  await setDoc(configRef(tid), { ...c, updatedAt: Date.now(), updatedAtServer: serverTimestamp() });
+  const liveCards = getDealerGamesConfig().cards || {};
+  const staleCardIds = Object.keys(liveCards).filter((id) => !c.games.includes(liveCards[id]));
+  const ref = configRef(tid);
+  const now = Date.now();
+  try {
+    const args = [
+      new FieldPath("games"), c.games,
+      new FieldPath("dealers"), c.dealers,
+      new FieldPath("updatedAt"), now,
+      new FieldPath("updatedAtServer"), serverTimestamp()
+    ];
+    for (const id of staleCardIds) args.push(new FieldPath("cards", id), deleteField());
+    await updateDoc(ref, ...args);
+  } catch (err) {
+    if (String(err?.code || "") !== "not-found") throw err;
+    await setDoc(ref, { games: c.games, dealers: c.dealers, cards: {}, updatedAt: now, updatedAtServer: serverTimestamp() });
+  }
 }
 
 /* ---------------- 조회 ---------------- */
@@ -291,8 +320,9 @@ function onClick(e) {
   const del = e.target.closest("[data-game-del]");
   if (del) {
     const g = del.getAttribute("data-game-del");
+    const used = Object.values(getDealerGamesConfig().cards || {}).filter((x) => x === g).length;
+    if (used && !window.confirm(`${g} 게임을 지우면 이 게임으로 정한 카드 ${used}개의 게임 지정도 지워져요. 지울까요?`)) return;
     draft.games = draft.games.filter((x) => x !== g);
-    for (const k of Object.keys(draft.cards)) if (draft.cards[k] === g) delete draft.cards[k];
     for (const k of Object.keys(draft.dealers)) draft.dealers[k] = draft.dealers[k].filter((x) => x !== g);
     markDirty();
     return;
@@ -360,7 +390,8 @@ export function seatGameState(seat) {
   let person = null;
   if (pending?.waiting) person = { uid: pending.waiting.uid, name: pending.waiting.name };
   else if (!isEmptyPerson(String(seat?.person || "").trim())) person = { uid: seat.personUid, name: seat.person };
-  const mismatch = Boolean(person) && !dealerGamesOf(person).includes(game);
+  // 불일치 경고는 관리자 판단용 — 근무자 화면엔 게임 이름만
+  const mismatch = canManageGlobalLayoutOps() && Boolean(person) && !dealerGamesOf(person).includes(game);
   return { game, mismatch };
 }
 

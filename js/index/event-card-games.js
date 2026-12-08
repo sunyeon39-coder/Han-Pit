@@ -8,6 +8,7 @@ import { db } from "../firebase.js";
 import {
   deleteField,
   doc,
+  getDoc,
   onSnapshot,
   serverTimestamp,
   setDoc
@@ -19,6 +20,9 @@ const DEFAULT_GAMES = ["PLO", "Mixed"];
 
 let config = { games: [...DEFAULT_GAMES], cards: {} };
 let watchTid = "";
+/** 첫 스냅샷을 받았는지 · 문서가 있는지 — 받기 전엔 기본 게임 목록으로 덮어쓰지 않게 */
+let loaded = false;
+let docExists = false;
 let unsub = null;
 let selected = "";
 const listeners = new Set();
@@ -48,9 +52,14 @@ export function ensureCardGamesWatch(onChange) {
   if (!tid || (unsub && watchTid === tid)) return;
   unsub?.();
   watchTid = tid;
+  loaded = false;
+  docExists = false;
+  config = { games: [...DEFAULT_GAMES], cards: {} };
   unsub = onSnapshot(
     ref(tid),
     (snap) => {
+      loaded = true;
+      docExists = snap.exists();
       const next = normalize(snap.exists() ? snap.data() || {} : {});
       const changed = JSON.stringify(next) !== JSON.stringify(config);
       config = next;
@@ -100,11 +109,29 @@ export function renderFormGameRow() {
   }
 }
 
+/** 아직 설정을 못 받았으면 한 번 읽는다(기본값으로 남의 설정을 덮지 않게) */
+async function ensureLoaded(tid) {
+  if (loaded) return;
+  try {
+    const snap = await getDoc(ref(tid));
+    loaded = true;
+    docExists = snap.exists();
+    config = normalize(docExists ? snap.data() || {} : {});
+  } catch (err) {
+    console.warn("card games read:", err?.code || err);
+  }
+}
+
 async function addGame() {
   const name = String(window.prompt("추가할 게임 이름 (예: Stud)") || "").trim().slice(0, 16);
   if (!name) return;
   const tid = getTournamentId();
   if (!tid) return;
+  await ensureLoaded(tid);
+  if (!loaded) {
+    alert("게임 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    return;
+  }
   const games = config.games.includes(name) ? config.games : [...config.games, name];
   try {
     await setDoc(ref(tid), { games, updatedAt: Date.now(), updatedAtServer: serverTimestamp() }, { merge: true });
@@ -137,15 +164,17 @@ export async function saveCardGame(eventId, game = selected) {
   const tid = getTournamentId();
   const eid = String(eventId || "").trim();
   if (!tid || !eid) return;
+  await ensureLoaded(tid);
   if ((config.cards[eid] || "") === (game || "")) return;
   const data = {
     cards: { [eid]: game ? game : deleteField() },
     updatedAt: Date.now(),
     updatedAtServer: serverTimestamp()
   };
-  // 문서가 처음 생기면 기본 게임 목록도 같이 넣는다(없으면 게임 목록이 비어 보인다)
-  if (!watchTid || !Object.keys(config.cards).length) data.games = config.games;
+  // 문서가 처음 생길 때만 기본 게임 목록도 같이 넣는다(없으면 게임 목록이 비어 보인다)
+  if (loaded && !docExists) data.games = config.games;
   await setDoc(ref(tid), data, { merge: true });
+  docExists = true;
   const cards = { ...config.cards };
   if (game) cards[eid] = game;
   else delete cards[eid];

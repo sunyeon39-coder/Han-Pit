@@ -301,6 +301,9 @@ export function createLayoutSeatNotifyController({
     try {
       if (!("Notification" in window)) return;
       if (Notification.permission !== "granted") return;
+      // 화면을 보고 있으면 알림 창·소리로 충분하고, 같은 때 FCM 포그라운드 처리(fcm-web-push.js)도
+      // 시스템 알림을 띄우므로 여기서 또 띄우면 두 번 울린다 — 숨겨진 탭일 때만 띄운다.
+      if (document.visibilityState === "visible") return;
 
       const user = getCurrentUser();
       const tag = buildSeatNotifyTag(uid || user?.uid || "");

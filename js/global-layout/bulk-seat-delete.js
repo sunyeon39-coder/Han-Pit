@@ -110,7 +110,12 @@ export async function deleteSelectedSeats() {
       } catch (err) {
         console.error("bulk clear seat:", sid, err);
         failed.push(sid);
+        continue;
       }
+      // clearSeat 은 Seat 문서를 못 찾으면 조용히 끝난다 — 사람이 그대로 앉아 있으면 지우지 않는다
+      // (그대로 지우면 그 사람이 대기 목록으로 돌아가지 못한다)
+      const after = (GL.globalSeats || []).find((s) => String(s.seatId || "").trim() === sid);
+      if (after && !isEmptyPerson(String(after.person || "").trim())) failed.push(sid);
     }
     await waitForSeatMutationIdle();
 

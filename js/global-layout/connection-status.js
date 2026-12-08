@@ -101,7 +101,11 @@ export function watchConnectionStatus(tid) {
         evaluate();
       },
       (err) => {
+        // 구독이 끊겼으면 판단 근거가 없으니 "끊김" 상태로 묶어 두지 않는다(띠가 영원히 남지 않게)
         console.warn("connection watch:", err?.code || err);
+        unsub = null;
+        serverLost = false;
+        evaluate();
       }
     );
   }
@@ -113,4 +117,11 @@ export function stopConnectionStatusWatch() {
   if (unsub) unsub();
   unsub = null;
   watchTid = "";
+  serverLost = false;
+  clearTimeout(showTimer);
+  showTimer = 0;
+  clearTimeout(hideTimer);
+  shown = false;
+  if (bannerEl) bannerEl.hidden = true;
+  document.body.classList.remove("gl-conn-down");
 }
