@@ -110,7 +110,7 @@ function renderDealerAdminListHtml() {
       data-admin-nickname="${escapeHtml(item.nickname || item.email || "")}"
       title="운영 로그 기준 근무 합계 수정"
     >근무 합계</button>
-    <button class="dealer-mini-btn" data-admin-action="checked_out" data-admin-uid="${escapeHtml(item.uid)}" ${item.status === "off" || item.status === "checked_out" ? "disabled" : ""}>퇴근</button>
+    <button class="dealer-mini-btn" data-admin-action="checked_out" data-admin-uid="${escapeHtml(item.uid)}" data-admin-status="${escapeHtml(item.status || "")}" ${item.status === "checked_out" ? "disabled" : ""} title="${item.status === "off" ? "출근 기록이 없어도 강제로 퇴근 처리" : "퇴근 처리"}">퇴근</button>
   </div>
 </div>
               `).join("");
@@ -138,7 +138,8 @@ function renderDealerSelfInlineHtml(myStatus) {
   );
   const me = user ? getDerivedAttendance(user) : null;
   const adminCanCheckIn = myStatus === "off" || myStatus === "checked_out";
-  const adminCanCheckOut = isActiveAttendanceStatus(myStatus);
+  // 관리자는 출근 전이어도 강제로 퇴근 처리할 수 있다(이미 퇴근이면 의미 없음)
+  const adminCanCheckOut = isActiveAttendanceStatus(myStatus) || (isAdmin && myStatus !== "checked_out");
   const canEditCheckIn = isAdmin && Boolean(me?.checkedInAt) && myStatus !== "off";
   const canEditCheckOut = isAdmin && Boolean(me?.checkedOutAt) && myStatus === "checked_out";
 

@@ -655,6 +655,11 @@ function wireIndexPageControls() {
             }
 
             if (adminCheckoutInFlight.has(uid)) return;
+            // 출근 기록이 없는 사람(출근 전) — 강제 퇴근은 한 번 확인
+            if (String(target.status || "") === "off") {
+              const who = String(target.nickname || target.name || target.email || "이 딜러").trim();
+              if (!window.confirm(`${who} 님은 출근 기록이 없어요.\n그래도 퇴근 처리할까요? (앉아 있는 Seat·대기 목록에서도 빠집니다)`)) return;
+            }
             adminCheckoutInFlight.add(uid);
             try {
               const ok = await forceAdminCheckedOut(target);
