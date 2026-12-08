@@ -81,6 +81,7 @@
       "**/node_modules/**",
       "functions/**",
       "scripts/**",
+      "tools/**",
       ".env",
       ".env.*",
       "*.pem",

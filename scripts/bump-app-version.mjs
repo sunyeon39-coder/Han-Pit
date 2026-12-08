@@ -112,6 +112,8 @@ for (const name of htmlFiles) {
     /(<script\s+type="module"\s+src="\.\/js\/[^"]+\.js)\?v=[^"]*(")/g,
     `$1?v=${v}$2`
   );
+  // 일반 <script src="./js/…js?v="> (다국어 i18n.js 등)
+  html = html.replace(/(<script\s+src="\.\/js\/[^"]+\.js)\?v=[^"]*(")/g, `$1?v=${v}$2`);
   html = html.replace(
     /(<link\s+rel="stylesheet"\s+href="\.\/css\/[^"]+\.css)\?v=[^"]*(")/g,
     `$1?v=${v}$2`
