@@ -180,17 +180,21 @@ export function computeRotationSuggestions(nowMs = Date.now(), { fill = true, sw
   const seatedMsOf = (s) => nowMs - (getGlobalSeatSeatedAtMs(s) || nowMs);
   const isSeated = (s) => !isEmptyPerson(String(s?.person || "").trim());
 
-  // 빈 Seat 채우기 (새 스탠바이) — 체인 안이든 밖이든 빈 Seat 에 바로
+  const rotationActive = hasActiveRotationChains();
+  const rotationMode = rotation && rotationActive;
+
+  // 빈 Seat 채우기 (새 스탠바이)
+  //  - 기본: 체인 안이든 밖이든 빈 Seat 에 바로
+  //  - 로테이션 체크 시: 비어 있는 ▶ 시작 Seat 에만 (체인 중간·체인 밖 빈 자리는 건드리지 않는다)
   const empty = usable
     .filter((s) => !isSeated(s))
+    .filter((s) => !rotationMode || findActiveChainForSeat(String(s.seatId || "").trim())?.index === 0)
     .sort((a, b) => String(a.label ?? a.no ?? "").localeCompare(String(b.label ?? b.no ?? ""), "ko", { numeric: true }))
     .map((s) => ({ s, seatedMs: 0, plan: null }));
 
   // 교대
   //  - 기본: 오래 앉은 Seat 순 (체인 무관, 예전 그대로)
   //  - 로테이션 체크 시: 로테이션 체인의 ▶ 시작 Seat 에서만 교대 (밀어내기로 체인 전체가 돈다)
-  const rotationActive = hasActiveRotationChains();
-  const rotationMode = rotation && rotationActive;
   const longSeated = usable
     .filter(isSeated)
     .filter((s) => !rotationMode || findActiveChainForSeat(String(s.seatId || "").trim())?.index === 0)
@@ -300,9 +304,9 @@ function rotationBodyHtml() {
     let why;
     if (!rotFilter.fill && !swapOn) why = "추천 종류를 하나 이상 선택하세요.";
     else if (!waitingCount) why = "배치할 수 있는 대기자가 없습니다. (BLOCK·임시 배치된 사람 제외)";
-    else if (!swapOn) why = "빈 Seat 이 없습니다.";
+    else if (!swapOn) why = rotationMode ? "비어 있는 ▶ 시작 Seat 이 없습니다." : "빈 Seat 이 없습니다.";
     else if (!rotFilter.fill) why = rotationMode ? "교대할 수 있는 ▶ 시작 Seat 이 없습니다." : "교대할 수 있는 착석 Seat 이 없습니다.";
-    else why = rotationMode ? "빈 Seat 도, 교대할 수 있는 ▶ 시작 Seat 도 없습니다." : "빈 Seat 도, 교대할 수 있는 착석 Seat 도 없습니다.";
+    else why = rotationMode ? "비어 있는 ▶ 시작 Seat 도, 교대할 수 있는 ▶ 시작 Seat 도 없습니다." : "빈 Seat 도, 교대할 수 있는 착석 Seat 도 없습니다.";
     return `${rotationFilterHtml()}${gameNote}<p class="gl-insight-empty">${escapeHtml(why)}</p>`;
   }
   const timeTone = (ms) => (ms >= 60 * MIN ? "is-long" : ms >= 30 * MIN ? "is-mid" : "");
@@ -337,7 +341,8 @@ function rotationBodyHtml() {
       : "";
   const swapTitle = rotationMode ? "▶ 로테이션 시작 Seat 교대" : "오래 앉은 순 교대";
   const swapHow = rotationMode ? "로테이션 ▶ 시작 Seat" : "오래 앉은 순";
-  const how = rotFilter.fill && swapOn ? `빈 Seat → ${swapHow}` : rotFilter.fill ? "빈 Seat" : swapHow;
+  const fillHow = rotationMode ? "빈 ▶ 시작 Seat" : "빈 Seat";
+  const how = rotFilter.fill && swapOn ? `${fillHow} → ${swapHow}` : rotFilter.fill ? fillHow : swapHow;
   return `
     ${rotationFilterHtml()}
     <div class="gl-rot-summary">
@@ -345,7 +350,7 @@ function rotationBodyHtml() {
       <span class="gl-rot-summary__meta">${escapeHtml(how)} · 오래 기다린 대기자부터 · 저장은 배치확인에서</span>
     </div>
     ${gameNote}
-    ${section("빈 Seat 채우기", indexed.filter(({ x }) => x.kind === "fill"), "is-fill")}
+    ${section(rotationMode ? "빈 ▶ 시작 Seat 채우기" : "빈 Seat 채우기", indexed.filter(({ x }) => x.kind === "fill"), "is-fill")}
     ${section(swapTitle, indexed.filter(({ x }) => x.kind !== "fill"), rotationMode ? "is-rotation" : "is-swap")}`;
 }
 
