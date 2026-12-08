@@ -52,7 +52,7 @@ let watchTid = "";
 
 export function getRotationConfig() {
   const c = GL.rotationConfig;
-  return c && typeof c === "object" ? c : { enabled: false, chains: {} };
+  return c && typeof c === "object" ? c : { enabled: false, chains: {}, blockedSeats: {} };
 }
 
 export function watchRotationChains(tid, onChange) {
@@ -60,7 +60,7 @@ export function watchRotationChains(tid, onChange) {
   if (unsub && watchTid === next) return stopRotationChainWatch;
   stopRotationChainWatch();
   watchTid = next;
-  GL.rotationConfig = { enabled: false, chains: {} };
+  GL.rotationConfig = { enabled: false, chains: {}, blockedSeats: {} };
   if (!next) return stopRotationChainWatch;
   unsub = onSnapshot(
     configRef(next),
@@ -68,7 +68,8 @@ export function watchRotationChains(tid, onChange) {
       const data = snap.exists() ? snap.data() || {} : {};
       GL.rotationConfig = {
         enabled: data.enabled === true,
-        chains: data.chains && typeof data.chains === "object" ? data.chains : {}
+        chains: data.chains && typeof data.chains === "object" ? data.chains : {},
+        blockedSeats: data.blockedSeats && typeof data.blockedSeats === "object" ? data.blockedSeats : {}
       };
       onChange?.();
     },
@@ -89,6 +90,7 @@ export async function saveRotationConfig(config) {
   await setDoc(configRef(tid), {
     enabled: config.enabled === true,
     chains: config.chains || {},
+    blockedSeats: config.blockedSeats || {},
     updatedAt: Date.now(),
     updatedAtServer: serverTimestamp()
   });
@@ -98,14 +100,26 @@ export async function saveRotationConfig(config) {
  * 지금 안 쓰는 체인 테이블 — 교대 추천(빈 Seat 채우기 포함)에서 빠지고 밀어내기도 하지 않는다.
  * 쓸 때 블락을 풀면 다시 체인으로 돈다. chains[id].blocked = true */
 
-/** 블락된 체인에 들어 있는 Seat ID 들 (밀어내기 전체 켜짐/꺼짐과 무관) */
+/** 블락된 Seat ID 들 — 블락된 체인의 Seat + 체인 없이 따로 블락한 Seat (밀어내기 켜짐/꺼짐과 무관) */
 export function getBlockedSeatIds() {
   const out = new Set();
-  for (const ch of Object.values(getRotationConfig().chains || {})) {
+  const cfg = getRotationConfig();
+  for (const [sid, on] of Object.entries(cfg.blockedSeats || {})) if (on === true) out.add(String(sid).trim());
+  for (const ch of Object.values(cfg.chains || {})) {
     if (ch?.blocked !== true) continue;
     for (const sid of ch.seatIds || []) out.add(String(sid || "").trim());
   }
   return out;
+}
+
+/** 체인 없는 Seat 하나 블락/해제 */
+export async function setSeatBlocked(seatId, on) {
+  const sid = String(seatId || "").trim();
+  if (!sid) return;
+  await updateRotationConfig((cfg) => {
+    if (on) cfg.blockedSeats[sid] = true;
+    else delete cfg.blockedSeats[sid];
+  });
 }
 
 export async function setChainBlocked(chainId, on) {
@@ -665,8 +679,9 @@ export async function mergeSeatIntoChain(targetSeatId, draggedSeatId) {
     ch.seatIds = ids;
     if (!ch.letter) ch.letter = letters[targetChainId];
     ch.updatedAt = Date.now();
-    await saveRotationConfig({ enabled: cfg.enabled, chains });
-    GL.rotationConfig = { enabled: cfg.enabled, chains };
+    const bs = { ...(cfg.blockedSeats || {}) };
+    await saveRotationConfig({ enabled: cfg.enabled, chains, blockedSeats: bs });
+    GL.rotationConfig = { enabled: cfg.enabled, chains, blockedSeats: bs };
     return { letter: ch.letter, seatIds: ch.seatIds, reordered: true };
   }
 
@@ -690,8 +705,12 @@ export async function mergeSeatIntoChain(targetSeatId, draggedSeatId) {
     ch.updatedAt = now;
   }
   const enabledNow = cfg.enabled !== true;
-  await saveRotationConfig({ enabled: true, chains });
-  GL.rotationConfig = { enabled: true, chains };
+  // 체인에 들어간 Seat 은 단독 블락에서 뺀다(체인 블락으로 관리)
+  const bs = { ...(cfg.blockedSeats || {}) };
+  delete bs[dragged];
+  delete bs[target];
+  await saveRotationConfig({ enabled: true, chains, blockedSeats: bs });
+  GL.rotationConfig = { enabled: true, chains, blockedSeats: bs };
   const ch = chains[targetChainId];
   return { letter: ch.letter, seatIds: ch.seatIds, enabledNow };
 }
@@ -704,14 +723,19 @@ export async function removeSeatFromChain(chainId, seatId) {
   if (!ch) return;
   ch.seatIds = (ch.seatIds || []).filter((x) => x !== seatId);
   if (ch.seatIds.length < 2) delete chains[chainId];
-  await saveRotationConfig({ enabled: cfg.enabled, chains });
-  GL.rotationConfig = { enabled: cfg.enabled, chains };
+  const bs = { ...(cfg.blockedSeats || {}) };
+  await saveRotationConfig({ enabled: cfg.enabled, chains, blockedSeats: bs });
+  GL.rotationConfig = { enabled: cfg.enabled, chains, blockedSeats: bs };
 }
 
 /** 설정 일부만 바꿔 즉시 저장 (설정 창 자동 저장용) — mutate(cfgCopy) 가 고친 값을 저장 */
 export async function updateRotationConfig(mutate) {
   const cfg = getRotationConfig();
-  const next = { enabled: cfg.enabled === true, chains: JSON.parse(JSON.stringify(cfg.chains || {})) };
+  const next = {
+    enabled: cfg.enabled === true,
+    chains: JSON.parse(JSON.stringify(cfg.chains || {})),
+    blockedSeats: { ...(cfg.blockedSeats || {}) }
+  };
   mutate(next);
   for (const [id, ch] of Object.entries(next.chains)) {
     if (!Array.isArray(ch.seatIds) || ch.seatIds.length < 2) delete next.chains[id];
@@ -728,6 +752,7 @@ export async function createChain(seatIds, name = "") {
   let made = null;
   await updateRotationConfig((cfg) => {
     for (const ch of Object.values(cfg.chains)) ch.seatIds = (ch.seatIds || []).filter((x) => !ids.includes(x));
+    for (const x of ids) delete cfg.blockedSeats[x];
     const letter = nextFreeLetter(cfg.chains);
     const now = Date.now();
     const id = `c${now.toString(36)}`;

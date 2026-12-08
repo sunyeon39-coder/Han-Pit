@@ -14,6 +14,7 @@ import {
   getRotationConfig,
   nextFreeLetter,
   seatLabelText,
+  setSeatBlocked,
   updateRotationConfig
 } from "./rotation-chain.js";
 import { toggleChainBlock } from "./chain-groups.js";
@@ -89,6 +90,7 @@ function render() {
   root.querySelector(".gl-insight-modal__body").innerHTML = `
     <p class="gl-rc-help">교대를 넣으면 한 칸씩 밀리고 ☕ 에서 휴식 · 칩을 꾹 눌러 끌면 순서 변경</p>
     ${chains.length ? `<ul class="gl-rc-list">${rows}</ul>` : `<p class="gl-insight-empty">아직 체인이 없습니다.</p>`}
+    ${unchainedSeatsHtml(cfg)}
     <button type="button" class="gl-rc-pick-btn" id="rcPick">＋ 배치도에서 선택해 체인 만들기</button>
     <p class="gl-rc-tip">배치도에서 Seat 를 다른 Seat 위로 끌어 잠깐 두면 바로 합쳐집니다</p>
     <label class="gl-rc-test">
@@ -97,6 +99,29 @@ function render() {
     </label>`;
   const master = root.querySelector("#rcMaster");
   if (master) master.checked = cfg.enabled === true;
+}
+
+/** 체인에 안 들어간 Seat — 눌러서 BLOCK(지금 안 쓰는 테이블) */
+function unchainedSeatsHtml(cfg) {
+  const inChain = new Set(Object.values(cfg.chains || {}).flatMap((ch) => (ch?.seatIds || []).map(String)));
+  const blocked = cfg.blockedSeats || {};
+  const seats = (GL.globalSeats || [])
+    .filter((s) => s?.seatId && !inChain.has(String(s.seatId)))
+    .sort((a, b) => seatNo(a.seatId).localeCompare(seatNo(b.seatId), "ko", { numeric: true }));
+  if (!seats.length) return "";
+  const n = seats.filter((s) => blocked[String(s.seatId)] === true).length;
+  const chips = seats
+    .map((s) => {
+      const sid = String(s.seatId);
+      const on = blocked[sid] === true;
+      return `<button type="button" class="gl-rc-solo ${on ? "is-blocked" : ""}" data-rc-seat-block="${escapeHtml(sid)}" aria-pressed="${on}" title="${on ? "블락 해제" : "블락 — 교대 추천에서 뺌"}">${escapeHtml(seatNo(sid))}</button>`;
+    })
+    .join("");
+  return `
+    <div class="gl-rc-solo-box">
+      <div class="gl-rc-solo-head"><b>체인 없는 Seat</b><span>${seats.length}석${n ? ` · BLOCK ${n}` : ""} · 눌러서 BLOCK / 해제</span></div>
+      <div class="gl-rc-solo-list">${chips}</div>
+    </div>`;
 }
 
 /* 칩 꾹 눌러 끌기 — 마우스·터치 모두 (포인터 이벤트) */
@@ -214,6 +239,22 @@ export function openRotationSettingsModal() {
         const ch = cfg.chains[cid];
         if (ch) ch.seatIds = ch.seatIds.filter((x) => x !== sid);
       });
+      return;
+    }
+    const sb = el.closest("[data-rc-seat-block]");
+    if (sb) {
+      const sid = String(sb.getAttribute("data-rc-seat-block"));
+      const on = getRotationConfig().blockedSeats?.[sid] !== true;
+      sb.classList.toggle("is-blocked", on);
+      void setSeatBlocked(sid, on)
+        .catch((err) => {
+          console.error("seat block:", err);
+          showToast("저장에 실패했습니다.", { tone: "warn" });
+        })
+        .then(() => {
+          render();
+          renderChainGroups();
+        });
       return;
     }
     const blk = el.closest("[data-rc-block]");

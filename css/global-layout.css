@@ -5650,3 +5650,31 @@ body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-c
 .gl-chain-chip--block { border-color: rgba(255, 107, 107, 0.55) !important; color: #ffb3b3 !important; }
 .gl-chain-chip--block.is-blocked { background: rgba(255, 107, 107, 0.18) !important; }
 .gl-chain-tag.is-blocked { background: #5b6375 !important; color: #fff !important; }
+
+/* 로테이션 설정 — 체인 없는 Seat 블락 */
+.gl-rc-solo-box {
+  margin: 4px 0 14px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.gl-rc-solo-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.gl-rc-solo-head b { color: #eef3ff; font-size: 14px; }
+.gl-rc-solo-head span { color: #8f9ab0; font-size: 12px; }
+.gl-rc-solo-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.gl-rc-solo {
+  min-width: 40px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 15px;
+  background: #1c2130;
+  color: #eef3ff;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.gl-rc-solo:hover { border-color: rgba(255, 255, 255, 0.3); }
+.gl-rc-solo.is-blocked { background: rgba(255, 107, 107, 0.2); border-color: #ff6b6b; color: #ffb3b3; text-decoration: line-through; }

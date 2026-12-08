@@ -14,7 +14,7 @@ import { GL } from "./state.js";
 import { ensureCanvasLegendBar } from "./canvas-legend-bar.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { escapeHtml } from "./utils.js";
-import { chainLetters, getRotationConfig, setChainBlocked } from "./rotation-chain.js";
+import { chainLetters, getBlockedSeatIds, getRotationConfig, setChainBlocked } from "./rotation-chain.js";
 import { showToast } from "../shared/toast.js";
 import { isEmptyPerson } from "./utils.js";
 
@@ -187,10 +187,29 @@ function setPinnedChain(id) {
   renderChainGroups();
 }
 
+/** 블락된 Seat(체인·단독) — 흐리게 + 점선. Seat 클래스는 동기화 때 덮이므로 data-seat-id 선택자 스타일로 */
+function renderBlockedSeatStyle(inner) {
+  const ids = canManageGlobalLayoutOps() ? [...getBlockedSeatIds()] : [];
+  let style = inner.querySelector(":scope > style[data-blocked-seats]");
+  if (!ids.length) {
+    style?.remove();
+    return;
+  }
+  const sel = ids.map((sid) => `[data-seat-id="${cssEscape(sid)}"]`).join(",");
+  const css = `.canvas-inner > .seat-box:is(${sel}){opacity:.38;filter:grayscale(.7);outline:2px dashed rgba(170,180,200,.55);outline-offset:2px}`;
+  if (!style) {
+    style = document.createElement("style");
+    style.setAttribute("data-blocked-seats", "");
+    inner.appendChild(style);
+  }
+  if (style.textContent !== css) style.textContent = css;
+}
+
 export function renderChainGroups() {
   const inner = GL.app?.querySelector(".pc-canvas .canvas-inner");
   const viewport = GL.app?.querySelector(".layout-canvas-viewport");
   if (!inner) return;
+  renderBlockedSeatStyle(inner);
   let layer = inner.querySelector(":scope > .gl-chain-layer");
   const chains = canManageGlobalLayoutOps() ? readChains(inner) : [];
   if (!chains.length) {
@@ -232,13 +251,6 @@ export function renderChainGroups() {
       const data = `data-chain-tag="${escapeHtml(c.chainId)}"${isHead ? ` data-chain-open="${escapeHtml(c.chainId)}"` : ""}`;
       parts.push(`<button type="button" class="${cls}" ${data} style="${pos}" title="${escapeHtml(title)}">${escapeHtml(label)}</button>`);
     });
-  }
-  // 블락된 체인 Seat — 흐리게 + 점선 (Seat 클래스는 동기화 때 덮이므로 data-seat-id 선택자로)
-  const blockedSel = chains.filter((c) => c.blocked).flatMap((c) => c.ids.map((sid) => `[data-seat-id="${cssEscape(sid)}"]`));
-  if (blockedSel.length) {
-    parts.push(
-      `<style>.canvas-inner > .seat-box:is(${blockedSel.join(",")}){opacity:.38;filter:grayscale(.7);outline:2px dashed rgba(170,180,200,.55);outline-offset:2px}</style>`
-    );
   }
   if (focus) {
     parts.push(buildArrowsSvg(focus.rects, focus.color));
