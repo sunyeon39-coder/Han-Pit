@@ -5561,3 +5561,31 @@ body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-c
   color: #ffd43b;
   font-weight: 800;
 }
+
+/* TV 화면 — 휴대폰: 글자 크게 고정, 칸이 넘치면 목록 안에서 스크롤 (tv-mode.js fitList 가 축소·다열을 안 함) */
+@media (max-width: 760px) {
+  .gl-tv {
+    font-size: 17px;
+    gap: 12px;
+    padding: 14px 12px calc(14px + env(safe-area-inset-bottom));
+  }
+  .gl-tv__clock { font-size: 2.2em; }
+  .gl-tv__stats { gap: 14px; font-size: 0.95em; }
+  .gl-tv__grid { gap: 12px; }
+  .gl-tv__col { padding: 12px 10px; border-radius: 16px; }
+  .gl-tv__h { margin-bottom: 8px; }
+  .gl-tv__upcoming,
+  .gl-tv__waiting {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    gap: 6px;
+  }
+  .gl-tv-up { grid-template-columns: 4.4em minmax(0, 1fr) 0.9em minmax(0, 1.3fr) auto; padding: 0.55em 0.65em; }
+  .gl-tv-w { padding: 0.55em 0.65em; }
+  /* 체인 줄: 길면 다음 줄로 넘김(잘리지 않게) */
+  .gl-tv-up.gl-tv-up--chain { align-items: start; }
+  .gl-tv-chain__flow { flex-wrap: wrap; row-gap: 0.15em; white-space: normal; }
+}

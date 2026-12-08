@@ -17,9 +17,6 @@ import { getDisplaySettings, onDisplaySettingsChange, setDisplaySetting } from "
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { layoutIsMobile } from "../layout/layout-main-route-env.js";
 
-/** "바로 보이기" 때 즉시확인·확정된 교대를 "완료"로 남겨 두는 시간 */
-const DONE_SHOW_MS = 5 * 60 * 1000;
-
 const MIN = 60 * 1000;
 let root = null;
 let timer = 0;
@@ -85,19 +82,8 @@ function computeUpcoming(seats, now) {
     });
   }
   for (const s of seats) {
-    if (s?.instantConfirm === true) {
-      // 즉시확인 / 서버 확정으로 방금 바뀐 자리 — "바로 보이기"면 5분 동안 "완료"로 보여준다
-      if (!tvInstant) continue;
-      const person = String(s.person || "").trim();
-      const seatedAt = getGlobalSeatSeatedAtMs(s);
-      const ago = now - seatedAt;
-      if (isEmptyPerson(person) || !seatedAt || ago < 0 || ago > DONE_SHOW_MS) continue;
-      const hist = Array.isArray(s.seatHistory) ? s.seatHistory : [];
-      const last = hist[hist.length - 1];
-      const prev = last && Math.abs(toMillis(last.leftAt) - seatedAt) < 5000 ? String(last.person || "").trim() : "";
-      out.push({ seat: seatLabel(s), next: person, prev, done: true, mine: isMeUid(s.personUid), remainMs: SEAT_SWAP_SETTLE_MS + ago });
-      continue;
-    }
+    // 즉시확인 / 서버 확정으로 이미 바뀐 자리 — 끝난 교대는 보여주지 않는다
+    if (s?.instantConfirm === true) continue;
     if (chainHeads.has(String(s?.seatId || ""))) continue; // 위에서 체인 한 줄로 보여줌
     const incoming = String(s?.incomingPerson || "").trim();
     if (!isEmptyPerson(incoming)) {
@@ -244,7 +230,16 @@ function fitList(list) {
   });
 }
 
+/** 휴대폰 폭 — 글자를 줄이거나 열을 나누지 않고, 한 줄씩 크게 + 목록 안에서 스크롤 */
+const PHONE_MQ = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(max-width: 760px)") : null;
+
 function fitListMeasure(list, n) {
+  if (PHONE_MQ?.matches) {
+    list.style.setProperty("--cols", "1");
+    list.style.setProperty("--rows", String(Math.max(1, n)));
+    list.style.fontSize = "1em";
+    return;
+  }
   const apply = (cols, scale) => {
     list.style.setProperty("--cols", String(cols));
     list.style.setProperty("--rows", String(Math.max(1, Math.ceil(n / cols))));
@@ -278,7 +273,7 @@ function renderAdminToggles() {
   const btn = (key, label, title) =>
     `<button type="button" class="gl-tv__toggle ${st[key] ? "is-on" : ""}" data-tv-setting="${key}" title="${title}"><i></i>${label}</button>`;
   box.innerHTML =
-    btn("tvInstant", "바로 보이기", "배치확인 즉시 다음 교대에 표시 · 즉시확인/확정된 교대도 5분간 '완료'로 표시");
+    btn("tvInstant", "바로 보이기", "배치확인 즉시 다음 교대에 표시");
 }
 
 function showChrome() {
