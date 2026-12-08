@@ -5710,3 +5710,11 @@ body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-c
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
+
+/* 근무자 TV — 나가기 없음, 휴대폰에서 우상단 버튼이 근무/빈 Seat/대기 숫자를 가리지 않게 숫자는 시계 아래 줄로 */
+.gl-tv.is-worker [data-tv-close] { display: none !important; }
+@media (max-width: 760px) {
+  .gl-tv__head { align-items: center; row-gap: 6px; }
+  .gl-tv__stats { flex-basis: 100%; }
+  .gl-tv__chrome { top: calc(10px + env(safe-area-inset-top)); right: 10px; max-width: calc(100vw - 150px); }
+}

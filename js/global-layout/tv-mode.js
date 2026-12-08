@@ -146,6 +146,8 @@ function render() {
   const upcoming = computeUpcoming(seats, now);
   const blockedIds = getBlockedSeatIds();
 
+  // 근무자는 나가기(✕) 없음 — 근무자 화면은 TV 화면 하나
+  root.classList.toggle("is-worker", !canManageGlobalLayoutOps());
   root.querySelector(".gl-tv__clock").textContent = clockText(now);
   renderTopic();
   root.querySelector(".gl-tv__stats").innerHTML = `
@@ -300,7 +302,8 @@ function showChrome() {
 }
 
 function onKeydown(e) {
-  if (e.key === "Escape" && root) {
+  // 근무자는 TV 화면만 — Esc 로 나가지 않는다
+  if (e.key === "Escape" && root && canManageGlobalLayoutOps()) {
     e.stopPropagation();
     closeTvMode();
   }
@@ -364,7 +367,9 @@ export function openTvMode() {
       showChrome();
       return;
     }
-    if (el?.closest("[data-tv-close]")) closeTvMode();
+    if (el?.closest("[data-tv-close]")) {
+      if (canManageGlobalLayoutOps()) closeTvMode();
+    }
     else if (el?.closest("[data-tv-fullscreen]")) {
       if (document.fullscreenElement) void document.exitFullscreen?.();
       else void root?.requestFullscreen?.().catch(() => {});
@@ -453,6 +458,13 @@ export function syncMobileTvEntry() {
   if (admin && !mobile && autoOpenedForWorker && root) {
     autoOpenedForWorker = false;
     closeTvMode();
+  }
+  // 근무자는 항상 TV 화면 (어떤 이유로 닫혀 있어도 다시 연다)
+  if (!admin && !root) {
+    autoOpened = true;
+    autoOpenedForWorker = true;
+    openTvMode();
+    return;
   }
   if (autoOpened || root) return;
   // 휴대폰 화면이면 관리자도 TV 로 시작(✕ 로 닫으면 일반 화면, TV 버튼으로 다시)
