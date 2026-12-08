@@ -1,4 +1,5 @@
 import { IX, refreshIndexDomRefs } from "./state.js";
+import { wireWorkerCodeButtonOnce } from "./worker-code-manager.js";
 
 let indexOpsVerified = false;
 let indexHadOps = false;
@@ -27,6 +28,8 @@ export function syncIndexOpsToolbar(canOps) {
     IX.eventAdminBtn?.classList.remove("hidden");
     IX.attendanceLogBtn?.classList.remove("hidden");
     IX.payrollTableBtn?.classList.remove("hidden");
+    document.getElementById("workerCodeBtn")?.classList.remove("hidden");
+    wireWorkerCodeButtonOnce();
     if (IX.seatMapOpenEditorBtn) IX.seatMapOpenEditorBtn.dataset.canEdit = "1";
     return;
   }
@@ -37,5 +40,6 @@ export function syncIndexOpsToolbar(canOps) {
   IX.eventAdminBtn?.classList.add("hidden");
   IX.attendanceLogBtn?.classList.add("hidden");
   IX.payrollTableBtn?.classList.add("hidden");
+  document.getElementById("workerCodeBtn")?.classList.add("hidden");
   if (IX.seatMapOpenEditorBtn) IX.seatMapOpenEditorBtn.dataset.canEdit = "0";
 }

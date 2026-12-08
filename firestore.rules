@@ -105,6 +105,24 @@ service cloud.firestore {
       );
     }
 
+    // 근무자 코드 — 직접 허용된 대회 운영자가 index「근무자 코드」에서 다른 사람에게
+    // 자기 대회의 코드(requiredCode)만 넣거나, 자기 대회 코드를 빼는 것만 허용. 다른 권한 필드는 못 건드림.
+    function operatorCodeWriteOk() {
+      let tid = request.resource.data.get('accessCodeTournamentId', '');
+      return tid is string && tid != '' && isTournamentAdmin(tid) &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['accessCode', 'accessCodeTournamentId', 'accessCodeUpdatedBy', 'accessCodeUpdatedAt']) &&
+        operatorCodeValueOk(get(/databases/$(database)/documents/tournaments/$(tid)).data.get('requiredCode', ''));
+    }
+
+    function operatorCodeValueOk(code) {
+      let next = request.resource.data.get('accessCode', '');
+      return code is string && code != '' && (
+        next == code ||
+        (next == '' && resource.data.get('accessCode', '') == code)
+      );
+    }
+
     match /users/{uid} {
       // 이메일·알림 토큰·접근 코드가 들어 있어 근무자끼리는 서로 못 읽게 한다.
       // 본인 / 운영자(근무자 명단·대기 선택) / 로그인 때 같은 이메일의 예전 문서 찾기만 허용.
@@ -125,7 +143,8 @@ service cloud.firestore {
           isSelf(uid) &&
           roleUnchanged() &&
           accessFieldsUnchanged()
-        );
+        ) ||
+        operatorCodeWriteOk();
       allow delete: if isAdminEmailToken();
     }
 

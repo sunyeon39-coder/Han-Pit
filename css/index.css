@@ -2886,3 +2886,22 @@ button.work-summary-time-chip{
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
+
+/* 근무자 코드 (운영자) */
+.worker-code-card { width: min(560px, calc(100vw - 24px)); max-height: min(80vh, 720px); display: flex; flex-direction: column; }
+.worker-code-hint { margin: 4px 0 10px; color: rgba(200,210,228,.72); font-size: 13px; }
+.worker-code-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.worker-code-search { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: inherit; font: inherit; }
+.worker-code-tabs { display: flex; gap: 4px; flex: 0 0 auto; }
+.worker-code-tab { height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: transparent; color: rgba(200,210,228,.8); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.worker-code-tab.is-on { background: rgba(255,255,255,.1); color: #fff; }
+.worker-code-list { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
+.worker-code-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); }
+.worker-code-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.worker-code-who b { font-size: 14px; }
+.worker-code-who small { font-size: 12px; color: rgba(175,188,210,.7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.worker-code-badge { flex: 0 0 auto; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.08); color: rgba(200,210,228,.85); }
+.worker-code-badge.is-mine { background: rgba(61,219,196,.14); color: #5fe3c8; }
+.worker-code-btn { flex: 0 0 auto; min-width: 56px; }
+.worker-code-btn.is-remove { color: #ff8a8a; }
+.worker-code-empty { padding: 24px 8px; text-align: center; color: rgba(175,188,210,.7); font-size: 13px; }
