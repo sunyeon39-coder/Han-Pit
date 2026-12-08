@@ -23,6 +23,7 @@ import { showToast } from "../shared/toast.js";
 const SEAT_HISTORY_MAX = 40;
 let modal = null;
 let groups = [];
+let stats = { logs: 0, assigns: 0 };
 let running = false;
 
 function parseEventId(eid = "") {
@@ -50,7 +51,7 @@ function buildGroups(logs, liveEventIds) {
   const seatAssigns = new Map(); // eid|bid|label → assigned logs (시간순)
   for (const l of logs) {
     if (l.action !== "assigned" && l.action !== "incoming") continue;
-    if (!l.eventId || liveEventIds.has(l.eventId)) continue;
+    if (!l.eventId) continue;
     const key = `${l.eventId}|${l.boxId}|${l.seatLabel}`;
     if (!seatAssigns.has(key)) seatAssigns.set(key, []);
     seatAssigns.get(key).push(l);
@@ -89,12 +90,15 @@ function buildGroups(logs, liveEventIds) {
         reason
       });
     });
-    if (!out.has(`${eventId}|${boxId}`)) out.set(`${eventId}|${boxId}`, { eventId, boxId, seats: new Map(), last: 0 });
+    if (!out.has(`${eventId}|${boxId}`)) {
+      out.set(`${eventId}|${boxId}`, { eventId, boxId, seats: new Map(), last: 0, live: liveEventIds.has(eventId) });
+    }
     const g = out.get(`${eventId}|${boxId}`);
     g.seats.set(label, entries);
     g.last = Math.max(g.last, ...entries.map((e) => e.leftAt || e.seatedAt));
   });
-  return [...out.values()].sort((a, b) => b.last - a.last);
+  // 삭제된 카드 먼저, 그다음 지금 있는 카드(같은 카드를 다시 만든 경우) — 각각 최근 순
+  return [...out.values()].sort((a, b) => Number(a.live) - Number(b.live) || b.last - a.last);
 }
 
 async function loadLogs(tid) {
@@ -148,7 +152,7 @@ function render(msg = "") {
     return;
   }
   if (!groups.length) {
-    list.innerHTML = `<div class="worker-code-empty">삭제된 카드의 배치 기록이 없어요.</div>`;
+    list.innerHTML = `<div class="worker-code-empty">운영 로그에 배치 기록이 없어요. (이 대회 운영 로그 ${stats.logs}건 · 배치 기록 ${stats.assigns}건)</div>`;
     return;
   }
   list.innerHTML = groups
@@ -170,7 +174,7 @@ function render(msg = "") {
         .join("");
       return `<div class="dh-card">
           <div class="worker-code-row">
-            <div class="worker-code-who"><b data-i18n-skip>${escapeHtml(cardId)} · Box ${escapeHtml(g.boxId || "-")}</b>
+            <div class="worker-code-who"><b data-i18n-skip>${escapeHtml(cardId)} · Box ${escapeHtml(g.boxId || "-")}</b> <span class="worker-code-badge ${g.live ? "is-mine" : ""}">${g.live ? "지금 있는 카드" : "삭제됨"}</span>
               <small>${escapeHtml(date)} · Seat ${labels.length}개 (${escapeHtml(labels.slice(0, 8).join(", "))}${labels.length > 8 ? " …" : ""}) · 기록 ${total}건</small></div>
             <button type="button" class="mini-btn" data-dh-more>보기</button>
             <button type="button" class="mini-btn worker-code-btn" data-dh-restore="${i}">복원</button>
@@ -237,6 +241,7 @@ export async function openDeletedCardHistoryRestore() {
   try {
     const logs = await loadLogs(tid);
     const live = new Set((IX.events || []).map((e) => String(e.id || "").trim()).filter(Boolean));
+    stats = { logs: logs.length, assigns: logs.filter((l) => l.action === "assigned" || l.action === "incoming").length };
     groups = buildGroups(logs, live);
     render();
   } catch (err) {
