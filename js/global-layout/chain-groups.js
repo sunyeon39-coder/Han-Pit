@@ -242,7 +242,7 @@ export function renderChainGroups() {
       const isLast = i === c.ids.length - 1 && c.ids.length > 1;
       const label = isHead ? (c.blocked ? `${c.letter} BLOCK` : `${c.letter}▶`) : isLast ? `${c.letter}끝` : `${c.letter}${i + 1}`;
       const title = isHead
-        ? `${c.name || "체인"} ${c.letter} — 첫 테이블 (눌러서 설정)${c.off ? " · 꺼짐" : ""}`
+        ? `${String(c.name || "").trim().endsWith(c.letter) ? c.name : `${c.name || "체인"} ${c.letter}`} — 첫 테이블 (눌러서 설정)${c.blocked ? " · BLOCK" : c.off ? " · 꺼짐" : ""}`
         : isLast
           ? `${c.letter} 마지막 — 여기서 밀리면 휴식 (눌러서 이 체인만 보기)`
           : `${c.letter} ${i + 1}번째 (눌러서 이 체인만 보기)`;
@@ -269,24 +269,9 @@ export function renderChainGroups() {
   afterRender();
 }
 
-/** 태그에 마우스를 올리면 그 체인을 잠깐 또렷하게, 누르면(시작 태그 제외) 고정 */
+/** 태그를 누르면(시작 태그 제외) 그 체인만 또렷하게 고정 */
 function wireLayerHover(layer) {
-  layer.addEventListener("mouseover", (e) => {
-    const tag = e.target.closest?.("[data-chain-tag]");
-    const id = tag ? String(tag.getAttribute("data-chain-tag") || "") : "";
-    if (id && id !== hoverChainId) {
-      hoverChainId = id;
-      scheduleChainGroupsRender();
-    }
-  });
-  layer.addEventListener("mouseout", (e) => {
-    const from = e.target.closest?.("[data-chain-tag]");
-    const to = e.relatedTarget?.closest?.("[data-chain-tag]");
-    if (from && !to && hoverChainId) {
-      hoverChainId = "";
-      scheduleChainGroupsRender();
-    }
-  });
+  // 마우스를 올렸을 때 체인 강조는 하지 않는다(불편) — 눌렀을 때만 고정
   layer.addEventListener("click", (e) => {
     const tag = e.target.closest?.("[data-chain-tag]:not(.is-head)");
     if (!tag) return;
