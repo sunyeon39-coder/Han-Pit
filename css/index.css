@@ -2905,3 +2905,11 @@ button.work-summary-time-chip{
 .worker-code-btn { flex: 0 0 auto; min-width: 56px; }
 .worker-code-btn.is-remove { color: #ff8a8a; }
 .worker-code-empty { padding: 24px 8px; text-align: center; color: rgba(175,188,210,.7); font-size: 13px; }
+
+/* 삭제된 카드 이력 복원 */
+.dh-card { display: flex; flex-direction: column; gap: 4px; }
+.dh-detail { display: none; padding: 4px 10px 8px; }
+.dh-card.is-open .dh-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.dh-seat__h { font-weight: 800; font-size: 13px; margin-bottom: 2px; }
+.dh-seat ul { margin: 0; padding: 0; list-style: none; font-size: 12px; color: rgba(200,210,228,.8); }
+.dh-seat li { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; }

@@ -1,5 +1,6 @@
 import { IX, refreshIndexDomRefs } from "./state.js";
 import { wireWorkerCodeButtonOnce } from "./worker-code-manager.js";
+import { wireDeletedCardHistoryRestoreOnce } from "./deleted-card-history-restore.js";
 
 let indexOpsVerified = false;
 let indexHadOps = false;
@@ -30,6 +31,7 @@ export function syncIndexOpsToolbar(canOps) {
     IX.payrollTableBtn?.classList.remove("hidden");
     document.getElementById("workerCodeBtn")?.classList.remove("hidden");
     wireWorkerCodeButtonOnce();
+    wireDeletedCardHistoryRestoreOnce();
     if (IX.seatMapOpenEditorBtn) IX.seatMapOpenEditorBtn.dataset.canEdit = "1";
     return;
   }
