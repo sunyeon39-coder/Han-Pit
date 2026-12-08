@@ -122,6 +122,19 @@ function chainRowHtml(u) {
         </li>`;
 }
 
+/** 상단 공지(TOPIC) — 글이 바뀔 때만 다시 넣는다(매초 넣으면 흐르는 글이 처음부터 다시 시작) */
+function renderTopic() {
+  const box = root?.querySelector(".gl-tv__topic");
+  if (!box) return;
+  const text = String(GL.topicText || "").trim();
+  box.hidden = !text;
+  if (box.dataset.text === text) return;
+  box.dataset.text = text;
+  const el = box.querySelector(".gl-tv__topic-text");
+  el.textContent = text;
+  el.style.animationDuration = `${Math.min(80, Math.max(14, text.length * 0.32))}s`;
+}
+
 function render() {
   if (!root) return;
   const now = Date.now();
@@ -132,6 +145,7 @@ function render() {
   const upcoming = computeUpcoming(seats, now);
 
   root.querySelector(".gl-tv__clock").textContent = clockText(now);
+  renderTopic();
   root.querySelector(".gl-tv__stats").innerHTML = `
     <span><b>${occupied}</b> 근무</span>
     <span><b>${seats.length - occupied}</b> 빈 Seat</span>
@@ -324,6 +338,10 @@ export function openTvMode() {
       <div class="gl-tv__clock"></div>
       <div class="gl-tv__stats"></div>
     </header>
+    <div class="gl-tv__topic" hidden>
+      <span class="gl-tv__topic-badge">TOPIC</span>
+      <div class="gl-tv__topic-track"><span class="gl-tv__topic-text"></span></div>
+    </div>
     <main class="gl-tv__grid">
       <section class="gl-tv__col">
         <h2 class="gl-tv__h">다음 교대 <span class="gl-tv__count" data-tv-count="up"></span></h2>
