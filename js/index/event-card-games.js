@@ -15,6 +15,10 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { escapeHtml } from "../shared/dom-utils.js";
 import { getTournamentId } from "./core-utils.js";
+import { IX } from "./state.js";
+import { resolveEventDocIdFromForm } from "./event-cards-ids.js";
+import { getEventCardIdFromRecord, normalizeEventCardDate } from "../shared/tournament-event-instance.js";
+import { showToast } from "../shared/toast.js";
 
 const DEFAULT_GAMES = ["PLO", "Mixed"];
 
@@ -155,7 +159,33 @@ export function wireFormGameRowOnce() {
       return;
     }
     const opt = e.target.closest("[data-card-game]");
-    if (opt) setFormCardGame(opt.getAttribute("data-card-game"));
+    if (!opt) return;
+    const game = String(opt.getAttribute("data-card-game") || "");
+    setFormCardGame(game);
+    // 이미 있는 카드를 보고 있으면 「카드 저장」 없이 바로 적용
+    const eid = String(IX.eventCardSelect?.value || "").trim();
+    // (폼에서 카드 ID·Box·날짜를 바꿔 새 카드를 만드는 중이면 「카드 저장」 때 저장)
+    let formId = "";
+    try {
+      formId = resolveEventDocIdFromForm() || "";
+    } catch {
+      formId = "";
+    }
+    const ev = eid ? (IX.events || []).find((x) => String(x.id || "") === eid) : null;
+    const sameCard =
+      ev &&
+      (formId === eid ||
+        (getEventCardIdFromRecord(ev) === String(IX.eventCardId?.value || "").trim() &&
+          String(ev.boxId || "") === String(IX.eventCardBoxId?.value || "").trim() &&
+          normalizeEventCardDate(ev.date) === normalizeEventCardDate(IX.eventCardDate?.value || "")));
+    if (sameCard) {
+      saveCardGame(eid, game)
+        .then(() => showToast(game ? `게임 ${game} 적용` : "게임 해제"))
+        .catch((err) => {
+          console.warn("card game save:", err);
+          alert("게임을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        });
+    }
   });
 }
 

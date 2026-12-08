@@ -18,7 +18,7 @@ import {
   purgeDeletedEventData
 } from "./event-cards-delete-cleanup.js";
 import { upsertIndexEventInCache, removeIndexEventFromCache } from "./event-cards-loaders.js";
-import { saveCardGame } from "./event-card-games.js";
+import { getFormCardGame, saveCardGame, setFormCardGame } from "./event-card-games.js";
 
 function canManageCurrentTournamentOps() {
   const tournamentId = getTournamentId();
@@ -27,6 +27,9 @@ function canManageCurrentTournamentOps() {
 }
 
 export async function saveEventCard() {
+  // 고른 게임은 저장 시작 전에 잡아 둔다 — 카드 문서를 쓰는 동안 카드 목록이 새로 그려지면서
+  // 폼의 게임 줄이 예전 값(없음)으로 돌아가, 그 뒤에 읽으면 게임이 저장되지 않았다
+  const formGame = getFormCardGame();
   const tournamentId = ensureTournamentContextOrAlert();
   if (!tournamentId) return;
   if (!canManageCurrentTournamentOps()) {
@@ -120,7 +123,8 @@ export async function saveEventCard() {
 
     let gameNote = "";
     try {
-      await saveCardGame(docId);
+      await saveCardGame(docId, formGame);
+      setFormCardGame(formGame);
     } catch (gameErr) {
       console.warn("card game save:", gameErr);
       gameNote = "\n(게임 설정은 저장하지 못했습니다. 다시 저장해 주세요.)";
