@@ -308,11 +308,13 @@ export function createLayoutSeatNotifyController({
       const user = getCurrentUser();
       const tag = buildSeatNotifyTag(uid || user?.uid || "");
 
+      const tr = typeof window.hanpitT === "function" ? window.hanpitT : (v) => v;
+      title = tr(title);
       const opts = {
-        body,
+        body: tr(body),
         tag,
         renotify: true,
-        lang: "ko",
+        lang: window.HANPIT_LANG || "ko",
         icon: "./icons/icon-192.png",
         vibrate: [180, 80, 180]
       };

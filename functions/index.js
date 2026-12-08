@@ -52,6 +52,47 @@ const STALE_SEAT_NOTIFY_MAX_AGE_MS = 30 * 60 * 1000;
 
 const PUSH_APP_TITLE = "Han Pit";
 
+/* 푸시 문구 — users/{uid}.lang (화면에서 고른 언어: ko · en · ja) 에 맞춰 보낸다 */
+function pushLangOf(userSnap) {
+  const l = userSnap && userSnap.exists ? String(userSnap.get("lang") || "").trim() : "";
+  return l === "en" || l === "ja" ? l : "ko";
+}
+const PUSH_TEXT = {
+  ko: {
+    assigned: "좌석이 배치되었습니다.",
+    changed: (b) => `[배치 변경] ${b}`,
+    cancelled: (b) => `[배치 취소] ${b} — 앱에서 현재 배치를 확인하세요.`,
+    emergency: "비상",
+    breakKind: "Break",
+    seat: "좌석",
+    alertBody: (d, k) => `${d} — ${k} 표시`,
+    operator: "운영자",
+    call: (who) => `[호출] ${who} 님이 호출했습니다. 운영석으로 와 주세요.`
+  },
+  en: {
+    assigned: "You have been assigned a seat.",
+    changed: (b) => `[Seat changed] ${b}`,
+    cancelled: (b) => `[Assignment cancelled] ${b} — check your current seat in the app.`,
+    emergency: "Emergency",
+    breakKind: "Break",
+    seat: "Seat",
+    alertBody: (d, k) => `${d} — ${k} flagged`,
+    operator: "Operator",
+    call: (who) => `[Call] ${who} is calling you. Please come to the operations desk.`
+  },
+  ja: {
+    assigned: "席が配置されました。",
+    changed: (b) => `[配置変更] ${b}`,
+    cancelled: (b) => `[配置取消] ${b} — アプリで現在の配置を確認してください。`,
+    emergency: "緊急",
+    breakKind: "Break",
+    seat: "席",
+    alertBody: (d, k) => `${d} — ${k}表示`,
+    operator: "運営者",
+    call: (who) => `[呼び出し] ${who}さんが呼んでいます。運営席へ来てください。`
+  }
+};
+
 function cardIdFromEventInstanceId(value = "") {
   const id = String(value || "").trim();
   if (!id) return "";
@@ -74,7 +115,7 @@ function resolveSeatPushCardLabel(after = {}) {
   return eventId;
 }
 
-function buildSeatAssignedPushBody(after = {}) {
+function buildSeatAssignedPushBody(after = {}, lang = "ko") {
   const eventTitle = resolveSeatPushCardLabel(after);
   const seatLabel = String(after.seatLabel || after.seatId || "").trim();
   if (eventTitle && seatLabel) {
@@ -93,7 +134,7 @@ function buildSeatAssignedPushBody(after = {}) {
       return stripped;
     }
   }
-  return "좌석이 배치되었습니다.";
+  return (PUSH_TEXT[lang] || PUSH_TEXT.ko).assigned;
 }
 
 function resolveTargetUrlForPush(raw) {
@@ -187,9 +228,10 @@ async function sendSeatAssignedNotificationIfDue(uid, notifyRef, after) {
 
   const title = PUSH_APP_TITLE;
   // 배치확인 후 0~10분 사이 다른 좌석으로 옮겨진 경우 — 앞서 받은 알림과 헷갈리지 않게 표시.
+  const lang = pushLangOf(userSnap);
   const body = after.seatChanged === true
-    ? `[배치 변경] ${buildSeatAssignedPushBody(after)}`
-    : buildSeatAssignedPushBody(after);
+    ? PUSH_TEXT[lang].changed(buildSeatAssignedPushBody(after, lang))
+    : buildSeatAssignedPushBody(after, lang);
   const targetUrl = resolveTargetUrlForPush(after.targetUrl);
 
   void userRef.set({appBadgeCount: FieldValue.increment(1)}, {merge: true}).catch((e) => {
@@ -286,7 +328,7 @@ async function sendSeatCancelledNotificationIfNeeded(uid, notifyRef, before, aft
       token,
       data: {
         title: PUSH_APP_TITLE,
-        body: `[배치 취소] ${buildSeatAssignedPushBody(before)} — 앱에서 현재 배치를 확인하세요.`,
+        body: PUSH_TEXT[pushLangOf(userSnap)].cancelled(buildSeatAssignedPushBody(before, pushLangOf(userSnap))),
         targetUrl,
         appBadgeCount: "",
         dedupKey: cancelKey,
@@ -942,14 +984,16 @@ exports.notifyGlobalSeatAlert = onDocumentWritten(
     const targets = [...adminUids].filter((u) => u && u !== byUid);
     if (!targets.length) return;
 
-    const kindLabel = kind === "emergency" ? "비상" : "Break";
     const seatLabel = String(after.label || after.no || after.seatId || change.after.id || "").trim();
     const person = String(after.person || "").trim();
     const detail = [seatLabel ? `Seat ${seatLabel}` : "", person && person !== "비어있음" ? person : ""]
       .filter(Boolean)
       .join(" · ");
-    const title = `Han Pit · ${kindLabel}`;
-    const body = `${detail || "좌석"} — ${kindLabel} 표시`;
+    const alertText = (lang) => {
+      const T = PUSH_TEXT[lang];
+      const k = kind === "emergency" ? T.emergency : T.breakKind;
+      return {title: `Han Pit · ${k}`, body: T.alertBody(detail || T.seat, k)};
+    };
     const targetUrl = resolveTargetUrlForPush(
       `./global-layout.html?tournamentId=${encodeURIComponent(tid)}`
     );
@@ -962,6 +1006,7 @@ exports.notifyGlobalSeatAlert = onDocumentWritten(
       const uid = snap.id;
       const token = String(snap.get("fcmToken") || "").trim();
       if (!token) continue;
+      const {title, body} = alertText(pushLangOf(snap));
 
       void db
         .doc(`users/${uid}`)
@@ -1155,7 +1200,8 @@ exports.notifyDealerCall = onDocumentWritten(
       console.info("[notifyDealerCall] no fcm token", uid);
       return;
     }
-    const who = String(after.calledByName || "").trim() || "운영자";
+    const callLang = pushLangOf(userSnap);
+    const who = String(after.calledByName || "").trim() || PUSH_TEXT[callLang].operator;
     const tid = String(after.tournamentId || "").trim();
     const targetUrl = resolveTargetUrlForPush(
       tid ? `./global-layout.html?tournamentId=${encodeURIComponent(tid)}` : "./global-layout.html"
@@ -1165,7 +1211,7 @@ exports.notifyDealerCall = onDocumentWritten(
         token,
         data: {
           title: PUSH_APP_TITLE,
-          body: `[호출] ${who} 님이 호출했습니다. 운영석으로 와 주세요.`,
+          body: PUSH_TEXT[callLang].call(who),
           targetUrl,
           appBadgeCount: "",
           dedupKey: callKey,

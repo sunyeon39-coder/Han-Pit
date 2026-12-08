@@ -158,13 +158,17 @@ export async function showSeatAssignedOsNotification({
 } = {}) {
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return false;
 
+  // 화면 안에서 띄우는 알림 글도 고른 언어로(서버 푸시는 이미 그 언어로 온다)
+  const tr = typeof window !== "undefined" && typeof window.hanpitT === "function" ? window.hanpitT : (v) => v;
+  title = tr(title);
+  body = tr(body);
   const icon = notifyIconUrl();
   const notifyTag = String(tag || "").trim() || resolveSeatNotifyTag({ uid });
   const noteOpts = {
     body: body || "좌석이 배치되었습니다.",
+    lang: (typeof window !== "undefined" && window.HANPIT_LANG) || "ko",
     tag: notifyTag,
     renotify: true,
-    lang: "ko",
     data: {
       targetUrl: String(targetUrl || "./global-layout.html").trim() || "./global-layout.html",
       appBadgeCount: appBadgeCount != null ? String(appBadgeCount) : ""
@@ -324,6 +328,8 @@ export async function saveUserFcmToken(uid, token) {
     doc(db, "users", uid),
     {
       fcmToken: token,
+      // 푸시 문구 언어(화면에서 고른 언어 — js/shared/i18n.js)
+      lang: (typeof window !== "undefined" && window.HANPIT_LANG) || "ko",
       updatedAtServer: serverTimestamp()
     },
     { merge: true }
