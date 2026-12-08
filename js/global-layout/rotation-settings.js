@@ -16,6 +16,7 @@ import {
   seatLabelText,
   updateRotationConfig
 } from "./rotation-chain.js";
+import { toggleChainBlock } from "./chain-groups.js";
 import { showToast } from "../shared/toast.js";
 import { renderChainGroups, setChainGroupsAfterRender } from "./chain-groups.js";
 import { isTestRevealMode, setTestRevealMode } from "./test-reveal-mode.js";
@@ -73,11 +74,12 @@ function render() {
         .join('<i class="gl-rc-arrow">›</i>');
       const on = ch.enabled !== false;
       return `
-        <li class="gl-rc-row ${on ? "" : "is-off"}">
+        <li class="gl-rc-row ${on ? "" : "is-off"} ${ch.blocked === true ? "is-blocked" : ""}">
           <div class="gl-rc-row-head">
             <span class="gl-rc-letter">${escapeHtml(letters[id] || "?")}</span>
             <button type="button" class="gl-rc-name" data-rc-rename="${escapeHtml(id)}" title="이름 바꾸기">${escapeHtml(ch.name || "체인")}</button>
             <label class="gl-rc-switch" title="${on ? "켜짐" : "꺼짐"}"><input type="checkbox" data-rc-toggle="${escapeHtml(id)}" ${on ? "checked" : ""} /><span></span></label>
+            <button type="button" class="gl-rc-block ${ch.blocked === true ? "is-on" : ""}" data-rc-block="${escapeHtml(id)}" title="${ch.blocked === true ? "블락 해제 — 다시 체인으로 사용" : "블락 — 지금 안 쓰는 테이블(교대 추천·밀어내기에서 뺌)"}">BLOCK</button>
             <button type="button" class="gl-rc-del" data-rc-del="${escapeHtml(id)}" aria-label="체인 삭제" title="체인 삭제">🗑</button>
           </div>
           <div class="gl-rc-chips" data-chips="${escapeHtml(id)}">${chips}<i class="gl-rc-arrow">›</i><span class="gl-rc-chip is-rest">☕</span></div>
@@ -212,6 +214,11 @@ export function openRotationSettingsModal() {
         const ch = cfg.chains[cid];
         if (ch) ch.seatIds = ch.seatIds.filter((x) => x !== sid);
       });
+      return;
+    }
+    const blk = el.closest("[data-rc-block]");
+    if (blk) {
+      void toggleChainBlock(String(blk.getAttribute("data-rc-block"))).then(() => render());
       return;
     }
     const del = el.closest("[data-rc-del]");

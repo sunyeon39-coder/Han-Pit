@@ -14,7 +14,9 @@ import { GL } from "./state.js";
 import { ensureCanvasLegendBar } from "./canvas-legend-bar.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { escapeHtml } from "./utils.js";
-import { chainLetters, getRotationConfig } from "./rotation-chain.js";
+import { chainLetters, getRotationConfig, setChainBlocked } from "./rotation-chain.js";
+import { showToast } from "../shared/toast.js";
+import { isEmptyPerson } from "./utils.js";
 
 /** 체인 색 — 글자(A, B…)가 주 구별, 색은 보조(8색 반복) */
 const CHAIN_COLORS = ["#9775fa", "#ffa94d", "#38d9a9", "#f783ac", "#74c0fc", "#ffd43b", "#a9e34b", "#e599f7"];
@@ -91,9 +93,11 @@ function readChains(inner) {
           return { sid, x, y, w: box.offsetWidth, h: box.offsetHeight };
         })
         .filter(Boolean);
-      const off = cfg.enabled !== true || ch.enabled === false;
+      const blocked = ch.blocked === true;
+      const off = blocked || cfg.enabled !== true || ch.enabled === false;
       return {
         chainId,
+        blocked,
         name: String(ch.name || ""),
         letter: letters[chainId] || "?",
         ids,
@@ -125,15 +129,50 @@ function renderLegend(viewport, chains, focusId) {
   const chips = chains
     .map(
       (c) =>
-        `<button type="button" class="gl-chain-chip ${focusId === c.chainId ? "is-on" : ""} ${focusId && focusId !== c.chainId ? "is-faded" : ""} ${c.off ? "is-off" : ""}" data-chain-focus="${escapeHtml(c.chainId)}" style="--c:${c.color}" title="${escapeHtml(`${c.name || "체인"} ${c.letter} · ${c.ids.length}석${c.off ? " · 꺼짐" : ""} — 눌러서 이 체인만 보기`)}"><i>${escapeHtml(c.letter)}</i>${c.ids.length}석${c.off ? " 꺼짐" : ""}</button>`
+        `<button type="button" class="gl-chain-chip ${focusId === c.chainId ? "is-on" : ""} ${focusId && focusId !== c.chainId ? "is-faded" : ""} ${c.off ? "is-off" : ""}" data-chain-focus="${escapeHtml(c.chainId)}" style="--c:${c.color}" title="${escapeHtml(`${c.name || "체인"} ${c.letter} · ${c.ids.length}석${c.blocked ? " · BLOCK(사용 안 함)" : c.off ? " · 꺼짐" : ""} — 눌러서 이 체인만 보기 · 블락`)}"><i>${escapeHtml(c.letter)}</i>${c.ids.length}석${c.blocked ? " BLOCK" : c.off ? " 꺼짐" : ""}</button>`
     )
     .join("");
-  const all = focusId ? `<button type="button" class="gl-chain-chip gl-chain-chip--all" data-chain-focus="">전체 보기</button>` : "";
+  const fc = focusId ? chains.find((c) => c.chainId === focusId) : null;
+  const blockBtn = fc
+    ? `<button type="button" class="gl-chain-chip gl-chain-chip--block ${fc.blocked ? "is-blocked" : ""}" data-chain-block="${escapeHtml(fc.chainId)}" title="${fc.blocked ? "다시 체인으로 사용" : "지금 안 쓰는 테이블 — 교대 추천·밀어내기에서 뺀다"}">${fc.blocked ? `${escapeHtml(fc.letter)} 블락 해제` : `${escapeHtml(fc.letter)} 블락`}</button>`
+    : "";
+  const all = focusId ? `${blockBtn}<button type="button" class="gl-chain-chip gl-chain-chip--all" data-chain-focus="">전체 보기</button>` : "";
   const html = chips + all;
   if (legend.innerHTML !== html) legend.innerHTML = html;
 }
 
+/** 체인 블락 켜기/끄기 — 앉아 있는 사람은 그대로 둔다(비우기는 관리자가) */
+export async function toggleChainBlock(chainId) {
+  const ch = getRotationConfig().chains?.[chainId];
+  if (!ch) return;
+  const on = ch.blocked !== true;
+  const letter = chainLetters(getRotationConfig().chains)[chainId] || "";
+  try {
+    await setChainBlocked(chainId, on);
+    if (on) {
+      const ids = new Set((ch.seatIds || []).map(String));
+      const seated = (GL.globalSeats || []).filter(
+        (s) => ids.has(String(s?.seatId || "")) && !isEmptyPerson(String(s?.person || "").trim())
+      ).length;
+      showToast(`체인 ${letter} 블락 — 교대 추천·밀어내기에서 빠집니다.${seated ? ` (앉아 있는 ${seated}명은 그대로)` : ""}`);
+    } else {
+      showToast(`체인 ${letter} 블락을 풀었습니다.`);
+    }
+  } catch (err) {
+    console.error("chain block:", err);
+    showToast("저장에 실패했습니다.", { tone: "warn" });
+  }
+  renderChainGroups();
+}
+
 function onLegendClick(e) {
+  const blk = e.target.closest?.("[data-chain-block]");
+  if (blk) {
+    e.preventDefault();
+    e.stopPropagation();
+    void toggleChainBlock(String(blk.getAttribute("data-chain-block") || ""));
+    return;
+  }
   const btn = e.target.closest?.("[data-chain-focus]");
   if (!btn) return;
   e.preventDefault();
@@ -182,17 +221,24 @@ export function renderChainGroups() {
       if (!r) return;
       const isHead = i === 0;
       const isLast = i === c.ids.length - 1 && c.ids.length > 1;
-      const label = isHead ? `${c.letter}▶` : isLast ? `${c.letter}끝` : `${c.letter}${i + 1}`;
+      const label = isHead ? (c.blocked ? `${c.letter} BLOCK` : `${c.letter}▶`) : isLast ? `${c.letter}끝` : `${c.letter}${i + 1}`;
       const title = isHead
         ? `${c.name || "체인"} ${c.letter} — 첫 테이블 (눌러서 설정)${c.off ? " · 꺼짐" : ""}`
         : isLast
           ? `${c.letter} 마지막 — 여기서 밀리면 휴식 (눌러서 이 체인만 보기)`
           : `${c.letter} ${i + 1}번째 (눌러서 이 체인만 보기)`;
-      const cls = `gl-chain-tag ${isHead ? "is-head gl-chain-head" : ""} ${isLast ? "is-last" : ""} ${c.off ? "is-off" : ""}`;
+      const cls = `gl-chain-tag ${isHead ? "is-head gl-chain-head" : ""} ${isLast ? "is-last" : ""} ${c.off ? "is-off" : ""} ${c.blocked ? "is-blocked" : ""}`;
       const pos = `left:${r.x + r.w - 6}px;top:${r.y + r.h - 6}px;--c:${c.color}`;
       const data = `data-chain-tag="${escapeHtml(c.chainId)}"${isHead ? ` data-chain-open="${escapeHtml(c.chainId)}"` : ""}`;
       parts.push(`<button type="button" class="${cls}" ${data} style="${pos}" title="${escapeHtml(title)}">${escapeHtml(label)}</button>`);
     });
+  }
+  // 블락된 체인 Seat — 흐리게 + 점선 (Seat 클래스는 동기화 때 덮이므로 data-seat-id 선택자로)
+  const blockedSel = chains.filter((c) => c.blocked).flatMap((c) => c.ids.map((sid) => `[data-seat-id="${cssEscape(sid)}"]`));
+  if (blockedSel.length) {
+    parts.push(
+      `<style>.canvas-inner > .seat-box:is(${blockedSel.join(",")}){opacity:.38;filter:grayscale(.7);outline:2px dashed rgba(170,180,200,.55);outline-offset:2px}</style>`
+    );
   }
   if (focus) {
     parts.push(buildArrowsSvg(focus.rects, focus.color));

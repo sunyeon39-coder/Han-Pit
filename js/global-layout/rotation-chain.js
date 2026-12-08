@@ -94,6 +94,26 @@ export async function saveRotationConfig(config) {
   });
 }
 
+/* ---------------- 체인 블락 ----------------
+ * 지금 안 쓰는 체인 테이블 — 교대 추천(빈 Seat 채우기 포함)에서 빠지고 밀어내기도 하지 않는다.
+ * 쓸 때 블락을 풀면 다시 체인으로 돈다. chains[id].blocked = true */
+
+/** 블락된 체인에 들어 있는 Seat ID 들 (밀어내기 전체 켜짐/꺼짐과 무관) */
+export function getBlockedSeatIds() {
+  const out = new Set();
+  for (const ch of Object.values(getRotationConfig().chains || {})) {
+    if (ch?.blocked !== true) continue;
+    for (const sid of ch.seatIds || []) out.add(String(sid || "").trim());
+  }
+  return out;
+}
+
+export async function setChainBlocked(chainId, on) {
+  await updateRotationConfig((cfg) => {
+    if (cfg.chains[chainId]) cfg.chains[chainId].blocked = on === true;
+  });
+}
+
 /* ---------------- 체인 계산 ---------------- */
 
 function seatById(seatId, seats = GL.globalSeats) {
@@ -113,7 +133,7 @@ export function findActiveChainForSeat(seatId) {
   // 지운 Seat 은 체인 설정에 남아 있어도 건너뛴다 — 안 그러면 그 자리에서 밀어내기가 조용히 멈춘다
   const live = new Set((GL.globalSeats || []).map((x) => String(x?.seatId || "").trim()).filter(Boolean));
   for (const [chainId, chain] of Object.entries(cfg.chains || {})) {
-    if (!chain || chain.enabled === false) continue;
+    if (!chain || chain.enabled === false || chain.blocked === true) continue;
     const ids = (Array.isArray(chain.seatIds) ? chain.seatIds.map((x) => String(x || "").trim()) : []).filter(
       (x) => !live.size || live.has(x)
     );

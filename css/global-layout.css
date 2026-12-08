@@ -5630,3 +5630,23 @@ body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-c
   font-weight: 800;
   animation: gl-topic-marquee 24s linear infinite;
 }
+
+/* 체인 블락 — 지금 안 쓰는 체인 테이블 (chain-groups.js · rotation-settings.js) */
+.gl-rc-block {
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: transparent;
+  color: #8f9ab0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.gl-rc-block:hover { color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+.gl-rc-block.is-on { background: #ff6b6b; border-color: #ff6b6b; color: #2a0606; }
+.gl-rc-row.is-blocked .gl-rc-chips { opacity: 0.45; }
+.gl-chain-chip--block { border-color: rgba(255, 107, 107, 0.55) !important; color: #ffb3b3 !important; }
+.gl-chain-chip--block.is-blocked { background: rgba(255, 107, 107, 0.18) !important; }
+.gl-chain-tag.is-blocked { background: #5b6375 !important; color: #fff !important; }

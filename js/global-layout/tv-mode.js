@@ -12,7 +12,7 @@ import { GL } from "./state.js";
 import { escapeHtml, isEmptyPerson, seatCanvasDigitsOnly, getGlobalSeatSeatedAtMs, isPersonInPostSwapGrace, toMillis } from "./utils.js";
 import { getCurrentTournamentWaiting, partitionWaitingForMobileDisplay, getWaitingDisplayStartMs } from "./waiting.js";
 import { SEAT_SWAP_REVEAL_DELAY_MS, SEAT_SWAP_SETTLE_MS } from "../shared/seat-notification-push.js";
-import { chainLetters, getRotationConfig, listChainPreviews } from "./rotation-chain.js";
+import { chainLetters, getBlockedSeatIds, getRotationConfig, listChainPreviews } from "./rotation-chain.js";
 import { getDisplaySettings, onDisplaySettingsChange, setDisplaySetting } from "./display-settings.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { layoutIsMobile } from "../layout/layout-main-route-env.js";
@@ -143,12 +143,13 @@ function render() {
   const waiting = normal.filter((w) => !isPersonInPostSwapGrace(seats, { uid: w.uid, name: w.name }));
   const occupied = seats.filter((s) => !isEmptyPerson(String(s?.person || "").trim())).length;
   const upcoming = computeUpcoming(seats, now);
+  const blockedIds = getBlockedSeatIds();
 
   root.querySelector(".gl-tv__clock").textContent = clockText(now);
   renderTopic();
   root.querySelector(".gl-tv__stats").innerHTML = `
     <span><b>${occupied}</b> 근무</span>
-    <span><b>${seats.length - occupied}</b> 빈 Seat</span>
+    <span><b>${seats.filter((s) => isEmptyPerson(String(s?.person || "").trim()) && !blockedIds.has(String(s?.seatId || "").trim())).length}</b> 빈 Seat</span>
     <span><b>${waiting.length}</b> 대기</span>`;
 
   root.querySelector('[data-tv-count="up"]').textContent = upcoming.length ? String(upcoming.length) : "";

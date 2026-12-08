@@ -26,7 +26,7 @@ import { stagePendingSeatAssignment } from "./pending-seat-assignments.js";
 import { getRemoteStagedForSeat, getRemoteStagedForWaiting } from "./remote-staged-seats.js";
 import { seatAlertKind } from "../shared/seat-alert.js";
 import { renderSeats, renderWaiting } from "./panel-ui.js";
-import { planChainForStaging, describeChainPlan, findActiveChainForSeat, getRotationConfig } from "./rotation-chain.js";
+import { planChainForStaging, describeChainPlan, findActiveChainForSeat, getRotationConfig, getBlockedSeatIds } from "./rotation-chain.js";
 import { showToast } from "../shared/toast.js";
 import { seatHistoryReasonLabel } from "./seat-history.js";
 import { dealerGamesOf, requiredGameForSeat } from "./dealer-games.js";
@@ -148,7 +148,7 @@ function hasActiveRotationChains() {
   const cfg = getRotationConfig();
   if (!cfg.enabled) return false;
   return Object.values(cfg.chains || {}).some(
-    (c) => c && c.enabled !== false && Array.isArray(c.seatIds) && c.seatIds.length > 1
+    (c) => c && c.enabled !== false && c.blocked !== true && Array.isArray(c.seatIds) && c.seatIds.length > 1
   );
 }
 
@@ -167,9 +167,11 @@ export function computeRotationSuggestions(nowMs = Date.now(), { fill = true, sw
     return !isPersonInPostSwapGrace(seats, { uid: w.uid, name: w.name });
   });
 
+  const blocked = getBlockedSeatIds(); // 블락된 체인 테이블 — 지금 안 쓰는 자리
   const usable = seats.filter((s) => {
     const sid = String(s?.seatId || "").trim();
     if (!sid) return false;
+    if (blocked.has(sid)) return false;
     if (GL.pendingSeatAssignments.has(sid)) return false;
     if (getRemoteStagedForSeat(sid).length) return false;
     if (!isEmptyPerson(String(s?.incomingPerson || "").trim())) return false; // 이미 교대 예정
