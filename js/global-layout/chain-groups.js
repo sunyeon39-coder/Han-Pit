@@ -138,7 +138,10 @@ function renderLegend(viewport, chains, focusId) {
     : "";
   const all = focusId ? `${blockBtn}<button type="button" class="gl-chain-chip gl-chain-chip--all" data-chain-focus="">전체 보기</button>` : "";
   const html = chips + all;
-  if (legend.innerHTML !== html) legend.innerHTML = html;
+  if (legend.__srcHtml !== html) {
+    legend.innerHTML = html;
+    legend.__srcHtml = html;
+  }
 }
 
 /** 체인 블락 켜기/끄기 — 앉아 있는 사람은 그대로 둔다(비우기는 관리자가) */
@@ -264,7 +267,10 @@ export function renderChainGroups() {
   }
   inner.classList.toggle("gl-chain-focusing", !!focus);
   const html = parts.join("");
-  if (layer.innerHTML !== html) layer.innerHTML = html;
+  if (layer.__srcHtml !== html) {
+    layer.innerHTML = html;
+    layer.__srcHtml = html;
+  }
   if (viewport) renderLegend(viewport, chains, focusId);
   afterRender();
 }

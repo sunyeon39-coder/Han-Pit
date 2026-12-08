@@ -74,7 +74,10 @@ function renderLegend(viewport, list) {
     ? `<span class="gl-game-view-key"><b style="--c:${CARD_COLOR}"></b>${escapeHtml(focusGame)} 테이블<b style="--c:${ABLE_COLOR}"></b>${escapeHtml(focusGame)} 가능 딜러</span><button type="button" class="gl-game-view-chip gl-game-view-chip--all" data-game-focus="">끄기</button>`
     : "";
   const html = `<span class="gl-game-legend__label">게임</span>${chips}${key}`;
-  if (legend.innerHTML !== html) legend.innerHTML = html;
+  if (legend.__srcHtml !== html) {
+    legend.innerHTML = html;
+    legend.__srcHtml = html;
+  }
 }
 
 function onLegendClick(e) {

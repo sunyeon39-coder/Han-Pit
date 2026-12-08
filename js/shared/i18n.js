@@ -50,7 +50,9 @@
     return opts;
   }
   function mountSwitcher() {
-    if (document.querySelector(".hanpit-lang")) return;
+    var cur = document.querySelector(".hanpit-lang");
+    if (cur && !(cur.classList.contains("hanpit-lang--float") && SWITCH_HOSTS.some(function (q) { return document.querySelector(q); }))) return;
+    if (cur) cur.remove();
     var sel = document.createElement("select");
     sel.className = "hanpit-lang";
     sel.setAttribute("data-i18n-skip", "");
@@ -88,13 +90,8 @@
   }
   whenReady(function () {
     mountSwitcher();
-    // 화면 코드가 머리 막대를 다시 그리는 경우가 있어 잠깐 동안 다시 붙인다
-    var tries = 0;
-    var t = setInterval(function () {
-      tries += 1;
-      mountSwitcher();
-      if (tries > 20) clearInterval(t);
-    }, 500);
+    // 화면 코드가 머리 막대를 다시 그리면(권한 확인 뒤 등) 칸이 사라져 — 계속 확인해서 다시 붙인다
+    setInterval(mountSwitcher, 1500);
   });
 
   if (lang === "ko") return;

@@ -453,6 +453,9 @@ export function updateGameMismatchAlert() {
     head.appendChild(btn);
   }
   const text = `⚠ 게임 불일치 ${list.length}석`;
-  if (btn.textContent !== text) btn.textContent = text;
+  if (btn.__srcText !== text) {
+    btn.textContent = text;
+    btn.__srcText = text;
+  }
   btn.title = `${list.map((s) => `SEAT ${String(s.label ?? s.no ?? "").trim()}`).join(", ")} — 누를 때마다 다음 Seat 로 이동`;
 }

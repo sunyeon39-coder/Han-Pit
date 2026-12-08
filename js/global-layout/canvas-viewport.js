@@ -125,14 +125,20 @@ export function refreshGlobalLayoutAlignButtonState() {
     const n = canManageGlobalLayoutOps() ? GL.selectedSeatIds.size : 0;
     cardBtn.hidden = n < 1;
     const text = `카드 변경 (${n})`;
-    if (cardBtn.textContent !== text) cardBtn.textContent = text;
+    if (cardBtn.__srcText !== text) {
+      cardBtn.textContent = text;
+      cardBtn.__srcText = text;
+    }
   }
   const delBtn = bar.querySelector("[data-bulk-delete]");
   if (delBtn) {
     const n = canManageGlobalLayoutOps() ? GL.selectedSeatIds.size : 0;
     delBtn.hidden = n < 1;
     const text = `선택 삭제 (${n})`;
-    if (delBtn.textContent !== text) delBtn.textContent = text;
+    if (delBtn.__srcText !== text) {
+      delBtn.textContent = text;
+      delBtn.__srcText = text;
+    }
   }
   syncPlaceToggleButton();
 }

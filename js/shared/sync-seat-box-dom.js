@@ -43,8 +43,10 @@ export function syncSeatBoxesInContainer(inner, seats, options) {
     box.setAttribute(state.idAttr, seatId);
     box.style.left = `${state.x}px`;
     box.style.top = `${state.y}px`;
-    if (box.innerHTML !== state.innerHtml) {
+    // 화면 글은 다국어(i18n.js)로 바뀔 수 있어 DOM 대신 마지막으로 넣은 원문과 비교
+    if (box.__srcHtml !== state.innerHtml || box.innerHTML === "") {
       box.innerHTML = state.innerHtml;
+      box.__srcHtml = state.innerHtml;
     }
   });
 
