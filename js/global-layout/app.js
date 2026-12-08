@@ -366,6 +366,8 @@ export function startGlobalLayoutApp() {
 
   function applyGlobalLayoutOpsPermissions(user, meta = {}) {
     const canOps = syncGlobalLayoutOpsFromProfile(user, meta);
+    // 권한 확인 끝 — 이때부터 근무자 기본 TV 화면을 연다(tv-mode.js syncMobileTvEntry)
+    GL.opsResolved = true;
 
     if (!canOps) {
       refreshGlobalLayoutAdminUi();

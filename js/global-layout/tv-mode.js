@@ -26,6 +26,15 @@ let timer = 0;
 let hideChromeTimer = 0;
 let wakeLock = null;
 
+/** 지금 로그인한 근무자 — TV 목록에서 본인 이름을 강조 */
+function myUid() {
+  return String(GL.currentUser?.uid || "").trim();
+}
+function isMeUid(uid) {
+  const me = myUid();
+  return Boolean(me) && String(uid || "").trim() === me;
+}
+
 function seatLabel(s) {
   return `SEAT ${seatCanvasDigitsOnly(s?.label, s?.no)}`;
 }
@@ -69,6 +78,7 @@ function computeUpcoming(seats, now) {
       isChain: true,
       letter: letters[String(head.rotationChain?.chainId || "")] || "",
       start: String(head.incomingPerson || "").trim(),
+      mine: isMeUid(head.incomingPersonUid) || p.moves.some((m) => isMeUid(m.uid)),
       seatNos: [head, ...p.moves.map((m) => m.seat)].map((x) => seatCanvasDigitsOnly(x?.label, x?.no)),
       rest: p.rest?.name || "",
       remainMs: Math.max(0, p.incomingAt + SEAT_SWAP_SETTLE_MS - now)
@@ -85,7 +95,7 @@ function computeUpcoming(seats, now) {
       const hist = Array.isArray(s.seatHistory) ? s.seatHistory : [];
       const last = hist[hist.length - 1];
       const prev = last && Math.abs(toMillis(last.leftAt) - seatedAt) < 5000 ? String(last.person || "").trim() : "";
-      out.push({ seat: seatLabel(s), next: person, prev, done: true, remainMs: SEAT_SWAP_SETTLE_MS + ago });
+      out.push({ seat: seatLabel(s), next: person, prev, done: true, mine: isMeUid(s.personUid), remainMs: SEAT_SWAP_SETTLE_MS + ago });
       continue;
     }
     if (chainHeads.has(String(s?.seatId || ""))) continue; // 위에서 체인 한 줄로 보여줌
@@ -97,6 +107,7 @@ function computeUpcoming(seats, now) {
       out.push({
         seat: seatLabel(s),
         next: incoming,
+        mine: isMeUid(s.incomingPersonUid),
         prev: String(s.person || "").trim(),
         remainMs: at + SEAT_SWAP_SETTLE_MS - now
       });
@@ -108,7 +119,7 @@ function computeUpcoming(seats, now) {
     const seatedAt = getGlobalSeatSeatedAtMs(s);
     const elapsed = now - seatedAt;
     if (!seatedAt || elapsed < revealMs || elapsed >= SEAT_SWAP_SETTLE_MS) continue;
-    out.push({ seat: seatLabel(s), next: person, prev: "", remainMs: seatedAt + SEAT_SWAP_SETTLE_MS - now });
+    out.push({ seat: seatLabel(s), next: person, prev: "", mine: isMeUid(s.personUid), remainMs: seatedAt + SEAT_SWAP_SETTLE_MS - now });
   }
   return out.sort((a, b) => a.remainMs - b.remainMs);
 }
@@ -116,7 +127,7 @@ function computeUpcoming(seats, now) {
 function chainRowHtml(u) {
   const flow = u.seatNos.map((n) => `<span class="gl-tv-chain__seat">${escapeHtml(n)}</span>`).join('<i class="gl-tv-chain__sep">›</i>');
   return `
-        <li class="gl-tv-up gl-tv-up--chain">
+        <li class="gl-tv-up gl-tv-up--chain ${u.mine ? "is-me" : ""}">
           ${u.letter ? `<span class="gl-tv-chain__letter">${escapeHtml(u.letter)}</span>` : ""}
           <span class="gl-tv-chain__flow">
             <b class="gl-tv-chain__start">${escapeHtml(u.start)}</b><i class="gl-tv-chain__go">▶</i>${flow}${u.rest ? `<i class="gl-tv-chain__sep">›</i><span class="gl-tv-chain__rest">☕ ${escapeHtml(u.rest)}</span>` : ""}
@@ -146,7 +157,7 @@ function render() {
     ? upcoming
         .map(
           (u) => u.isChain ? chainRowHtml(u) : `
-        <li class="gl-tv-up ${u.done ? "is-done" : ""}">
+        <li class="gl-tv-up ${u.done ? "is-done" : ""} ${u.mine ? "is-me" : ""}">
           <span class="gl-tv-up__seat">${escapeHtml(u.seat)}</span>
           <span class="gl-tv-up__prev ${u.prev ? "" : "is-empty"}">${u.prev ? escapeHtml(u.prev) : "빈 자리"}</span>
           <span class="gl-tv-up__arrow" aria-hidden="true">→</span>
@@ -161,7 +172,7 @@ function render() {
     ? waiting
         .map(
           (w, i) => `
-        <li class="gl-tv-w ${i < 3 ? "is-next" : ""}">
+        <li class="gl-tv-w ${i < 3 ? "is-next" : ""} ${isMeUid(w.uid) ? "is-me" : ""}">
           <span class="gl-tv-w__n">${i + 1}</span>
           <span class="gl-tv-w__name">${escapeHtml(String(w.name || w.uid || "-"))}</span>
           <span class="gl-tv-w__time">${escapeHtml(fmtWait(now - getWaitingDisplayStartMs(w)))}</span>
@@ -205,9 +216,33 @@ function overflows(el) {
   return false;
 }
 
+/* 1초마다 다시 그리지만 글자 크기 맞추기(여러 번 재측정)는 목록 내용·칸 크기가 바뀔 때만 —
+   근무자 휴대폰은 TV 화면이 기본이라 매초 반복 측정은 배터리·발열 부담이 크다 */
+const fitCache = new WeakMap();
+
 function fitList(list) {
   if (!list) return;
   const n = list.children.length;
+  const key = `${list.clientWidth}x${list.clientHeight}|${[...list.querySelectorAll(".gl-tv-up__seat, .gl-tv-up__next, .gl-tv-up__prev, .gl-tv-w__name, .gl-tv-chain__flow, .gl-tv-empty")]
+    .map((x) => x.textContent)
+    .join("\u0001")}|${[...list.querySelectorAll(".gl-tv-up__time, .gl-tv-w__time")].map((x) => x.textContent.length).join(",")}`;
+  const cached = fitCache.get(list);
+  if (cached && cached.key === key) {
+    list.style.setProperty("--cols", cached.cols);
+    list.style.setProperty("--rows", cached.rows);
+    list.style.fontSize = cached.font;
+    return;
+  }
+  fitListMeasure(list, n);
+  fitCache.set(list, {
+    key,
+    cols: list.style.getPropertyValue("--cols"),
+    rows: list.style.getPropertyValue("--rows"),
+    font: list.style.fontSize
+  });
+}
+
+function fitListMeasure(list, n) {
   const apply = (cols, scale) => {
     list.style.setProperty("--cols", String(cols));
     list.style.setProperty("--rows", String(Math.max(1, Math.ceil(n / cols))));
@@ -242,7 +277,7 @@ function renderAdminToggles() {
     `<button type="button" class="gl-tv__toggle ${st[key] ? "is-on" : ""}" data-tv-setting="${key}" title="${title}"><i></i>${label}</button>`;
   box.innerHTML =
     btn("tvInstant", "바로 보이기", "배치확인 즉시 다음 교대에 표시 · 즉시확인/확정된 교대도 5분간 '완료'로 표시") +
-    btn("mobileTv", "모바일 TV", "휴대폰에서 이 페이지를 열면 TV 화면으로 보이게");
+    btn("mobileTv", "모바일 TV", "관리자 휴대폰에서도 처음부터 TV 화면으로 (근무자는 항상 TV 화면)");
 }
 
 function showChrome() {
@@ -370,16 +405,23 @@ export function maybeOpenTvModeFromUrl() {
   }
 }
 
-/* ---------------- 모바일: TV 버튼 · 자동 열기 ---------------- */
+/* ---------------- TV 버튼 · 자동 열기 ---------------- */
 
 let fab = null;
 let autoOpened = false;
+let autoOpenedForWorker = false;
 
-/** 휴대폰 화면 — 관리자에게는 항상, "모바일 TV"가 켜져 있으면 모두에게 TV 버튼. 켜져 있으면 처음 한 번 자동으로 연다 */
+/**
+ * 근무자(운영 권한 없음) — 기기와 관계없이 처음부터 TV 화면. 닫아도 오른쪽 아래 TV 버튼으로 다시 연다.
+ * 관리자 — 휴대폰에서는 항상 TV 버튼, 「모바일 TV」가 켜져 있으면 휴대폰에서 처음 한 번 자동으로 연다.
+ * 권한이 아직 확인되지 않았으면(GL.opsResolved) 아무것도 하지 않는다 — 관리자에게 TV 가 잠깐 떴다 사라지지 않게.
+ */
 export function syncMobileTvEntry() {
+  if (GL.opsResolved !== true) return;
+  const admin = canManageGlobalLayoutOps();
   const mobile = layoutIsMobile();
   const { mobileTv } = getDisplaySettings();
-  const show = mobile && (mobileTv || canManageGlobalLayoutOps());
+  const show = !admin || mobile;
   if (!show) {
     fab?.remove();
     fab = null;
@@ -392,8 +434,15 @@ export function syncMobileTvEntry() {
     fab.addEventListener("click", () => openTvMode());
     document.body.appendChild(fab);
   }
-  if (mobile && mobileTv && !autoOpened && !root) {
+  // 근무자로 보고 자동으로 열었는데 관리자로 확인되면 닫는다(캐시된 권한이 늦게 바뀐 경우)
+  if (admin && autoOpenedForWorker && root) {
+    autoOpenedForWorker = false;
+    closeTvMode();
+  }
+  if (autoOpened || root) return;
+  if (!admin || (mobile && mobileTv)) {
     autoOpened = true;
+    autoOpenedForWorker = !admin;
     openTvMode();
   }
 }

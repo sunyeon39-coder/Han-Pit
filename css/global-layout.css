@@ -5538,3 +5538,26 @@ body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-c
   50% { opacity: 1; }
 }
 .wait-panel-row { position: relative; }
+
+/* 근무자는 TV 화면이 기본 — 배치 알림 · 호출 알림 · 소리 안내는 TV(10100) 위에 떠야 한다 */
+#seatAlertOverlay.modal-backdrop,
+#soundPromptOverlay.sound-overlay {
+  z-index: 10300 !important;
+}
+.dealer-call-backdrop {
+  z-index: 10300 !important;
+}
+
+/* TV: 본인 이름 강조(근무자 화면) */
+.gl-tv-up.is-me,
+.gl-tv-w.is-me {
+  outline: 2px solid #ffd43b;
+  outline-offset: -2px;
+  background: rgba(255, 212, 59, 0.12);
+}
+.gl-tv-w.is-me .gl-tv-w__name::after,
+.gl-tv-up.is-me .gl-tv-up__next::after {
+  content: " (나)";
+  color: #ffd43b;
+  font-weight: 800;
+}
