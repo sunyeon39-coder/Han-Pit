@@ -5701,3 +5701,12 @@ body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-c
 .gl-bc-opt b { font-size: 15px; font-weight: 800; }
 .gl-bc-opt span { flex: 1 1 auto; min-width: 0; color: #8f9ab0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gl-bc-opt em { flex: 0 0 auto; color: #3ddbc4; font-size: 11px; font-style: normal; font-weight: 800; }
+
+/* 배치도 Seat 박스 — 「SEAT」 없이 번호만, 조금 크게. 줄 간격을 줄여 박스 높이는 그대로(이름 안 가림) */
+.pc-canvas .seat-box { gap: 2px; }
+.pc-canvas .seat-box .seat-title {
+  font-size: 19px !important;
+  line-height: 1.05 !important;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}

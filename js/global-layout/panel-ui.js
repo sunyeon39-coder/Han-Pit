@@ -250,7 +250,7 @@ function buildGlobalSeatBoxState(s, idx, paletteMap) {
     innerHtml: `
         ${historyBtnHtml}
         ${seatGameBadgeHtml(gameState)}
-        <div class="seat-title">SEAT ${escapeHtml(canvasLabel)}</div>
+        <div class="seat-title" aria-label="SEAT ${escapeHtml(canvasLabel)}">${escapeHtml(canvasLabel)}</div>
         <div class="${personClass}">${escapeHtml(name)}</div>
         ${remote ? `<div class="seat-remote-stage" style="--op-color:${escapeHtml(remote.color)}">${escapeHtml(remoteLabel)}</div>` : ""}
         ${remote ? "" : chainPreviewHtml(seatId)}
