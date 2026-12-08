@@ -1,13 +1,12 @@
 /**
  * 선택한 Seat 의 카드(이벤트) 한 번에 바꾸기 — 캔버스에서 ⌘/Ctrl+클릭으로 고른 Seat 들.
  * 상단 막대 「카드 변경 (N)」 → 카드 목록에서 하나 고르기.
- * Seat 하나 바꾸기(Seat 수정 창)와 같은 경로(applyGlobalSeatRename)를 Seat 마다 차례로 돈다
- * — 앉아 있는 사람은 그대로 자리에 남고, 출석·알림도 새 카드로 바뀐다.
+ * 화면은 바로 바뀌고, 저장은 한꺼번에(batch) — fs-seat-crud.js bulkMoveSeatsToCard.
+ * 앉아 있는 사람은 그대로 자리에 남고, 출석·알림도 새 카드로 바뀐다.
  */
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { GL } from "./state.js";
 import { escapeHtml, isEmptyPerson } from "./utils.js";
-import { applyGlobalSeatRename } from "./fs-seat-crud.js";
 import { getSeatAddEventOptions, resolveSeatAddBoxForEvent } from "./seat-add-event-picker.js";
 import { getSelectedSeats } from "./bulk-seat-delete.js";
 import { flushOptimisticGlobalLayoutUi } from "./optimistic-seat-mutation.js";
@@ -126,24 +125,16 @@ async function applyCardToSelected(eventId, boxId, cardLabel) {
   close();
   running = true;
   let done = 0;
-  const failed = [];
-  showToast(`카드 변경 중… (0/${targets.length})`, { durationMs: 1500 });
+  let failed = [];
   try {
-    // 한 Seat 씩 — 문서 옮기기(새 문서 쓰기 + 옛 문서 지우기)와 배치 보호 가드가 Seat 마다 걸린다
-    for (const s of targets) {
-      const sid = String(s.seatId || "").trim();
-      try {
-        const res = await applyGlobalSeatRename(sid, seatLabel(s), eventId, boxId);
-        if (res?.ok) done += 1;
-        else failed.push(seatLabel(s));
-      } catch (err) {
-        console.error("bulk card change:", sid, err);
-        failed.push(seatLabel(s));
-      }
-      if ((done + failed.length) % 5 === 0 && done + failed.length < targets.length) {
-        showToast(`카드 변경 중… (${done + failed.length}/${targets.length})`, { durationMs: 1500 });
-      }
-    }
+    const { bulkMoveSeatsToCard } = await import("./fs-seat-crud.js");
+    const res = await bulkMoveSeatsToCard(targets, eventId, boxId);
+    done = res.done.length;
+    const failedSet = new Set(res.failed);
+    failed = targets.filter((s) => failedSet.has(String(s.seatId || "").trim())).map(seatLabel);
+  } catch (err) {
+    console.error("bulk card change:", err);
+    failed = targets.map(seatLabel);
   } finally {
     running = false;
     if (!failed.length) GL.selectedSeatIds.clear();
