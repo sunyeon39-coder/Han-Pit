@@ -79,6 +79,7 @@ export function initGlobalLayoutZoomBarDom() {
     !bar.querySelector("[data-place-snap]") ||
     !bar.querySelector("[data-find-input]") ||
     !bar.querySelector("[data-bulk-delete]") ||
+    !bar.querySelector("[data-bulk-card]") ||
     !bar.querySelector("[data-zoom-group]");
   if (needsMarkup) {
     bar.innerHTML = zoomBarHtml();
@@ -93,6 +94,7 @@ export function zoomBarHtml() {
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-place-btn" data-place-unsnap title="칸에 맞추기 전 위치로 되돌립니다" hidden>되돌리기</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-align-btn" data-align-row title="선택 Seat 2개 이상 · 같은 높이(가로 한 줄). ⌘/Ctrl+클릭으로 다중 선택">가로 정렬</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-align-btn" data-align-col title="선택 Seat 2개 이상 · 같은 좌우(세로 한 줄). ⌘/Ctrl+클릭으로 다중 선택">세로 정렬</button>
+      <button type="button" class="layout-canvas-zoom-btn layout-canvas-bulk-card" data-bulk-card title="선택한 Seat 의 카드(이벤트)를 한 번에 바꾸기" hidden>카드 변경</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-bulk-del" data-bulk-delete title="선택한 Seat 삭제 (Delete 키) · 앉아 있는 사람은 대기로" hidden>선택 삭제</button>
       <span class="gl-zoom-group" data-zoom-group>
         <button type="button" class="layout-canvas-zoom-btn" data-zoom-out aria-label="축소" title="축소 (−)">−</button>
@@ -118,6 +120,13 @@ export function refreshGlobalLayoutAlignButtonState() {
   }
   const placeBtn = bar.querySelector("[data-place-toggle]");
   if (placeBtn) placeBtn.hidden = !canManageGlobalLayoutOps();
+  const cardBtn = bar.querySelector("[data-bulk-card]");
+  if (cardBtn) {
+    const n = canManageGlobalLayoutOps() ? GL.selectedSeatIds.size : 0;
+    cardBtn.hidden = n < 1;
+    const text = `카드 변경 (${n})`;
+    if (cardBtn.textContent !== text) cardBtn.textContent = text;
+  }
   const delBtn = bar.querySelector("[data-bulk-delete]");
   if (delBtn) {
     const n = canManageGlobalLayoutOps() ? GL.selectedSeatIds.size : 0;
@@ -297,6 +306,10 @@ export function wireGlobalLayoutZoomBarOnce() {
     void undoSnapAllSeats();
   });
 
+  bar.querySelector("[data-bulk-card]")?.addEventListener("click", async () => {
+    const { openBulkSeatCardModal } = await import("./bulk-seat-card.js");
+    await openBulkSeatCardModal();
+  });
   bar.querySelector("[data-bulk-delete]")?.addEventListener("click", async () => {
     const { deleteSelectedSeats } = await import("./bulk-seat-delete.js");
     await deleteSelectedSeats();

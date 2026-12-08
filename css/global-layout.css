@@ -5678,3 +5678,26 @@ body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-c
 }
 .gl-rc-solo:hover { border-color: rgba(255, 255, 255, 0.3); }
 .gl-rc-solo.is-blocked { background: rgba(255, 107, 107, 0.2); border-color: #ff6b6b; color: #ffb3b3; text-decoration: line-through; }
+
+/* 상단 막대 「카드 변경 (N)」 + 카드 고르기 창 (bulk-seat-card.js) */
+.layout-canvas-zoom-btn.layout-canvas-bulk-card[hidden] { display: none !important; }
+.gl-bulk-card-modal .gl-insight-modal__card { max-width: 520px; }
+.gl-bc-seats { margin: 0 0 12px; color: #8f9ab0; font-size: 13px; line-height: 1.5; }
+.gl-bc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow-y: auto; }
+.gl-bc-opt {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #eef3ff;
+  text-align: left;
+  cursor: pointer;
+}
+.gl-bc-opt:hover { border-color: #3ddbc4; background: rgba(61, 219, 196, 0.08); }
+.gl-bc-opt b { font-size: 15px; font-weight: 800; }
+.gl-bc-opt span { flex: 1 1 auto; min-width: 0; color: #8f9ab0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-bc-opt em { flex: 0 0 auto; color: #3ddbc4; font-size: 11px; font-style: normal; font-weight: 800; }
