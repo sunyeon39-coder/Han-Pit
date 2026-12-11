@@ -69,3 +69,18 @@ body.page-global-layout .global-pc-ops-scroll {
 .gl-shift-banner {
   bottom: calc(28px + env(safe-area-inset-bottom, 0px));
 }
+
+/* 펼친 폴더블·태블릿의 아래 독(대기·Seat) — 접었을 때 24px 손잡이가 홈 표시줄 바로 밑에 깔려
+   누르면 iOS 홈 제스처와 겹쳤다. 손잡이를 40px 로 키우고 홈 표시줄 높이만큼 위로 올린다. */
+@media (min-width: 600px) and (max-width: 1180px) {
+  body.page-global-layout:not(.gl-mobile-mode) {
+    --gl-dock-collapsed-h: calc(40px + env(safe-area-inset-bottom, 0px));
+  }
+  body.page-global-layout:not(.gl-mobile-mode) .gl-dock-toggle {
+    height: 40px;
+  }
+  body.page-global-layout:not(.gl-mobile-mode) .gl-dock-toggle__grip {
+    width: 56px;
+    height: 5px;
+  }
+}
