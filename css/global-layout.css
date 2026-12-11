@@ -5718,3 +5718,16 @@ body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-c
   .gl-tv__stats { flex-basis: 100%; }
   .gl-tv__chrome { top: calc(10px + env(safe-area-inset-top)); right: 10px; max-width: calc(100vw - 150px); }
 }
+/* 폴드·듀오·태블릿(터치, 넓은 화면): 우상단 모서리는 기기 상태 표시(시계·와이파이)가 덮어서 누르기 어렵다 —
+   버튼 묶음을 상단 가운데로 옮긴다. 좁은 일반 폰은 시계와 겹치므로 기존 우상단 유지. */
+@media (pointer: coarse) and (min-width: 560px) {
+  .gl-tv__chrome {
+    top: calc(10px + env(safe-area-inset-top));
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 40px);
+    flex-wrap: nowrap;
+    justify-content: center;
+  }
+}
