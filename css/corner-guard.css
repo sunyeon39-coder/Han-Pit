@@ -1,0 +1,52 @@
+/* 폴더블(아이폰 듀오·폴드) 펼친 화면 / 태블릿 — iOS 상태 표시(무음·시계·와이파이)가 화면 오른쪽 위
+   모서리에 떠서 그 아래 버튼이 안 눌린다. 기기가 safe-area 로 알려주지 않으므로 상단 바 오른쪽을
+   그만큼 비워 버튼을 왼쪽으로 당긴다. 넘치는 버튼줄은 각 상단 바 안에서 좌우 스크롤.
+   (세로: 상태 표시가 화면 폭의 약 16% / 가로: 약 100px). 일반 폰·PC 는 영향 없음. */
+@media (pointer: coarse) and (min-width: 600px) and (max-width: 1180px) {
+  :root { --corner-guard-r: 104px; }
+}
+@media (pointer: coarse) and (min-width: 600px) and (max-width: 1180px) and (orientation: portrait) {
+  :root { --corner-guard-r: 18vw; }
+}
+
+@media (pointer: coarse) and (min-width: 600px) and (max-width: 1180px) {
+  /* 허브 */
+  .hub-top {
+    padding-right: var(--corner-guard-r);
+  }
+  .hub-top .brand { flex-shrink: 0; }
+  .hub-top .hub-actions {
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .hub-top .hub-actions::-webkit-scrollbar { display: none; }
+  .hub-top .hub-actions > * { flex-shrink: 0; }
+
+  /* 근무자 화면(index) · 인건비(payroll) */
+  .index-topbar {
+    padding-right: var(--corner-guard-r);
+  }
+
+  /* 통합배치도 — 캔버스 화면의 상단 메뉴 */
+  body.page-global-layout:not(.gl-mobile-mode) .topbar {
+    padding-right: var(--corner-guard-r);
+  }
+  /* 버튼줄이 넘치면 화면 밖으로 밀려 Back·알림 켜기를 못 잡던 문제 — 줄이 줄어들며 안에서 좌우 스크롤.
+     (flex-end + overflow 는 앞쪽이 잘려 스크롤로 못 가므로 flex-start + margin-left:auto 로 우측 정렬) */
+  body.page-global-layout:not(.gl-mobile-mode) .topbar .top-left {
+    flex-shrink: 0;
+  }
+  body.page-global-layout:not(.gl-mobile-mode) .topbar .top-right {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-left: auto;
+    justify-content: flex-start;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+}
