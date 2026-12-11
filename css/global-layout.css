@@ -10,6 +10,7 @@ body {
 
 #app {
   height: calc(100vh - var(--safe-top) - var(--topbar-h));
+  height: calc(100dvh - var(--safe-top) - var(--topbar-h));
   padding: 14px;
   padding-right: 14px;
   display: flex;
@@ -19,6 +20,7 @@ body {
 
 body.page-global-layout.has-topic-bar #app {
   height: calc(100vh - var(--safe-top) - var(--topbar-h) - var(--gl-topic-h));
+  height: calc(100dvh - var(--safe-top) - var(--topbar-h) - var(--gl-topic-h));
 }
 
 #app.with-panel {
@@ -616,6 +618,7 @@ body.page-global-layout .pc-panel .seat-add-one-row,
 
 .global-list {
   max-height: calc(100vh - var(--safe-top) - var(--topbar-h) - 260px);
+  max-height: calc(100dvh - var(--safe-top) - var(--topbar-h) - 260px);
   overflow: auto;
   padding-right: 4px;
 }

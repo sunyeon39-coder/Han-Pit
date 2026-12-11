@@ -50,3 +50,22 @@
     overscroll-behavior-x: contain;
   }
 }
+
+/* ── 아래쪽: 홈 표시줄·하단 바가 목록 끝과 버튼을 덮지 않게 (모든 폭) ──
+   높이는 layout.css / global-layout.css 에서 100vh 뒤에 100dvh 를 덧써 하단 바가 생기면 줄어든다. */
+body:not(.page-global-layout) {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+body.page-global-layout #app {
+  padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+}
+.mobile-sheet,
+#mobileSheet {
+  padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+}
+body.page-global-layout .global-pc-ops-scroll {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.gl-shift-banner {
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+}
