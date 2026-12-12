@@ -40,7 +40,11 @@ export function buildCheckInWaitingRow({
     joinedAt: now,
     createdAt: now,
     source: "checkin",
-    tournamentId: String(tournamentId || "").trim()
+    tournamentId: String(tournamentId || "").trim(),
+    // 출근하면 "근무 전"으로 — 관리자가 "근무 시작"을 눌러야 대기에 들어간다 (global-layout/pre-shift.js)
+    // 이미 대기에 있는 행(관리자가 근무 시작함)을 출근 복구가 다시 쓰는 경우엔 그대로 둔다
+    preShift: existing ? existing.preShift === true : true,
+    preShiftAt: existing ? existing.preShiftAt ?? null : now
   };
   if (existing?.blockChecked !== true) {
     row.blockChecked = false;

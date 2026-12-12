@@ -626,7 +626,7 @@ export function renderWaiting(_waiting) {
         </label>
         <div class="seat-inline-actions">
           ${since ? `<span class="time-chip" title="근무 전으로 뺀 뒤 지난 시간">${fmtElapsed(Date.now() - since)}</span>` : ""}
-          <button class="pill-inline primary" type="button" data-preshift-start="${escapeHtml(wid)}" title="대기 맨 뒤로 옮깁니다">대기로</button>
+          <button class="pill-inline primary" type="button" data-preshift-start="${escapeHtml(wid)}" title="대기 맨 뒤로 들어갑니다">근무 시작</button>
         </div>
       </div>
     </div>`;
@@ -655,8 +655,8 @@ export function renderWaiting(_waiting) {
   const preShiftSelCount = GL.preShiftSelected.size;
   const preShiftBarHtml = isPreShiftView && preShiftList.length
     ? `<div class="wait-action-bar__buttons">
-        <button id="preShiftStartSelectedBtn" class="pill-inline primary" type="button" ${preShiftSelCount ? "" : "disabled"}>선택 대기로${preShiftSelCount ? ` (${preShiftSelCount})` : ""}</button>
-        <button id="preShiftStartAllBtn" class="pill-inline" type="button">모두 대기로 (${preShiftList.length})</button>
+        <button id="preShiftStartSelectedBtn" class="pill-inline primary" type="button" ${preShiftSelCount ? "" : "disabled"}>선택 근무 시작${preShiftSelCount ? ` (${preShiftSelCount})` : ""}</button>
+        <button id="preShiftStartAllBtn" class="pill-inline" type="button">모두 근무 시작 (${preShiftList.length})</button>
       </div>`
     : "";
   const waitActionBarHtml = ownOtherBarHtml || confirmButtonsHtml || preShiftBarHtml
@@ -664,9 +664,9 @@ export function renderWaiting(_waiting) {
     : `<div class="wait-action-bar is-empty" aria-hidden="true"></div>`;
   const waitTabRowHtml = `
     <div class="wait-tab-row">
-      <button id="waitTabNormalBtn" class="pill-inline ${GL.waitingViewMode === "wait" ? "active" : ""}" type="button">대기</button>
+      <button id="waitTabNormalBtn" class="pill-inline ${GL.waitingViewMode === "wait" ? "active" : ""}" type="button">근무 시작</button>
       <button id="waitTabBlockBtn" class="pill-inline ${GL.waitingViewMode === "block" ? "active" : ""}" type="button">BLOCK</button>
-      ${canPreShift ? `<button id="waitTabPreShiftBtn" class="pill-inline ${isPreShiftView ? "active" : ""}" type="button" title="출근했지만 근무시간 전인 사람 — 대기에서 빠져 있음">근무 전${preShiftList.length ? ` ${preShiftList.length}` : ""}</button>` : ""}
+      ${canPreShift ? `<button id="waitTabPreShiftBtn" class="pill-inline ${isPreShiftView ? "active" : ""}" type="button" title="출근했지만 아직 근무 시작 전인 사람 — 근무 시작을 누르면 대기에 들어갑니다">근무 전${preShiftList.length ? ` ${preShiftList.length}` : ""}</button>` : ""}
     </div>
   `;
 
@@ -675,7 +675,7 @@ export function renderWaiting(_waiting) {
     : GL.waitingViewMode === "block"
       ? "BLOCK된 인원이 없습니다."
       : isPreShiftView
-        ? "근무 전 인원이 없습니다. 딜러 찾기에서 이름을 검색해 '근무 전'으로 뺄 수 있어요."
+        ? "근무 전 인원이 없습니다. 딜러가 출근하면 여기에 들어옵니다."
         : "현재 대기자가 없습니다.";
   const listHtml = waitingRows || `<div class="empty-panel">${emptyMessage}</div>`;
   if (existingList && existingManual) {

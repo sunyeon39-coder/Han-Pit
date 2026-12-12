@@ -256,10 +256,24 @@ function mergeQueueAndSeatRowsIntoAdminList(list, seenUids, opsIndex, tournament
   list.sort((a, b) => (a.nickname || "").localeCompare(b.nickname || "", "ko"));
 }
 
-/** 화면 표시용 상태 — 대기 중 BLOCK 이면 "blocked" */
+/** 출근했지만 관리자가 아직 "근무 시작"을 누르지 않은 사람 (global_waiting preShift — global-layout/pre-shift.js) */
+export function isPreShiftUid(uid = "") {
+  const u = String(uid || "").trim();
+  if (!u) return false;
+  const tid = String(getTournamentId() || "").trim();
+  return (IX.globalWaiting || []).some((w) => {
+    if (String(w?.uid || "").trim() !== u || w?.preShift !== true) return false;
+    const wTid = String(w?.tournamentId || "").trim();
+    return !wTid || wTid === tid;
+  });
+}
+
+/** 화면 표시용 상태 — 대기 중 근무 전이면 "pre_shift", BLOCK 이면 "blocked" */
 export function adminDisplayStatus(item = {}) {
   const status = String(item?.status || "off").trim() || "off";
-  if (item?.blocked === true && (status === "waiting" || status === "checked_in")) return "blocked";
+  const waitingLike = status === "waiting" || status === "checked_in";
+  if (waitingLike && isPreShiftUid(item?.uid)) return "pre_shift";
+  if (item?.blocked === true && waitingLike) return "blocked";
   return status;
 }
 
@@ -267,6 +281,7 @@ export function adminDisplayStatus(item = {}) {
 export function getAdminAttendanceStatusCounts({ assignedSeatCount = null } = {}) {
   const counts = {
     waiting: 0,
+    pre_shift: 0,
     blocked: 0,
     assigned: 0,
     checked_out: 0,
@@ -275,7 +290,8 @@ export function getAdminAttendanceStatusCounts({ assignedSeatCount = null } = {}
 
   for (const item of getAdminAttendanceList()) {
     const s = adminDisplayStatus(item);
-    if (s === "blocked") counts.blocked += 1;
+    if (s === "pre_shift") counts.pre_shift += 1;
+    else if (s === "blocked") counts.blocked += 1;
     else if (s === "waiting" || s === "checked_in") counts.waiting += 1;
     else if (s === "assigned") counts.assigned += 1;
     else if (s === "checked_out") counts.checked_out += 1;
@@ -326,6 +342,7 @@ export function getFilteredAdminAttendanceList() {
     const order = {
       waiting: 1,
       checked_in: 1,
+      pre_shift: 1.5,
       blocked: 2,
       assigned: 3,
       checked_out: 4,

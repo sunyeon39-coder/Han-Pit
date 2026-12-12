@@ -82,7 +82,7 @@ function search(q) {
         name,
         where: "근무 전",
         rank: norm(name).startsWith(nq) ? 1 : 2,
-        action: { label: "대기로", on: false, row: w }
+        action: { label: "근무 시작", on: false, row: w }
       });
     }
   }

@@ -19,6 +19,7 @@ import { syncIndexOpsToolbar } from "./index-ops-chrome.js";
 import { bootstrapIndexDealerOps } from "./index-ops-bootstrap.js";
 import {
   adminDisplayStatus,
+  isPreShiftUid,
   getAdminAttendanceList,
   getFilteredAdminAttendanceList,
   getAdminAttendanceStatusCounts
@@ -52,6 +53,10 @@ function renderDealerAdminSummaryHtml(counts) {
           <div class="dealer-metric">
             <div class="dealer-metric-label">대기</div>
             <div class="dealer-metric-value">${counts.waiting}</div>
+          </div>
+          <div class="dealer-metric">
+            <div class="dealer-metric-label">근무 전</div>
+            <div class="dealer-metric-value">${counts.pre_shift || 0}</div>
           </div>
           <div class="dealer-metric dealer-metric--blocked">
             <div class="dealer-metric-label">블락</div>
@@ -92,7 +97,7 @@ function renderDealerAdminListHtml() {
 
   <div class="dealer-row-status">
     <span class="dealer-status-pill ${escapeHtml(adminDisplayStatus(item))}">
-      ${escapeHtml(adminDisplayStatus(item) === "blocked" ? "블락" : getAttendanceStatusLabel(item.status || "off"))}
+      ${escapeHtml(adminDisplayStatus(item) === "blocked" ? "블락" : adminDisplayStatus(item) === "pre_shift" ? "근무 전" : getAttendanceStatusLabel(item.status || "off"))}
     </span>
   </div>
 
@@ -285,6 +290,8 @@ export function renderDealerOps() {
   const me = user ? getDerivedAttendance(user) : null;
 
   const myStatus = me?.status || "off";
+  // 출근했지만 관리자가 아직 "근무 시작"을 누르지 않음 — 상태를 "근무 전"으로 보여준다
+  const myPreShift = (myStatus === "waiting" || myStatus === "checked_in") && isPreShiftUid(user?.uid);
   const canCheckIn = myStatus === "off" || myStatus === "checked_out";
   const canCheckOut = isActiveAttendanceStatus(myStatus);
 
@@ -343,6 +350,7 @@ export function renderDealerOps() {
   <select class="dealer-admin-filter" data-dealer-filter>
     <option value="all" ${IX.dealerAdminUi.status === "all" ? "selected" : ""}>전체</option>
     <option value="waiting" ${IX.dealerAdminUi.status === "waiting" ? "selected" : ""}>대기</option>
+    <option value="pre_shift" ${IX.dealerAdminUi.status === "pre_shift" ? "selected" : ""}>근무 전</option>
     <option value="blocked" ${IX.dealerAdminUi.status === "blocked" ? "selected" : ""}>블락</option>
     <option value="assigned" ${IX.dealerAdminUi.status === "assigned" ? "selected" : ""}>배치중</option>
     <option value="checked_out" ${IX.dealerAdminUi.status === "checked_out" ? "selected" : ""}>퇴근</option>
@@ -369,8 +377,8 @@ export function renderDealerOps() {
       <div>
         <div class="dealer-ops-title">내 근무 상태</div>
       </div>
-      <span class="dealer-status-pill ${escapeHtml(myStatus)}">
-        ${escapeHtml(getAttendanceStatusLabel(myStatus))}
+      <span class="dealer-status-pill ${escapeHtml(myPreShift ? "pre_shift" : myStatus)}">
+        ${escapeHtml(myPreShift ? "근무 전" : getAttendanceStatusLabel(myStatus))}
       </span>
     </div>
 

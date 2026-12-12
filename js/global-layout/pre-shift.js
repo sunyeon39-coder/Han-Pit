@@ -1,7 +1,7 @@
 /**
- * "근무 전" — 출근하기를 누르면 모두 바로 대기로 들어오는데, 근무시간이 아닌 사람까지 대기에 찍혀
- * 관리자가 고르기 힘들다. 관리자가 그런 사람을 "근무 전"으로 빼 두었다가, 근무시간이 되면
- * "근무시작"으로 대기 맨 뒤에 다시 넣는다. (BLOCK 과는 별개 — BLOCK 은 다른 용도)
+ * "근무 전" — 2026-12-12부터 출근하기를 누르면 "근무 전"으로 들어온다(global-waiting-checkin.js).
+ * 관리자가 "근무 시작"을 누르면 대기 맨 뒤에 들어가고, 대기 중인 사람을 다시 "근무 전으로" 뺄 수도 있다.
+ * (BLOCK 과는 별개 — BLOCK 은 다른 용도)
  *
  * 데이터: global_waiting 행의 preShift:true / preShiftAt. 출퇴근(dealer_attendance) 상태는 그대로
  * "waiting" 이라 인건비·딜러 출퇴근 화면은 바뀌지 않는다. 같은 사람의 행이 여러 개면 모두에 표시한다
@@ -136,8 +136,8 @@ export async function setPreShift(rows = [], on = true) {
     replaceGlobalWaitingLocal(restored);
     invalidateWaitingPanelFingerprint();
     flushOptimisticGlobalLayoutUi();
-    alert(`${failed.map((p) => p.name || p.uid).join(", ")} — ${on ? "근무 전으로 옮기기" : "대기로 옮기기"}에 실패했습니다.`);
+    alert(`${failed.map((p) => p.name || p.uid).join(", ")} — ${on ? "근무 전으로 옮기기" : "근무 시작"}에 실패했습니다.`);
   }
-  if (ok) showToast(on ? `${ok}명 근무 전으로` : `${ok}명 대기로 — 대기 맨 뒤`);
+  if (ok) showToast(on ? `${ok}명 근무 전으로` : `${ok}명 근무 시작 — 대기 맨 뒤`);
   return ok;
 }
