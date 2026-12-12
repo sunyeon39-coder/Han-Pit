@@ -1,5 +1,5 @@
 import { syncTestRevealBadge } from "./test-reveal-mode.js";
-import { maybeOpenTvModeFromUrl, syncMobileTvEntry } from "./tv-mode.js";
+import { maybeOpenTvModeFromUrl, syncMobileTvEntry, isTvModeOpen } from "./tv-mode.js";
 import { bindMyDealerCallWatch } from "../shared/dealer-call.js";
 import { auth, db } from "../firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
@@ -8,11 +8,33 @@ import { isGlobalWaitingWriteInFlight } from "./global-waiting-write-lock.js";
 import { setAuthLaunchHint, clearAuthLaunchHint } from "../shared/auth-launch-hint.js";
 
 // 배포 직후 자동 새로고침이 "배치확인" 대기(이 세션 메모리에만 있음)나 저장 중인 쓰기를 날리지 않게
+// TV 화면을 보는 중에도 미룬다 — 배포마다 근무자 TV 가 로딩 화면으로 "튕겼다"(2026-12-12).
+// 앱을 다시 열었을 때(화면 복귀 직후)나 30분이 지나면 새로고침한다.
+let tvReloadDeferSince = 0;
+let lastResumeAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") lastResumeAt = Date.now();
+});
+window.addEventListener("pageshow", () => {
+  lastResumeAt = Date.now();
+});
+const TV_RELOAD_MAX_DEFER_MS = 30 * 60 * 1000;
+function tvBlocksAutoReload() {
+  if (!isTvModeOpen()) {
+    tvReloadDeferSince = 0;
+    return false;
+  }
+  const now = Date.now();
+  if (now - lastResumeAt < 10000) return false;
+  if (!tvReloadDeferSince) tvReloadDeferSince = now;
+  return now - tvReloadDeferSince < TV_RELOAD_MAX_DEFER_MS;
+}
 window.hanPitAutoReloadBlocked = () =>
   GL.pendingSeatAssignments.size > 0 ||
   GL.seatMutationInFlight ||
   GL.waitingMutationInFlight ||
-  isGlobalWaitingWriteInFlight();
+  isGlobalWaitingWriteInFlight() ||
+  tvBlocksAutoReload();
 import { resolveLayoutAccentColor } from "../shared/layout-operator-colors.js";
 import { clearMyWaitingPick, pruneOperatorPicksWithoutOps, refreshOperatorPicksFromServer } from "./waiting-picks.js";
 import { layoutIsMobile, ALERT_VOLUME, SOUND_ENABLED_KEY } from "../layout/layout-main-route-env.js";
