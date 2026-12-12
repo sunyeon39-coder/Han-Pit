@@ -302,7 +302,7 @@ export function bindGlobalLayoutEventHandlers() {
     }
     if (e.target.closest("#preShiftStartAllBtn")) {
       const rows = getCurrentTournamentPreShift();
-      if (rows.length && confirm(`근무 전 ${rows.length}명을 모두 근무시작할까요? (대기 맨 뒤로 들어갑니다)`)) {
+      if (rows.length && confirm(`근무 전 ${rows.length}명을 모두 대기로 옮길까요? (대기 맨 뒤로 들어갑니다)`)) {
         GL.preShiftSelected = new Set();
         void setPreShift(rows, false);
       }

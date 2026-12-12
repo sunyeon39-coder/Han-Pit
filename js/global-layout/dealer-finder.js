@@ -69,7 +69,7 @@ function search(q) {
       where: w.blockChecked ? "블락" : `대기 ${i + 1}번째`,
       rank: norm(name).startsWith(nq) ? 1 : 2,
       // 근무시간이 아닌데 출근하기로 대기에 들어온 사람 — 근무 전으로 뺀다 (pre-shift.js)
-      action: canManageGlobalLayoutOps() && !w.blockChecked ? { label: "근무 전", on: true, row: w } : null
+      action: canManageGlobalLayoutOps() && !w.blockChecked ? { label: "근무 전으로", on: true, row: w } : null
     });
   });
   if (canManageGlobalLayoutOps()) {
@@ -82,7 +82,7 @@ function search(q) {
         name,
         where: "근무 전",
         rank: norm(name).startsWith(nq) ? 1 : 2,
-        action: { label: "근무시작", on: false, row: w }
+        action: { label: "대기로", on: false, row: w }
       });
     }
   }

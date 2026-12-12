@@ -136,8 +136,8 @@ export async function setPreShift(rows = [], on = true) {
     replaceGlobalWaitingLocal(restored);
     invalidateWaitingPanelFingerprint();
     flushOptimisticGlobalLayoutUi();
-    alert(`${failed.map((p) => p.name || p.uid).join(", ")} — ${on ? "근무 전 변경" : "근무시작"}에 실패했습니다.`);
+    alert(`${failed.map((p) => p.name || p.uid).join(", ")} — ${on ? "근무 전으로 옮기기" : "대기로 옮기기"}에 실패했습니다.`);
   }
-  if (ok) showToast(on ? `${ok}명 근무 전으로` : `${ok}명 근무시작 — 대기 맨 뒤`);
+  if (ok) showToast(on ? `${ok}명 근무 전으로` : `${ok}명 대기로 — 대기 맨 뒤`);
   return ok;
 }

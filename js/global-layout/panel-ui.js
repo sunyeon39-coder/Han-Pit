@@ -626,7 +626,7 @@ export function renderWaiting(_waiting) {
         </label>
         <div class="seat-inline-actions">
           ${since ? `<span class="time-chip" title="근무 전으로 뺀 뒤 지난 시간">${fmtElapsed(Date.now() - since)}</span>` : ""}
-          <button class="pill-inline primary" type="button" data-preshift-start="${escapeHtml(wid)}">근무시작</button>
+          <button class="pill-inline primary" type="button" data-preshift-start="${escapeHtml(wid)}" title="대기 맨 뒤로 옮깁니다">대기로</button>
         </div>
       </div>
     </div>`;
@@ -655,8 +655,8 @@ export function renderWaiting(_waiting) {
   const preShiftSelCount = GL.preShiftSelected.size;
   const preShiftBarHtml = isPreShiftView && preShiftList.length
     ? `<div class="wait-action-bar__buttons">
-        <button id="preShiftStartSelectedBtn" class="pill-inline primary" type="button" ${preShiftSelCount ? "" : "disabled"}>선택 근무시작${preShiftSelCount ? ` (${preShiftSelCount})` : ""}</button>
-        <button id="preShiftStartAllBtn" class="pill-inline" type="button">모두 근무시작 (${preShiftList.length})</button>
+        <button id="preShiftStartSelectedBtn" class="pill-inline primary" type="button" ${preShiftSelCount ? "" : "disabled"}>선택 대기로${preShiftSelCount ? ` (${preShiftSelCount})` : ""}</button>
+        <button id="preShiftStartAllBtn" class="pill-inline" type="button">모두 대기로 (${preShiftList.length})</button>
       </div>`
     : "";
   const waitActionBarHtml = ownOtherBarHtml || confirmButtonsHtml || preShiftBarHtml

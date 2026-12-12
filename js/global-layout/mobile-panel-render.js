@@ -67,7 +67,7 @@ function dealerKey(dealer) {
 function preShiftButtonHtml(dealer) {
   const st = preShiftStateFor(dealer);
   if (!st) return "";
-  return `<button type="button" class="mobile-preshift-btn ${st.on ? "" : "is-start"}" data-mobile-preshift="${st.on ? "on" : "off"}" data-mobile-preshift-key="${escapeHtml(dealerKey(dealer))}">${st.on ? "근무 전으로" : "근무시작"}</button>`;
+  return `<button type="button" class="mobile-preshift-btn ${st.on ? "" : "is-start"}" data-mobile-preshift="${st.on ? "on" : "off"}" data-mobile-preshift-key="${escapeHtml(dealerKey(dealer))}">${st.on ? "근무 전으로" : "대기로"}</button>`;
 }
 function buildPreShiftCardHtml() {
   if (!canManageGlobalLayoutOps()) return "";
@@ -76,7 +76,7 @@ function buildPreShiftCardHtml() {
   return `
     <div class="mobile-section-head">
       <h3>근무 전 <span class="mobile-preshift-count">${list.length}</span></h3>
-      <button type="button" class="btn" data-mobile-preshift-all>모두 근무시작</button>
+      <button type="button" class="btn" data-mobile-preshift-all>모두 대기로</button>
     </div>
     ${list
       .map(
@@ -84,7 +84,7 @@ function buildPreShiftCardHtml() {
       <div class="mobile-seat-row compact mobile-preshift-row">
         <div class="mobile-seat-mainline">
           <div class="mobile-seat-name-cluster"><div class="mobile-seat-person">${escapeHtml(String(w.name || w.uid || "-"))}</div></div>
-          <button type="button" class="mobile-preshift-btn is-start" data-mobile-preshift="off" data-mobile-preshift-key="${escapeHtml(String(w.uid || w.id || w.name || ""))}">근무시작</button>
+          <button type="button" class="mobile-preshift-btn is-start" data-mobile-preshift="off" data-mobile-preshift-key="${escapeHtml(String(w.uid || w.id || w.name || ""))}">대기로</button>
         </div>
       </div>`
       )
@@ -381,7 +381,7 @@ export function wireGlobalLayoutMobileEventsOnce() {
     }
     if (e.target.closest("[data-mobile-preshift-all]")) {
       const rows = getCurrentTournamentPreShift();
-      if (rows.length && confirm(`근무 전 ${rows.length}명을 모두 근무시작할까요? (대기 맨 뒤로 들어갑니다)`)) {
+      if (rows.length && confirm(`근무 전 ${rows.length}명을 모두 대기로 옮길까요? (대기 맨 뒤로 들어갑니다)`)) {
         await setPreShift(rows, false);
         fullRender();
       }
