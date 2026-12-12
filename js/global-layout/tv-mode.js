@@ -419,8 +419,8 @@ function showChrome() {
 }
 
 function onKeydown(e) {
-  // 근무자는 TV 화면만 — Esc 로 나가지 않는다
-  if (e.key === "Escape" && root && canManageGlobalLayoutOps()) {
+  // 근무자·휴대폰은 TV 화면만 — PC 관리자(?tv=1 로 연 화면)만 Esc 로 나간다
+  if (e.key === "Escape" && root && canManageGlobalLayoutOps() && !layoutIsMobile()) {
     e.stopPropagation();
     closeTvMode();
   }
@@ -451,11 +451,7 @@ export function openTvMode() {
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-label", "TV 모드");
   root.innerHTML = `
-    <div class="gl-tv__chrome">
-      <div class="gl-tv__admin"></div>
-      <button type="button" class="gl-tv__btn" data-tv-fullscreen title="전체 화면">⛶</button>
-      <button type="button" class="gl-tv__btn" data-tv-close title="나가기 (Esc)">✕</button>
-    </div>
+    <!-- 2026-12-12: 바로 보이기·전체화면·✕ 버튼 없음 — 휴대폰은 근무자·관리자 모두 항상 TV -->
     <header class="gl-tv__head">
       <div class="gl-tv__clock"></div>
       <div class="gl-tv__stats"></div>
@@ -559,34 +555,17 @@ export function syncMobileTvEntry() {
   if (GL.opsResolved !== true) return;
   const admin = canManageGlobalLayoutOps();
   const mobile = layoutIsMobile();
-  const show = !admin || mobile;
-  if (!show) {
-    fab?.remove();
-    fab = null;
-  } else if (!fab) {
-    fab = document.createElement("button");
-    fab.type = "button";
-    fab.className = "gl-tv-fab";
-    fab.textContent = "TV";
-    fab.setAttribute("aria-label", "TV 화면으로 보기");
-    fab.addEventListener("click", () => openTvMode());
-    document.body.appendChild(fab);
-  }
-  // 근무자로 보고 자동으로 열었는데 관리자로 확인되면 닫는다(캐시된 권한이 늦게 바뀐 경우)
-  if (admin && !mobile && autoOpenedForWorker && root) {
+  // TV 버튼(오른쪽 아래)은 없앴다 — 근무자는 어디서나, 관리자는 휴대폰(접힌 화면)에서 항상 TV
+  fab?.remove();
+  fab = null;
+  // 관리자가 휴대폰에서 자동으로 열린 TV 를 보다가 화면을 펼치면(PC·태블릿 폭) 배치도로
+  if (admin && !mobile && autoOpened && root) {
+    autoOpened = false;
     autoOpenedForWorker = false;
     closeTvMode();
-  }
-  // 근무자는 항상 TV 화면 (어떤 이유로 닫혀 있어도 다시 연다)
-  if (!admin && !root) {
-    autoOpened = true;
-    autoOpenedForWorker = true;
-    openTvMode();
     return;
   }
-  if (autoOpened || root) return;
-  // 휴대폰 화면이면 관리자도 TV 로 시작(✕ 로 닫으면 일반 화면, TV 버튼으로 다시)
-  if (!admin || mobile) {
+  if ((!admin || mobile) && !root) {
     autoOpened = true;
     autoOpenedForWorker = !admin;
     openTvMode();

@@ -5800,3 +5800,8 @@ body.page-global-layout.gl-mobile-mode .mobile-lookup-hint--result {
 }
 .mobile-preshift-count { color: #8f9ab0; font-size: 0.8em; }
 .mobile-preshift-tag { color: #8f9ab0; }
+
+/* TV 화면에 ✕ 가 없어졌다 — 키보드(Esc)가 없는 터치 기기에서 대기 패널의 TV 버튼으로 열면 못 나오므로 숨김 */
+@media (pointer: coarse) {
+  #openTvModeBtn { display: none !important; }
+}
