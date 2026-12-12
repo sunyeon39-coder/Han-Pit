@@ -4451,13 +4451,14 @@ body.gl-chain-picking .pc-canvas .seat-box.is-chain-picked {
   transform: translateX(12px);
 }
 
-/* TV: 즉시확인·확정 완료 줄 */
-.gl-tv-up.is-done {
-  opacity: 0.75;
+/* TV: 즉시확인 교대 — 5분 동안 맨 위 "지금" (tv-mode.js INSTANT_SHOW_MS) */
+.gl-tv-up.is-now {
+  box-shadow: inset 3px 0 0 #3ddbc4;
 }
 
-.gl-tv-up.is-done .gl-tv-up__time {
-  color: #8ce99a;
+.gl-tv-up.is-now .gl-tv-up__time {
+  color: #3ddbc4;
+  font-weight: 800;
 }
 
 /* 휴대폰 TV 버튼 */

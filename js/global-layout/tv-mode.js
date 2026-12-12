@@ -17,6 +17,10 @@ import { getDisplaySettings, onDisplaySettingsChange, setDisplaySetting } from "
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { layoutIsMobile } from "../layout/layout-main-route-env.js";
 import { topicTextForLang } from "../shared/topic-i18n.js";
+import { holdAlertAudioSession, playIosMediaBeep } from "../shared/alert-audio-session.js";
+
+/** 즉시확인한 교대를 "다음 교대" 맨 위에 "지금"으로 남겨 두는 시간 (평소 교대가 끝난 건 계속 숨김) */
+const INSTANT_SHOW_MS = 5 * 60 * 1000;
 
 const MIN = 60 * 1000;
 let root = null;
@@ -83,8 +87,26 @@ function computeUpcoming(seats, now) {
     });
   }
   for (const s of seats) {
-    // 즉시확인 / 서버 확정으로 이미 바뀐 자리 — 끝난 교대는 보여주지 않는다
-    if (s?.instantConfirm === true) continue;
+    if (s?.instantConfirm === true) {
+      // 즉시확인으로 방금 바뀐 자리 — 5분 동안 맨 위에 "지금"으로. 서버 확정(평소 교대)으로 끝난 자리는 숨김.
+      const at = freshInstantConfirmAt(s, now);
+      if (!at) continue;
+      const person = String(s.person || "").trim();
+      const hist = Array.isArray(s.seatHistory) ? s.seatHistory : [];
+      const last = hist[hist.length - 1];
+      const prev = last && Math.abs(toMillis(last.leftAt) - at) < 5000 ? String(last.person || "").trim() : "";
+      out.push({
+        seat: seatLabel(s),
+        next: person,
+        prev,
+        instant: true,
+        key: `${String(s.seatId || "")}|${at}`,
+        mine: isMeUid(s.personUid),
+        // 음수 → 맨 위, 최근 것이 더 위
+        remainMs: -(INSTANT_SHOW_MS - (now - at))
+      });
+      continue;
+    }
     if (chainHeads.has(String(s?.seatId || ""))) continue; // 위에서 체인 한 줄로 보여줌
     const incoming = String(s?.incomingPerson || "").trim();
     if (!isEmptyPerson(incoming)) {
@@ -109,6 +131,62 @@ function computeUpcoming(seats, now) {
     out.push({ seat: seatLabel(s), next: person, prev: "", mine: isMeUid(s.personUid), remainMs: seatedAt + SEAT_SWAP_SETTLE_MS - now });
   }
   return out.sort((a, b) => a.remainMs - b.remainMs);
+}
+
+/** 즉시확인 시각(5분 안이면) — instantConfirmAt 이 seatedAt 과 같을 때만(뒤이은 서버 확정·재배치와 구분) */
+function freshInstantConfirmAt(s, now) {
+  const at = Number(s?.instantConfirmAt) || 0;
+  if (!at || isEmptyPerson(String(s?.person || "").trim())) return 0;
+  if (Math.abs(getGlobalSeatSeatedAtMs(s) - at) > 5000) return 0;
+  const ago = now - at;
+  return ago >= -5000 && ago < INSTANT_SHOW_MS ? at : 0;
+}
+
+/** 새 즉시확인 교대가 TV 에 뜨면 알림음 + 진동 (TV 를 연 직후 이미 있던 줄은 울리지 않음) */
+let seenInstantKeys = null;
+let cueCtx = null;
+function cueNewInstantRows(upcoming) {
+  const keys = upcoming.filter((u) => u.instant).map((u) => u.key);
+  if (!seenInstantKeys) {
+    seenInstantKeys = new Set(keys);
+    return;
+  }
+  const fresh = keys.filter((k) => !seenInstantKeys.has(k));
+  keys.forEach((k) => seenInstantKeys.add(k));
+  if (seenInstantKeys.size > 200) seenInstantKeys = new Set(keys);
+  if (fresh.length) playTvCue();
+}
+function playTvCue() {
+  try {
+    navigator.vibrate?.([200, 100, 200, 100, 200]);
+  } catch {
+    /* noop */
+  }
+  if (playIosMediaBeep("seat")) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    holdAlertAudioSession();
+    if (!cueCtx) cueCtx = new AC();
+    if (cueCtx.state === "suspended") cueCtx.resume().catch(() => {});
+    const start = cueCtx.currentTime;
+    for (let i = 0; i < 3; i++) {
+      const t = start + i * 0.3;
+      const gain = cueCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.9, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+      gain.connect(cueCtx.destination);
+      const osc = cueCtx.createOscillator();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(3000, t);
+      osc.connect(gain);
+      osc.start(t);
+      osc.stop(t + 0.28);
+    }
+  } catch {
+    /* noop */
+  }
 }
 
 function chainRowHtml(u) {
@@ -144,6 +222,7 @@ function render() {
   const waiting = normal.filter((w) => !isPersonInPostSwapGrace(seats, { uid: w.uid, name: w.name }));
   const occupied = seats.filter((s) => !isEmptyPerson(String(s?.person || "").trim())).length;
   const upcoming = computeUpcoming(seats, now);
+  cueNewInstantRows(upcoming);
   const blockedIds = getBlockedSeatIds();
 
   // 근무자는 나가기(✕) 없음 — 근무자 화면은 TV 화면 하나
@@ -161,12 +240,12 @@ function render() {
     ? upcoming
         .map(
           (u) => u.isChain ? chainRowHtml(u) : `
-        <li class="gl-tv-up ${u.done ? "is-done" : ""} ${u.mine ? "is-me" : ""}">
+        <li class="gl-tv-up ${u.instant ? "is-now" : ""} ${u.mine ? "is-me" : ""}">
           <span class="gl-tv-up__seat">${escapeHtml(u.seat)}</span>
           <span class="gl-tv-up__prev ${u.prev ? "" : "is-empty"}">${u.prev ? escapeHtml(u.prev) : "빈 자리"}</span>
           <span class="gl-tv-up__arrow" aria-hidden="true">→</span>
           <b class="gl-tv-up__next">${escapeHtml(u.next)}</b>
-          <span class="gl-tv-up__time">${u.done ? "완료" : escapeHtml(fmtMinSec(u.remainMs))}</span>
+          <span class="gl-tv-up__time">${u.instant ? "지금" : escapeHtml(fmtMinSec(u.remainMs))}</span>
         </li>`
         )
         .join("")
@@ -391,6 +470,7 @@ export function openTvMode() {
 
 export function closeTvMode() {
   if (!root) return;
+  seenInstantKeys = null;
   if (timer) clearInterval(timer);
   timer = 0;
   if (hideChromeTimer) clearTimeout(hideChromeTimer);

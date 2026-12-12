@@ -162,6 +162,7 @@ export function applyOptimisticAssign({ targetSeatId, waiting, seat, now: nowOve
           seatedAt: carryOverConfirmAt > 0 ? carryOverConfirmAt : now,
           status: "occupied",
           instantConfirm: immediate,
+          ...(immediate ? { instantConfirmAt: carryOverConfirmAt > 0 ? carryOverConfirmAt : now } : {}),
           incomingPerson: "",
           incomingPersonUid: "",
           incomingPersonEmail: "",

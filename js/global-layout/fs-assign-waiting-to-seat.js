@@ -641,6 +641,9 @@ export async function assignSelectedWaitingToSeat(seatId = "", waitingOverride =
               // 즉시확인은 이미 다 공개된 상태라 "방금 확정됨" 강조(흰색 대기 표시/블링크/교대
               // 5분 전 배너)를 띄울 이유가 없다 — 이 플래그로 그 강조 구간을 통째로 건너뛴다.
               instantConfirm: true,
+              // TV "다음 교대"에 5분 동안 "지금"으로 보여줄 기준 — 서버 확정(finalize)도 instantConfirm:true 를
+              // 쓰므로, 즉시확인만 구분하려고 seatedAt 과 같은 값으로 남긴다(tv-mode.js isFreshInstantConfirm)
+              instantConfirmAt: now,
               updatedAt: now,
               updatedAtServer: serverTimestamp(),
               ...(nextSeatHistory ? { seatHistory: nextSeatHistory } : {})
@@ -897,6 +900,7 @@ export async function assignSelectedWaitingToSeat(seatId = "", waitingOverride =
           seatedAt: carryOverConfirmAt > 0 ? carryOverConfirmAt : now,
           status: "occupied",
           instantConfirm: immediate,
+          ...(immediate ? { instantConfirmAt: now } : {}),
           updatedAt: now,
           updatedAtServer: serverTimestamp(),
           ...(nextSeatHistory ? { seatHistory: nextSeatHistory } : {})
