@@ -121,7 +121,7 @@ export function tryOpenSeatHistoryFromPersonClick(e, seatKey = "") {
   const seat = findGlobalSeatByAnyKey(key);
   if (!seat || isEmptyPerson(String(seat.person || "").trim())) return false;
   const onPerson = e.target.closest(
-    ".seat-person:not(.is-empty), .seat-manage-name, .mobile-seat-person"
+    ".seat-person:not(.is-empty), .seat-manage-name"
   );
   if (!onPerson) return false;
   openSeatHistoryModal(key);

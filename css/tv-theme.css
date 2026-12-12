@@ -455,32 +455,6 @@ body.gl-tv-theme .gl-rot-seat {
   color: var(--tv-yellow) !important;
 }
 
-/* ── 5. 모바일 목록 ── */
-body.gl-tv-theme .global-layout-mobile {
-  background: var(--tv-bg) !important;
-}
-body.gl-tv-theme .global-layout-mobile .mobile-seat-row:not(.seat-alert-on):not(.selected):not(.is-pending-assign):not(.is-remote-pending-assign):not(.is-confirm-blink),
-body.gl-tv-theme .global-layout-mobile .mobile-wait-row:not(.selected):not(.is-blocked):not(.is-staged-for-seat):not(.is-operator-pick-self):not(.has-operator-pick-remote) {
-  border-color: transparent !important;
-  background:
-    linear-gradient(90deg, var(--eb-accent, transparent) 0 3px, transparent 3px),
-    var(--tv-card) !important;
-  box-shadow: none !important;
-}
-body.gl-tv-theme .global-layout-mobile .time-chip {
-  border: 0 !important;
-  background: transparent !important;
-  font-variant-numeric: tabular-nums;
-}
-body.gl-tv-theme .global-layout-mobile .time-chip.t-green { color: #5fe3a1 !important; }
-body.gl-tv-theme .global-layout-mobile .time-chip.t-yellow { color: #ffd43b !important; }
-body.gl-tv-theme .global-layout-mobile .time-chip.t-orange { color: #ff8a65 !important; }
-body.gl-tv-theme .global-layout-mobile .time-chip.t-red { color: #ff5c5c !important; }
-body.gl-tv-theme .global-layout-mobile .mobile-pill-btn:not(.primary) {
-  border: 0 !important;
-  background: rgba(255, 255, 255, 0.06) !important;
-}
-
 /* 터치 화면(태블릿)은 마우스를 올릴 수 없으니 줄 버튼을 항상 보인다 */
 @media (hover: none) {
   body.gl-tv-theme .pc-panel .global-list > .gl-panel-list-row .seat-icon-btn {
@@ -502,7 +476,3 @@ body.gl-tv-theme .pc-canvas .seat-box.is-occupied.is-confirm-blink[class*="t-"] 
   text-shadow: none !important;
 }
 
-/* 모바일 목록 0번 카드도 회색 대신 하늘색 띠 */
-body.gl-tv-theme .global-layout-mobile .mobile-seat-row.eb-palette-0 {
-  --eb-accent: #5cc8ff;
-}

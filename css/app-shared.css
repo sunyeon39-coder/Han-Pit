@@ -317,12 +317,10 @@ a.app-mark {
   border-color: #2f7dff !important;
 }
 
-.mobile-seat-row.seat-alert-emergency,
 .seat-manage-row.seat-alert-emergency,
 .gl-panel-list-row.seat-alert-emergency {
   background: rgba(255, 45, 45, 0.16) !important;
 }
-.mobile-seat-row.seat-alert-break,
 .seat-manage-row.seat-alert-break,
 .gl-panel-list-row.seat-alert-break {
   background: rgba(47, 125, 255, 0.16) !important;

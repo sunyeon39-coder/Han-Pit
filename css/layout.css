@@ -488,8 +488,6 @@ input:focus{ border-color:rgba(61, 219, 196,.6); }
 /* .btn.primary / .btn.danger 색상은 app-premium.css 공통 정의(골드/레드)를 사용 */
 .btn.small{ height:30px; padding:0 10px; border-radius:8px; font-weight:800; font-size:12px; }
 
-
-
 /* ================= MOBILE LIST ================= */
 .mobile{
   height:100%;
@@ -968,18 +966,6 @@ input:focus{ border-color:rgba(61, 219, 196,.6); }
   margin-bottom: 12px;
 }
 
-.mobile-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.mobile-section-head h3 {
-  margin: 0;
-}
-
 .mobile-selection-banner {
   display: flex;
   align-items: center;
@@ -997,7 +983,6 @@ input:focus{ border-color:rgba(61, 219, 196,.6); }
   font-weight: 800;
 }
 
-.mobile-seat-row,
 .mobile-wait-row {
   border: 1px solid rgba(255,255,255,0.08);
   border-radius: var(--radius-control);
@@ -1013,7 +998,6 @@ body.page-global-layout .pc-panel .global-list > .mobile-wait-row {
   border-radius: 6px;
 }
 
-.mobile-seat-row.selected,
 .mobile-wait-row.selected {
   border-color: rgba(61, 219, 196,0.85);
   background: rgba(61, 219, 196,0.06);
@@ -1037,7 +1021,6 @@ body.page-global-layout .pc-panel .global-list > .mobile-wait-row {
   
 }
 
-
 .mobile-seat-texts {
   min-width: 0;
 }
@@ -1047,22 +1030,6 @@ body.page-global-layout .pc-panel .global-list > .mobile-wait-row {
   font-weight: 800;
   color: #fff;
   line-height: 1.2;
-}
-
-.mobile-seat-person {
-  font-size: 14px;
-  color: #fff;
-  margin-top: 4px;
-  line-height: 1.2;
-}
-
-.mobile-seat-person.is-empty {
-  color: rgba(255, 255, 255, 0.55);
-}
-
-.mobile-seat-person.is-self:not(.is-empty) {
-  color: #ff9a3c;
-  text-shadow: 0 0 12px rgba(255, 154, 60, 0.35);
 }
 
 .mobile-seat-right,
@@ -1245,8 +1212,7 @@ body.page-global-layout .pc-panel .global-list > .mobile-wait-row {
     0 0 22px rgba(61, 219, 196, 0.1);
 }
 
-.seat-manage-row.selected .seat-manage-num,
-.mobile-seat-row.selected .mobile-seat-num {
+.seat-manage-row.selected .seat-manage-num {
   border-color: rgba(61, 219, 196, 0.65);
   color: #eaf4ff;
   background:
@@ -1342,7 +1308,6 @@ body.page-global-layout .pc-panel .global-list > .mobile-wait-row {
   z-index: 1;
 }
 
-
 .pill-inline.danger {
   border-color: rgba(255,90,110,0.5);
   color: #ff5a6e;
@@ -1368,34 +1333,6 @@ body.page-global-layout .pc-panel .global-list > .mobile-wait-row {
   color: rgba(255,255,255,0.4);
   line-height: 1;
 }
-.mobile-seat-row.compact {
-  padding: 5px 8px;
-  margin-bottom: 4px;
-  border-radius: 12px;
-}
-
-.mobile-seat-row.compact .mobile-seat-mainline {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  overflow-x: auto;
-  /* overflow-x:auto 만 주면 overflow-y 가 auto 로 승격돼 우측에 유령 세로 스크롤바가 생긴다. */
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-}
-
-.mobile-seat-row.compact .mobile-seat-name-cluster {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  flex: 1 1 0;
-}
 
 .mobile-seat-inline {
   display: flex;
@@ -1413,11 +1350,6 @@ body.page-global-layout .pc-panel .global-list > .mobile-wait-row {
   min-width: 0;
 }
 
-.mobile-seat-row.compact .mobile-seat-inline-actions {
-  flex-wrap: nowrap;
-  flex-shrink: 0;
-  gap: 3px;
-}
 .mobile-seat-leftpack{
   display:flex;
   align-items:center;
@@ -1460,87 +1392,11 @@ body.page-global-layout .pc-panel .global-list > .mobile-wait-row {
   font-size: 14px;
 }
 
-.mobile-seat-row.compact .mobile-seat-num {
-  min-width: 24px;
-  min-height: 24px;
-  padding: 0 5px;
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.mobile-seat-person {
-  min-width: 0;
-  flex: 1 1 auto;
-  font-size: 18px;
-  font-weight: 800;
-  color: #fff;
-  line-height: 1.2;
-  margin-top: 0;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.mobile-seat-row.compact .mobile-seat-person {
-  flex: 1 1 auto;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.15;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  overflow-wrap: normal;
-  word-break: normal;
-}
-
-.mobile-seat-row.compact .mobile-seat-right {
-  flex-shrink: 0;
-}
-
-.mobile-seat-row.compact .time-chip {
-  padding: 2px 6px;
-  font-size: 10px;
-  font-weight: 800;
-  gap: 3px;
-}
-
-.mobile-seat-row.compact .mobile-empty-dash {
-  font-size: 12px;
-  line-height: 1;
-}
-
-.mobile-seat-person.is-empty {
-  color: rgba(255, 255, 255, 0.5);
-  font-weight: 700;
-}
-
-/* 아래 블록의 .mobile-seat-person { color:#fff } 보다 우선 — 본인 이름 주황 유지 */
-.mobile-seat-row .mobile-seat-person.is-self:not(.is-empty) {
-  color: #ff9a3c;
-  text-shadow: 0 0 12px rgba(255, 154, 60, 0.35);
-}
-
-/* 이전 2줄 구조 숨김용 */
-.mobile-seat-row.compact .mobile-seat-badge,
-.mobile-seat-row.compact .mobile-seat-title,
-.mobile-seat-row.compact .mobile-row-actions,
-.mobile-seat-row.compact .mobile-seat-texts,
-.mobile-seat-row.compact .mobile-seat-left,
-.mobile-seat-row.compact .mobile-seat-top {
-  all: unset;
-}
-
 /* 버튼 높이 살짝 맞춤 */
 .mobile-seat-inline-actions .mobile-pill-btn {
   min-height: 30px;
   padding: 0 12px;
   font-size: 12px;
-}
-
-.mobile-seat-row.compact .mobile-seat-inline-actions .mobile-pill-btn {
-  min-height: 24px;
-  padding: 0 6px;
-  font-size: 10px;
-  font-weight: 800;
 }
 
 .mobile-pill-btn--assign-seat {
@@ -1667,8 +1523,7 @@ input {
 .card,
 .wait-manage-row,
 .seat-manage-row,
-.mobile-seat-row,
-.mobile-wait-row{
+.mobile-wait-row {
   border-color: rgba(255,255,255,.1);
 }
 
@@ -1842,8 +1697,7 @@ main{
 .card,
 .wait-manage-row,
 .seat-manage-row,
-.mobile-seat-row,
-.mobile-wait-row{
+.mobile-wait-row {
   border-radius: var(--radius-control);
   background: rgba(255,255,255,.035);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.03);
@@ -1883,8 +1737,7 @@ input:focus{
 
 .panel-box h4,
 .panel-title,
-.card h3,
-.mobile-section-head h3{
+.card h3 {
   letter-spacing: -.02em;
 }
 
@@ -1900,20 +1753,17 @@ input:focus{
 
 .wait-manage-row.selected,
 .seat-manage-row.selected,
-.mobile-seat-row.selected,
-.mobile-wait-row.selected{
+.mobile-wait-row.selected {
   border-color: rgba(255, 207, 107,.5);
   background: rgba(255, 176, 32,.08);
   box-shadow: 0 0 0 1px rgba(255, 207, 107,.14) inset;
 }
-
 
 @media (max-width:1180px){
   body:not(.page-global-layout) #mobileSheet{
     background: rgba(8,14,28,.96);
   }
 }
-
 
 /* ===== 대기 선택 표시 (맨 아래에 추가) ===== */
 .row.selected,
@@ -2168,7 +2018,6 @@ body.has-topic-bar #app {
 .card,
 .wait-manage-row,
 .seat-manage-row,
-.mobile-seat-row,
 .mobile-wait-row {
   border-radius: var(--radius-control);
 }
@@ -2192,7 +2041,6 @@ body.has-topic-bar #app {
 
 .wait-manage-row.selected,
 .seat-manage-row.selected,
-.mobile-seat-row.selected,
 .mobile-wait-row.selected,
 .row.selected {
   border-color: var(--accent);

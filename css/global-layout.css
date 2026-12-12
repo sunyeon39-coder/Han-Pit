@@ -328,7 +328,6 @@ body.page-global-layout:not(.gl-mobile-mode) #mobileSheet,
     padding-right: 14px;
   }
 
-
 .pc-panel .global-meta-actions .seat-meta-btn {
   min-height: 28px;
   padding: 0 10px;
@@ -937,326 +936,6 @@ body.page-global-layout.gl-mobile-mode #app {
     display: block !important;
   }
 
-  body.page-global-layout.gl-mobile-mode .global-mobile-meta {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 6px;
-    margin-bottom: 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-mobile-meta::-webkit-scrollbar {
-    display: none;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-mobile-meta .hint-pill {
-    flex-shrink: 0;
-    padding: 4px 8px;
-    font-size: 11px;
-    white-space: nowrap;
-  }
-
-  body.page-global-layout.gl-mobile-mode .mobile-lookup-card .mobile-lookup-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: 12px;
-  }
-
-  body.page-global-layout.gl-mobile-mode .mobile-lookup-card .mobile-lookup-field label {
-    font-size: 12px;
-    font-weight: 800;
-    color: rgba(238, 241, 244, 0.72);
-  }
-
-  body.page-global-layout.gl-mobile-mode .mobile-lookup-card .mobile-lookup-field input {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 10px 12px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: rgba(255, 255, 255, 0.04);
-    color: #eef1f4;
-    font-size: 14px;
-  }
-
-  body.page-global-layout.gl-mobile-mode .mobile-lookup-card .mobile-lookup-field input::placeholder {
-    color: rgba(238, 241, 244, 0.35);
-  }
-
-  body.page-global-layout.gl-mobile-mode .mobile-lookup-card .mobile-lookup-field input:focus {
-    outline: none;
-    border-color: rgba(61, 219, 196, 0.6);
-  }
-
-  body.page-global-layout.gl-mobile-mode .mobile-lookup-card .mobile-lookup-hint {
-    font-size: 13px;
-    font-weight: 800;
-    color: var(--accent-blue, #3ddbc4);
-    margin-bottom: 10px;
-  }
-
-  body.page-global-layout.gl-mobile-mode .mobile-lookup-card .mobile-lookup-hint--result {
-    font-size: 17px;
-  }
-
-  body.page-global-layout.gl-mobile-mode .mobile-lookup-card .mobile-lookup-placeholder {
-    padding: 14px 12px;
-    margin-bottom: 8px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: rgba(255, 255, 255, 0.02);
-    color: rgba(238, 241, 244, 0.45);
-    font-size: 13px;
-    text-align: center;
-  }
-
-  body.page-global-layout.gl-mobile-mode .mobile-lookup-card .mobile-lookup-section {
-    padding: 12px;
-    margin-bottom: 10px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: rgba(255, 255, 255, 0.02);
-  }
-
-  body.page-global-layout.gl-mobile-mode .mobile-lookup-card .mobile-lookup-section:last-child {
-    margin-bottom: 0;
-  }
-
-  body.page-global-layout.gl-mobile-mode .mobile-lookup-card .mobile-lookup-section-label {
-    font-size: 12px;
-    font-weight: 900;
-    letter-spacing: 0.06em;
-    color: rgba(238, 241, 244, 0.85);
-    margin-bottom: 10px;
-  }
-
-  body.page-global-layout.gl-mobile-mode .mobile-lookup-card .mobile-lookup-section-label span {
-    font-weight: 650;
-    color: rgba(238, 241, 244, 0.5);
-    letter-spacing: 0;
-  }
-
-  body.page-global-layout.gl-mobile-mode .mobile-lookup-card .mobile-lookup-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 13px;
-    color: rgba(238, 241, 244, 0.75);
-  }
-
-  body.page-global-layout.gl-mobile-mode .mobile-lookup-card .mobile-lookup-dash {
-    color: rgba(238, 241, 244, 0.35);
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-wait-group-label {
-    margin: 10px 0 6px;
-    padding: 0 2px;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: rgba(186, 220, 255, 0.88);
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-wait-group-label--block {
-    margin-top: 14px;
-    padding-top: 10px;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    color: rgba(255, 180, 120, 0.95);
-  }
-
-  /* Seat 행: 번호·이름·버튼·타이머 한 줄 (layout.html 과 동일) */
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.compact .mobile-seat-mainline {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 5px;
-    min-width: 0;
-    overflow-x: auto;
-    /* overflow-x:auto 를 주면 overflow-y 가 visible → auto 로 승격돼
-       Seat·대기 행 우측(타이머 칩 옆)에 유령 세로 스크롤바가 생긴다. 세로는 고정. */
-    overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-name-cluster {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 5px;
-    min-width: 0;
-    flex: 1 1 0;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-eb-meta {
-    margin-top: 2px;
-    font-size: 11px;
-    line-height: 1.25;
-    color: rgba(255, 255, 255, 0.52);
-    font-variant-numeric: tabular-nums;
-    word-break: break-all;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.compact .mobile-seat-person {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    overflow-wrap: normal;
-    word-break: normal;
-    font-size: 13px;
-    line-height: 1.2;
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.compact .mobile-seat-inline-actions {
-    display: flex;
-    flex-shrink: 0;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 3px;
-    order: unset;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.compact .mobile-seat-right {
-    flex-shrink: 0;
-    order: unset;
-    margin-left: 0;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.compact .mobile-pill-btn {
-    padding: 4px 8px;
-    font-size: 11px;
-    min-height: 28px;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-col-header {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 0 2px 6px;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    color: rgba(238, 241, 244, 0.45);
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-col-header-name {
-    flex: 1 1 auto;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-col-header-cell {
-    flex: 0 0 44px;
-    text-align: center;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.compact .mobile-seat-col {
-    flex: 0 0 44px;
-    text-align: center;
-    font-size: 13px;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    color: rgba(238, 241, 244, 0.9);
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.compact .mobile-seat-col--next {
-    color: rgba(238, 241, 244, 0.4);
-  }
-
-  /* 딜러 명단 행 크기를 대기 패널의 "다음 배치가 여기에 표시됩니다" 박스와 맞춘다 —
-     padding/radius/글자 크기를 그 박스 기준(.mobile-lookup-placeholder)으로 통일. */
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.compact {
-    padding: 14px 12px;
-    border-radius: 8px;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.compact .mobile-seat-person {
-    font-size: 13px;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.compact .mobile-seat-col {
-    font-size: 13px;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-more-btn {
-    flex-shrink: 0;
-    width: 28px;
-    height: 28px;
-    margin-left: 2px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: rgba(255, 255, 255, 0.04);
-    color: rgba(238, 241, 244, 0.7);
-    font-size: 14px;
-    line-height: 1;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-actions-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--border);
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-actions-row[hidden] {
-    display: none;
-  }
-
-  /* "배치확인" 후 5~10분 구간 — 30초 간격 강조(교대 임박 경고) */
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.is-confirm-blink {
-    background: var(--gl-highlight, #fff);
-    border-color: var(--gl-highlight, #fff);
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.is-confirm-blink .mobile-seat-person,
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.is-confirm-blink .mobile-seat-col,
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.is-confirm-blink .mobile-seat-eb-meta {
-    color: #000000;
-  }
-
-  /* 본인(isSelf) 이름은 반전 강조 중에도 원래 주황색을 유지 */
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-seat-row.is-confirm-blink .mobile-seat-person.is-self:not(.is-empty) {
-    color: #ff9a3c;
-    text-shadow: 0 0 12px rgba(255, 154, 60, 0.35);
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-wait-row.compact .mobile-seat-name-cluster {
-    flex-wrap: wrap;
-    gap: 5px;
-    align-items: center;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-wait-row.compact .mobile-seat-person {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-wait-row.compact .wait-pick-badges {
-    margin-top: 0;
-    flex-shrink: 0;
-  }
-
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .mobile-wait-row.compact .wait-block-badge {
-    height: 18px;
-    padding: 0 6px;
-    font-size: 9px;
-    flex-shrink: 0;
-  }
-
-  /* 모바일에서는 event/box 메타·카드 ID 라벨 숨김 (구버전 HTML·캐시 대비) */
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .seat-manage-submeta,
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile .meta-line.seat-manage-submeta,
-  body.page-global-layout.gl-mobile-mode .global-layout-mobile [data-gl-event-meta] {
-    display: none !important;
-  }
-
   body.page-global-layout.gl-mobile-mode #app {
     overflow: hidden;
     display: flex;
@@ -1264,8 +943,7 @@ body.page-global-layout.gl-mobile-mode #app {
     min-height: 0;
   }
 
-  body.page-global-layout.gl-mobile-mode #app > .mobile,
-  body.page-global-layout.gl-mobile-mode #app > .global-layout-mobile {
+  body.page-global-layout.gl-mobile-mode #app > .mobile {
     flex: 1 1 auto;
     min-height: 0;
     width: 100%;
@@ -1283,7 +961,6 @@ body.page-global-layout.gl-mobile-mode #app {
     justify-content: flex-end;
     gap: 8px;
   }
-
 
 /* ---------- Seat 수정 모달 (패널 Seat 추가 카드와 동일 톤) ---------- */
 .global-seat-edit-modal {
@@ -1698,30 +1375,6 @@ body.page-global-layout .pc-panel .wait-panel-row .wait-check-slot .wait-block-c
   cursor: pointer;
 }
 
-body.page-global-layout .global-layout-mobile .mobile-wait-row .wait-check-slot {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  min-height: 24px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  cursor: pointer;
-}
-
-body.page-global-layout .global-layout-mobile .mobile-wait-row .wait-check-slot .wait-block-check {
-  width: 14px;
-  height: 14px;
-  margin: 0;
-  accent-color: #6e86ff;
-  cursor: pointer;
-}
-
 /* 대기 탭 행: 이름·뱃지·시간 한 줄 고정 (시간 길어져도 줄바꿈 없음) */
 body.page-global-layout .pc-panel .global-list > .wait-panel-row.gl-panel-list-row {
   box-sizing: border-box;
@@ -1875,8 +1528,7 @@ body.page-global-layout .pc-panel .wait-panel-row .seat-inline-actions .time-chi
 }
 
 .pc-panel .global-list .wait-panel-row.is-blocked .seat-manage-name,
-.pc-panel .global-list .mobile-wait-row.is-blocked .mobile-wait-name,
-.pc-panel .global-list .mobile-wait-row.is-blocked .mobile-seat-person {
+.pc-panel .global-list .mobile-wait-row.is-blocked .mobile-wait-name {
   color: #dfe8ff;
 }
 
@@ -2034,71 +1686,6 @@ body.page-global-layout .mobile-wait-row.selected {
 .pc-panel .seat-manage-row.eb-palette-8 { border-color: rgba(255, 138, 102, 0.58); }
 .pc-panel .seat-manage-row.eb-palette-9 { border-color: rgba(178, 228, 96, 0.55); }
 
-/* 통합 배치도 모바일: Card ID(event/box) 조합별 Seat 색 — PC 팔레트와 동일 */
-body.page-global-layout .global-layout-mobile .mobile-seat-row.eb-palette-0 {
-  --eb-accent: rgba(255, 255, 255, 0.38);
-  border-color: rgba(255, 255, 255, 0.14);
-}
-body.page-global-layout .global-layout-mobile .mobile-seat-row.eb-palette-1 {
-  --eb-accent: rgba(255, 92, 92, 0.78);
-  border-color: rgba(255, 92, 92, 0.55);
-}
-body.page-global-layout .global-layout-mobile .mobile-seat-row.eb-palette-2 {
-  --eb-accent: rgba(255, 158, 72, 0.82);
-  border-color: rgba(255, 158, 72, 0.58);
-}
-body.page-global-layout .global-layout-mobile .mobile-seat-row.eb-palette-3 {
-  --eb-accent: rgba(118, 214, 138, 0.78);
-  border-color: rgba(118, 214, 138, 0.55);
-}
-body.page-global-layout .global-layout-mobile .mobile-seat-row.eb-palette-4 {
-  --eb-accent: rgba(198, 124, 255, 0.78);
-  border-color: rgba(198, 124, 255, 0.55);
-}
-body.page-global-layout .global-layout-mobile .mobile-seat-row.eb-palette-5 {
-  --eb-accent: rgba(255, 118, 178, 0.78);
-  border-color: rgba(255, 118, 178, 0.55);
-}
-body.page-global-layout .global-layout-mobile .mobile-seat-row.eb-palette-6 {
-  --eb-accent: rgba(255, 208, 88, 0.85);
-  border-color: rgba(255, 208, 88, 0.62);
-}
-body.page-global-layout .global-layout-mobile .mobile-seat-row.eb-palette-7 {
-  --eb-accent: rgba(72, 196, 186, 0.78);
-  border-color: rgba(72, 196, 186, 0.55);
-}
-body.page-global-layout .global-layout-mobile .mobile-seat-row.eb-palette-8 {
-  --eb-accent: rgba(255, 138, 102, 0.8);
-  border-color: rgba(255, 138, 102, 0.58);
-}
-body.page-global-layout .global-layout-mobile .mobile-seat-row.eb-palette-9 {
-  --eb-accent: rgba(178, 228, 96, 0.78);
-  border-color: rgba(178, 228, 96, 0.55);
-}
-
-body.page-global-layout .global-layout-mobile .mobile-seat-row[class*="eb-palette-"]:not(.selected) .mobile-seat-num {
-  border-color: var(--eb-accent);
-  background:
-    linear-gradient(
-      155deg,
-      color-mix(in srgb, var(--eb-accent) 34%, transparent) 0%,
-      rgba(10, 16, 32, 0.94) 100%
-    );
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 2px 10px rgba(0, 0, 0, 0.22),
-    0 0 0 1px rgba(0, 0, 0, 0.2) inset,
-    0 0 20px color-mix(in srgb, var(--eb-accent) 36%, transparent);
-}
-
-body.page-global-layout .global-layout-mobile .mobile-seat-row[class*="eb-palette-"].selected {
-  border-color: color-mix(in srgb, var(--eb-accent) 42%, rgba(61, 219, 196, 0.85));
-}
-
-body.page-global-layout .global-layout-mobile .mobile-seat-row[class*="eb-palette-"] .mobile-seat-eb-meta {
-  color: color-mix(in srgb, var(--eb-accent) 72%, rgba(255, 255, 255, 0.52));
-}
-
 .global-seat-history-modal__card {
   max-width: min(420px, calc(100vw - 32px));
 }
@@ -2185,7 +1772,6 @@ body.page-global-layout .global-layout-mobile .mobile-seat-row[class*="eb-palett
   cursor: not-allowed;
 }
 
-
 /* ===== 통합 배치도: 목록형 모바일 시트 (layout.css 의 1180px 규칙에서 분리) ===== */
 body.page-global-layout.gl-mobile-mode #mobileSheet {
     display: block;
@@ -2201,7 +1787,6 @@ body.page-global-layout.gl-mobile-mode #mobileSheet {
   body.page-global-layout.gl-mobile-mode #mobileSheet.open {
     bottom: 0;
   }
-
 
 /* ===== 통합 배치도: 터치 캔버스 — 빈 곳 한 손가락 이동·두 손가락 확대/축소는 JS 가 처리 ===== */
 body.page-global-layout .layout-canvas-viewport {
@@ -5765,7 +5350,6 @@ body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-c
     justify-content: center;
   }
 }
-
 
 /* TV 화면에 ✕ 가 없어졌다 — 키보드(Esc)가 없는 터치 기기에서 대기 패널의 TV 버튼으로 열면 못 나오므로 숨김 */
 @media (pointer: coarse) {

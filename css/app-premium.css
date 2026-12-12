@@ -218,7 +218,6 @@ button:disabled,
 .row,
 .seat-manage-row,
 .mobile-wait-row,
-.mobile-seat-row,
 .wait-manage-row {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02));
   border-color: rgba(255, 255, 255, 0.1);
@@ -227,16 +226,14 @@ button:disabled,
 
 .row:hover,
 .seat-manage-row:hover,
-.mobile-wait-row:hover,
-.mobile-seat-row:hover {
+.mobile-wait-row:hover {
   border-color: rgba(255, 255, 255, 0.16);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
 }
 
 .row.selected,
 .seat-manage-row.selected,
-.mobile-wait-row.selected,
-.mobile-seat-row.selected {
+.mobile-wait-row.selected {
   border-color: rgba(61, 219, 196, 0.55);
   background: linear-gradient(90deg, rgba(61, 219, 196, 0.16), rgba(255, 255, 255, 0.04));
   box-shadow: var(--glow-blue), var(--shadow-inset-soft);

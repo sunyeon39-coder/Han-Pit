@@ -39,16 +39,3 @@ export function updateGlobalLayoutMetaCounts(seats = []) {
   updateGlobalLayoutWaitingMeta();
 }
 
-export function syncGlobalLayoutMetaPills(root) {
-  if (!root) return;
-  const map = {
-    seat: GL.seatCountEl?.textContent || "SEAT: 0",
-    assigned: GL.assignedCountEl?.textContent || "ASSIGNED: 0",
-    wait: GL.waitingCountEl?.textContent || "WAIT: 0",
-    block: GL.blockedCountEl?.textContent || "BLOCK: 0"
-  };
-  root.querySelectorAll(".global-mobile-meta [data-meta]").forEach((el) => {
-    const key = String(el.dataset.meta || "").trim();
-    if (map[key]) el.textContent = map[key];
-  });
-}
