@@ -216,3 +216,24 @@ test("밀어내기 체인 끝 사람도 근무 전 표시가 남지 않는다", 
   await run();
   assert.equal(db.get(`tournaments/${TID}/global_waiting/w_u_C`).preShift, false);
 });
+
+test("교대 예약 중 나가는 사람이 이미 퇴근했으면 대기로 되살리지 않는다 (출석도 퇴근 유지)", async () => {
+  reset();
+  seat("S1", "A", incoming("B", 11));
+  db.seed(`dealer_attendance/${TID}__u_A`, {uid: "u_A", status: "checked_out", checkedOutAt: Date.now() - 60000});
+  await run();
+  assert.equal(db.get(`${SEATS}/S1`).person, "B", "교대는 그대로 확정");
+  assert.equal(db.get(`tournaments/${TID}/global_waiting/w_u_A`), undefined, "대기 행 안 만듦");
+  assert.equal(db.get(`dealer_attendance/${TID}__u_A`).status, "checked_out");
+});
+
+test("밀어내기 체인 끝 사람이 이미 퇴근했으면 대기로 안 간다", async () => {
+  reset();
+  const inc = incoming("B", 11);
+  seat("S1", "A", {...inc, ...chainPlan(inc, ["S2"])});
+  seat("S2", "C");
+  db.seed(`dealer_attendance/${TID}__u_C`, {uid: "u_C", status: "checked_out"});
+  await run();
+  assert.equal(db.get(`tournaments/${TID}/global_waiting/w_u_C`), undefined);
+  assert.equal(db.get(`dealer_attendance/${TID}__u_C`).status, "checked_out");
+});

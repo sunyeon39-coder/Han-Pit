@@ -532,6 +532,10 @@ export async function finalizeChainImmediately(seatId, plan) {
       const snaps = await Promise.all(restRefs.map((r) => tx.get(r)));
       restRows = snaps.map((sn, i) => (sn.exists() ? { id: restRefs[i].id, ...sn.data() } : null)).filter(Boolean);
     }
+    // 휴식으로 가는 사람이 이미 퇴근했으면 대기·출석을 되살리지 않는다(2026-12-12)
+    const restAttSnap = rest && !restHasOtherSeat && rest.uid ? await tx.get(getAttendanceRef(db, tid, rest.uid)) : null;
+    const restCheckedOut =
+      Boolean(restAttSnap?.exists?.()) && String(restAttSnap.data()?.status || "").trim() === "checked_out";
 
     // ── 쓰기 ──
     const headHist = Array.isArray(hd.seatHistory) ? hd.seatHistory.filter(Boolean) : [];
@@ -588,7 +592,7 @@ export async function finalizeChainImmediately(seatId, plan) {
       attendance(m, "assigned");
       notify.push({ uid: m.uid, seat: m.seat });
     }
-    if (rest && !restHasOtherSeat) {
+    if (rest && !restHasOtherSeat && !restCheckedOut) {
       const nextRows = rebuildWaitingAfterSeatToWait(restRows, tid, rest, now, {
         source: "rotation_chain_rest",
         resetJoinedAt: true

@@ -675,6 +675,16 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
     const movedNotifySnaps = await Promise.all(
       chainMoved.map((m) => (m.uid ? tx.get(db.doc(`layout_notifications/${m.uid}`)) : Promise.resolve(null)))
     );
+    // 좌석에서 나가는 사람이 이미 퇴근했으면(교대 예약 중 본인이 퇴근하기를 누른 경우 등) 대기로
+    // 되살리지 않는다 — 예전엔 대기 행을 만들고 출석을 "waiting"으로 덮어써, 퇴근했는데 BLOCK·근무 중으로
+    // 남았다(2026-12-12 R1 최승현). (트랜잭션은 읽기를 쓰기보다 먼저 해야 한다)
+    const readCheckedOut = async (uid) => {
+      if (!uid) return false;
+      const snap = await tx.get(db.doc(`dealer_attendance/${tournamentId}__${uid}`));
+      return snap.exists && String(snap.get("status") || "").trim() === "checked_out";
+    };
+    const prevCheckedOut = !useChain && prevName && prevName !== "비어있음" ? await readCheckedOut(prevUid) : false;
+    const chainRestCheckedOut = chainRest && !chainRestHasOtherSeat ? await readCheckedOut(chainRest.uid) : false;
 
     // 클라이언트(seat-history.js)와 동일한 형태로 "교체" 이력을 남긴다 — 배치 이력 보기에
     // 스왑이 빠지지 않게.
@@ -772,6 +782,8 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
       });
       if (chainRest && chainRestHasOtherSeat) {
         console.info("[finalizeIncomingSeatSwaps] rotation chain rest has another seat, not queued", chainRest.name);
+      } else if (chainRest && chainRestCheckedOut) {
+        console.info("[finalizeIncomingSeatSwaps] rotation chain rest already checked out, not queued", chainRest.name);
       } else if (chainRest) {
         // 끝에서 밀려난 사람 → 대기(휴식)
         const restDocId = chainRest.uid ? `w_${chainRest.uid}` : manualWaitingIdForName(chainRest.name);
@@ -825,7 +837,9 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
       );
     }
 
-    if (!useChain && prevName && prevName !== "비어있음") {
+    if (prevCheckedOut) {
+      console.info("[finalizeIncomingSeatSwaps] outgoing already checked out, not queued", prevName);
+    } else if (!useChain && prevName && prevName !== "비어있음") {
       if (!prevHasOtherSeat) {
         const waitingDocId = prevUid ? `w_${prevUid}` : manualWaitingIdForName(prevName);
         tx.set(

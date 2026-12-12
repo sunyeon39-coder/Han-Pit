@@ -543,6 +543,8 @@ async function recoverRemovedSeatPeopleToWaiting(removedSeats = [], currentSeats
     if (!key || seen.has(key)) continue;
     seen.add(key);
     if (isPersonStillSeated(currentSeats, person)) continue;
+    // 이미 퇴근한 사람은 대기로 되살리지 않는다(2026-12-12)
+    if (person.uid && String(GL.attendanceByUid?.get?.(person.uid)?.status || "").trim() === "checked_out") continue;
     people.push(person);
   }
   if (!people.length) return;

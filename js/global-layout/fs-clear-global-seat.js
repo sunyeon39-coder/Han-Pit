@@ -119,10 +119,14 @@ export async function clearSeat(seatId = "") {
           })()
         : [];
 
-      const [otherSnaps, waitingSnaps] = await Promise.all([
+      const [otherSnaps, waitingSnaps, prevAttSnap] = await Promise.all([
         Promise.all(otherRefs.map((r) => tx.get(r))),
-        Promise.all(personWaitingRefs.map((r) => tx.get(r)))
+        Promise.all(personWaitingRefs.map((r) => tx.get(r))),
+        prevUid ? tx.get(getAttendanceRef(db, GL.tournamentId, prevUid)) : Promise.resolve(null)
       ]);
+      // 이미 퇴근한 사람(앉은 채로 본인이 퇴근하기를 누른 경우 등)이면 좌석만 비우고 대기·출석은 건드리지
+      // 않는다 — 예전엔 대기로 되살아나 퇴근했는데 BLOCK·근무 중으로 남았다(2026-12-12).
+      const prevCheckedOut = Boolean(prevAttSnap?.exists?.()) && String(prevAttSnap.data()?.status || "").trim() === "checked_out";
 
       const existingWaitingRows = waitingSnaps
         .map((s, i) => (s.exists() ? { id: personWaitingRefs[i].id, ...s.data() } : null))
@@ -247,7 +251,7 @@ export async function clearSeat(seatId = "") {
           return !isEmptyPerson(dName);
         });
 
-        if (!hasOtherSeat) {
+        if (!hasOtherSeat && !prevCheckedOut) {
           returnedJoinedAt = now;
           const nextWaitingRows = rebuildWaitingAfterSeatToWait(
             existingWaitingRows,
@@ -270,7 +274,7 @@ export async function clearSeat(seatId = "") {
         }
       }
 
-      if (prevUid) {
+      if (prevUid && !prevCheckedOut) {
         tx.set(
           getAttendanceRef(db, GL.tournamentId, prevUid),
           {

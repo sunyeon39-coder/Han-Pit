@@ -283,7 +283,9 @@ export function applyOptimisticClear({ targetSeatId, seat }) {
       GL.globalSeats.filter((s) => String(s?.seatId || "").trim() !== sid),
       prevPerson
     );
-    if (!hasOtherSeat) {
+    // 이미 퇴근한 사람은 대기로 되살리지 않는다 (fs-clear-global-seat.js 와 같게)
+    const prevCheckedOut = Boolean(prevUid) && String(GL.attendanceByUid?.get?.(prevUid)?.status || "").trim() === "checked_out";
+    if (!hasOtherSeat && !prevCheckedOut) {
       GL.globalWaiting = rebuildWaitingAfterSeatToWait(
         GL.globalWaiting,
         GL.tournamentId,

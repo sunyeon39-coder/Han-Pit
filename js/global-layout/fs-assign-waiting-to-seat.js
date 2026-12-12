@@ -434,6 +434,11 @@ export async function assignSelectedWaitingToSeat(seatId = "", waitingOverride =
           ...staleSeatedWaitingRefs
         ];
         const readSnaps = await Promise.all(readRefs.map((r) => tx.get(r)));
+        // 즉시 교체로 나가는 사람이 이미 퇴근했으면 대기·출석을 되살리지 않는다(2026-12-12)
+        const prevAttSnap =
+          immediate && prevUid ? await tx.get(getAttendanceRef(db, GL.tournamentId, prevUid)) : null;
+        const prevCheckedOut =
+          Boolean(prevAttSnap?.exists?.()) && String(prevAttSnap.data()?.status || "").trim() === "checked_out";
 
         const opPicksSnap = readSnaps[0];
         const eventSnap = eventRef ? readSnaps[1] : null;
@@ -569,7 +574,7 @@ export async function assignSelectedWaitingToSeat(seatId = "", waitingOverride =
             .map((s, i) => (s.exists() ? { id: prevWaitingRefs[i].id, ...s.data() } : null))
             .filter(Boolean);
 
-          if (!prevHasOtherSeat) {
+          if (!prevHasOtherSeat && !prevCheckedOut) {
             swapReturnedJoinedAt = now;
             const nextPrevWaitingRows = rebuildWaitingAfterSeatToWait(
               prevExistingWaitingRows,
@@ -590,7 +595,7 @@ export async function assignSelectedWaitingToSeat(seatId = "", waitingOverride =
             }
           }
 
-          if (prevUid) {
+          if (prevUid && !prevCheckedOut) {
             tx.set(
               getAttendanceRef(db, GL.tournamentId, prevUid),
               {
