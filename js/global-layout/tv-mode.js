@@ -86,6 +86,27 @@ function computeUpcoming(seats, now) {
       remainMs: Math.max(0, p.incomingAt + SEAT_SWAP_SETTLE_MS - now)
     });
   }
+  // 체인 즉시확인 — 머리 Seat 의 instantChain 기록으로 5분 동안 체인 한 줄("지금")
+  for (const s of seats) {
+    const ic = freshInstantChain(s, now);
+    if (!ic) continue;
+    const seatNos = ic.seatIds
+      .map((sid) => seats.find((x) => String(x?.seatId || "") === sid))
+      .filter(Boolean)
+      .map((x) => seatCanvasDigitsOnly(x?.label, x?.no));
+    if (!seatNos.length) continue;
+    out.push({
+      isChain: true,
+      instant: true,
+      key: `chain|${String(s.seatId || "")}|${ic.at}`,
+      letter: letters[ic.chainId] || "",
+      start: ic.start,
+      mine: isMeUid(s.personUid) || ic.seatIds.some((sid) => isMeUid(seats.find((x) => String(x?.seatId || "") === sid)?.personUid)),
+      seatNos,
+      rest: ic.rest,
+      remainMs: -(INSTANT_SHOW_MS - (now - ic.at))
+    });
+  }
   for (const s of seats) {
     if (s?.instantConfirm === true) {
       // 즉시확인으로 방금 바뀐 자리 — 5분 동안 맨 위에 "지금"으로. 서버 확정(평소 교대)으로 끝난 자리는 숨김.
@@ -142,6 +163,23 @@ function freshInstantConfirmAt(s, now) {
   return ago >= -5000 && ago < INSTANT_SHOW_MS ? at : 0;
 }
 
+/** 체인 즉시확인 기록(5분 안이면) — 머리 Seat 이 그 뒤 다시 바뀌었으면(seatedAt 불일치) 무시 */
+function freshInstantChain(s, now) {
+  const ic = s?.instantChain;
+  const at = Number(ic?.at) || 0;
+  if (!at || !Array.isArray(ic.seatIds) || !ic.seatIds.length) return null;
+  if (Math.abs(getGlobalSeatSeatedAtMs(s) - at) > 5000) return null;
+  const ago = now - at;
+  if (ago < -5000 || ago >= INSTANT_SHOW_MS) return null;
+  return {
+    at,
+    chainId: String(ic.chainId || ""),
+    start: String(ic.start || "").trim(),
+    seatIds: ic.seatIds.map((x) => String(x || "")).filter(Boolean),
+    rest: String(ic.rest || "").trim()
+  };
+}
+
 /** 새 즉시확인 교대가 TV 에 뜨면 알림음 + 진동 (TV 를 연 직후 이미 있던 줄은 울리지 않음) */
 let seenInstantKeys = null;
 let cueCtx = null;
@@ -192,12 +230,12 @@ function playTvCue() {
 function chainRowHtml(u) {
   const flow = u.seatNos.map((n) => `<span class="gl-tv-chain__seat">${escapeHtml(n)}</span>`).join('<i class="gl-tv-chain__sep">›</i>');
   return `
-        <li class="gl-tv-up gl-tv-up--chain ${u.mine ? "is-me" : ""}">
+        <li class="gl-tv-up gl-tv-up--chain ${u.instant ? "is-now" : ""} ${u.mine ? "is-me" : ""}">
           ${u.letter ? `<span class="gl-tv-chain__letter">${escapeHtml(u.letter)}</span>` : ""}
           <span class="gl-tv-chain__flow">
             <b class="gl-tv-chain__start">${escapeHtml(u.start)}</b><i class="gl-tv-chain__go">▶</i>${flow}${u.rest ? `<i class="gl-tv-chain__sep">›</i><span class="gl-tv-chain__rest">☕ ${escapeHtml(u.rest)}</span>` : ""}
           </span>
-          <span class="gl-tv-up__time">${escapeHtml(fmtMinSec(u.remainMs))}</span>
+          <span class="gl-tv-up__time">${u.instant ? "지금" : escapeHtml(fmtMinSec(u.remainMs))}</span>
         </li>`;
 }
 

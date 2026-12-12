@@ -557,6 +557,15 @@ export async function finalizeChainImmediately(seatId, plan) {
         incomingPersonEmail: "",
         incomingAt: null,
         rotationChain: deleteField(),
+        // TV "다음 교대"에 5분 동안 체인 한 줄("지금")로 보여줄 기록 — at 이 seatedAt 과 같을 때만 유효
+        // (tv-mode.js freshInstantChain). 이동 Seat 들엔 instantConfirmAt 을 안 써서 따로 줄이 생기지 않는다.
+        instantChain: {
+          at: now,
+          chainId: String(plan.chainId || ""),
+          start: incomingName,
+          seatIds: [String(seatId), ...moved.map((m) => String(m.seat?.seatId || ""))].filter(Boolean),
+          rest: rest && !restHasOtherSeat ? String(rest.name || "") : ""
+        },
         seatHistory: headHist.length <= 40 ? headHist : headHist.slice(headHist.length - 40),
         updatedAt: now,
         updatedAtServer: serverTimestamp()
