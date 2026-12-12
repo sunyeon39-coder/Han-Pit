@@ -281,7 +281,7 @@ function render() {
         <li class="gl-tv-up ${u.instant ? "is-now" : ""} ${u.mine ? "is-me" : ""}">
           <span class="gl-tv-up__seat">${escapeHtml(u.seat)}</span>
           <span class="gl-tv-up__prev ${u.prev ? "" : "is-empty"}">${u.prev ? escapeHtml(u.prev) : "빈 자리"}</span>
-          <span class="gl-tv-up__arrow" aria-hidden="true">→</span>
+          <span class="gl-tv-up__arrow" aria-hidden="true">←</span>
           <b class="gl-tv-up__next">${escapeHtml(u.next)}</b>
           <span class="gl-tv-up__time">${u.instant ? "지금" : escapeHtml(fmtMinSec(u.remainMs))}</span>
         </li>`
