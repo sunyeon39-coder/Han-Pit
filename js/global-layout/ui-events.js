@@ -296,6 +296,18 @@ export function bindGlobalLayoutEventHandlers() {
       openDealerGamesModal();
       return;
     }
+    if (e.target.closest("#waitToolsMoreBtn")) {
+      // 패널 전체를 다시 그리지 않고 펼침만 바꾼다 — GL 값은 다음 패널 렌더 때 유지용
+      GL.waitToolsOpen = !GL.waitToolsOpen;
+      const wrap = e.target.closest(".wait-tools");
+      wrap?.classList.toggle("is-more-open", GL.waitToolsOpen);
+      const more = wrap?.querySelector("#waitToolsMoreBtn");
+      if (more) {
+        more.textContent = GL.waitToolsOpen ? "접기" : "더보기";
+        more.setAttribute("aria-expanded", GL.waitToolsOpen ? "true" : "false");
+      }
+      return;
+    }
     if (e.target.closest("#openOpsAuditBtn")) {
       openOpsAuditModal();
       return;

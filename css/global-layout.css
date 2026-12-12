@@ -5516,3 +5516,33 @@ body.page-global-layout.has-ops-note-bar:not(.gl-mobile-mode) { --gl-memo-h: 46p
 .gl-ops-note-modal .pill-inline.is-primary { border-color: #d4a94a; color: #f3e3b8; }
 body.page-global-layout.gl-view-only #opsNoteBtn,
 body.page-global-layout.gl-view-only .gl-ops-note-bar { display: none !important; }
+
+/* 대기 패널 도구: 자주 쓰는 2개 + 더보기, 나머지는 펼친 줄에 (잘림 방지) */
+body.page-global-layout .pc-panel .wait-search-row .wait-tools {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+body.page-global-layout .pc-panel .wait-tools__main,
+body.page-global-layout .pc-panel .wait-tools__extra {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+body.page-global-layout .pc-panel .wait-tools__extra { display: none; }
+body.page-global-layout .pc-panel .wait-tools.is-more-open .wait-tools__extra { display: flex; }
+body.page-global-layout .pc-panel .wait-search-row .wait-tools__more { flex: 0 0 auto; padding: 0 14px; position: relative; color: #aab4c8; }
+body.page-global-layout .pc-panel .wait-tools.is-more-open .wait-tools__more { border-color: rgba(255, 255, 255, 0.28); color: #e6ebf5; }
+/* 로테이션이 켜져 있으면 접혀 있어도 알 수 있게 작은 점 */
+body.page-global-layout .pc-panel .wait-tools:not(.is-more-open) .wait-tools__more.has-on::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9775fa;
+}

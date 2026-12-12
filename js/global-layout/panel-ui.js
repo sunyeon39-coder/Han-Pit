@@ -700,12 +700,19 @@ export function renderWaiting(_waiting) {
     <div class="wait-search-row">
       <input id="waitSearchInput" type="search" placeholder="대기자 검색" autocomplete="off" enterkeyhint="search" value="${escapeHtml(String(GL.waitSearchQuery || ""))}" />
       ${canManageGlobalLayoutOps()
-        ? `<button id="openRotationSuggestBtn" class="pill-inline wait-tool-btn" type="button" title="빈 Seat·오래 앉은 Seat 에 오래 기다린 대기자 짝짓기 (단축키 R)">교대 추천</button>
-           <button id="openWorkSummaryBtn" class="pill-inline wait-tool-btn" type="button" title="오늘 사람별 근무 시간·배치 횟수 · 엑셀 내보내기 (단축키 W)">근무 요약</button>
-           <button id="openDealerGamesBtn" class="pill-inline wait-tool-btn" type="button" title="카드별 게임 · 딜러별 가능 게임 태그 (단축키 G)">게임</button>
-           <button id="openOpsAuditBtn" class="pill-inline wait-tool-btn" type="button" title="누가 · 언제 · 무엇을 바꿨는지 (최근 30일)">기록</button>
-           <button id="openRotationSettingsBtn" class="pill-inline wait-tool-btn ${getRotationConfig().enabled ? "is-on" : ""}" type="button" title="밀어내기 교대(로테이션 체인) 설정">로테이션</button>
-           <button id="openTvModeBtn" class="pill-inline wait-tool-btn" type="button" title="대기실 모니터용 전체 화면 (주소 끝에 ?tv=1 을 붙여 바로 열 수도 있음)">TV</button>`
+        ? `<div class="wait-tools ${GL.waitToolsOpen ? "is-more-open" : ""}">
+             <div class="wait-tools__main">
+               <button id="openRotationSuggestBtn" class="pill-inline wait-tool-btn" type="button" title="빈 Seat·오래 앉은 Seat 에 오래 기다린 대기자 짝짓기 (단축키 R)">교대 추천</button>
+               <button id="openWorkSummaryBtn" class="pill-inline wait-tool-btn" type="button" title="오늘 사람별 근무 시간·배치 횟수 · 엑셀 내보내기 (단축키 W)">근무 요약</button>
+               <button id="waitToolsMoreBtn" class="pill-inline wait-tool-btn wait-tools__more ${getRotationConfig().enabled ? "has-on" : ""}" type="button" aria-expanded="${GL.waitToolsOpen ? "true" : "false"}" title="게임 · 기록 · 로테이션 · TV">${GL.waitToolsOpen ? "접기" : "더보기"}</button>
+             </div>
+             <div class="wait-tools__extra">
+               <button id="openDealerGamesBtn" class="pill-inline wait-tool-btn" type="button" title="카드별 게임 · 딜러별 가능 게임 태그 (단축키 G)">게임</button>
+               <button id="openOpsAuditBtn" class="pill-inline wait-tool-btn" type="button" title="누가 · 언제 · 무엇을 바꿨는지 (최근 30일)">기록</button>
+               <button id="openRotationSettingsBtn" class="pill-inline wait-tool-btn ${getRotationConfig().enabled ? "is-on" : ""}" type="button" title="밀어내기 교대(로테이션 체인) 설정">로테이션${getRotationConfig().enabled ? " ON" : ""}</button>
+               <button id="openTvModeBtn" class="pill-inline wait-tool-btn" type="button" title="대기실 모니터용 전체 화면 (주소 끝에 ?tv=1 을 붙여 바로 열 수도 있음)">TV</button>
+             </div>
+           </div>`
         : ""}
     </div>
     ${waitTabRowHtml}
