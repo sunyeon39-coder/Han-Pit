@@ -22,6 +22,7 @@ const {initializeApp} = require("firebase-admin/app");
 const {getFirestore, FieldValue, FieldPath} = require("firebase-admin/firestore");
 const {getMessaging} = require("firebase-admin/messaging");
 const {getAuth} = require("firebase-admin/auth");
+const {seatNotifyDocPath, seatNotifySkipReason} = require("./seat-notify-guard");
 
 setGlobalOptions({region: "asia-northeast3"});
 
@@ -61,7 +62,7 @@ const PUSH_TEXT = {
   ko: {
     assigned: "좌석이 배치되었습니다.",
     changed: (b) => `[배치 변경] ${b}`,
-    cancelled: (b) => `[배치 취소] ${b} — 앱에서 현재 배치를 확인하세요.`,
+    cancelled: (b) => `[배치 취소] ${b} 배치가 취소되었습니다. 대기로 돌아가세요.`,
     emergency: "비상",
     breakKind: "Break",
     seat: "좌석",
@@ -73,7 +74,7 @@ const PUSH_TEXT = {
   en: {
     assigned: "You have been assigned a seat.",
     changed: (b) => `[Seat changed] ${b}`,
-    cancelled: (b) => `[Assignment cancelled] ${b} — check your current seat in the app.`,
+    cancelled: (b) => `[Cancelled] Your assignment to ${b} was cancelled. Please return to the waiting list.`,
     emergency: "Emergency",
     breakKind: "Break",
     seat: "Seat",
@@ -85,7 +86,7 @@ const PUSH_TEXT = {
   ja: {
     assigned: "席が配置されました。",
     changed: (b) => `[配置変更] ${b}`,
-    cancelled: (b) => `[配置取消] ${b} — アプリで現在の配置を確認してください。`,
+    cancelled: (b) => `[配置取消] ${b} の配置は取り消されました。待機に戻ってください。`,
     emergency: "緊急",
     breakKind: "Break",
     seat: "席",
@@ -208,6 +209,15 @@ async function sendSeatAssignedNotificationIfDue(uid, notifyRef, after) {
       const curCreatedMs = toMillis(cur.createdAt);
       if (curCreatedMs > createdMs) {
         console.info("[notifyLayoutSeatAssigned] skip superseded FCM", uid, createdMs, "-> latest", curCreatedMs);
+        return false;
+      }
+      // 배치확인 후 취소됐으면 절대 보내지 않는다 — 알림 문서 종류와 좌석 문서(지금도 그 사람인지)를 다시 확인.
+      const seatPath = seatNotifyDocPath(cur);
+      const seatSnap = seatPath ? await tx.get(db.doc(seatPath)) : null;
+      const seatData = seatSnap ? (seatSnap.exists ? seatSnap.data() || {} : null) : undefined;
+      const skip = seatNotifySkipReason(uid, cur, dedupKey, (c) => buildDedupKey(uid, c), seatData);
+      if (skip) {
+        console.info("[notifyLayoutSeatAssigned] skip FCM:", skip, uid, cur.seatLabel || cur.seatId || "");
         return false;
       }
       tx.set(notifyRef, {fcmSeatNotifySending: dedupKey}, {merge: true});
