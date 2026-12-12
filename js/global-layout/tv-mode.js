@@ -494,6 +494,8 @@ export function openTvMode() {
   window.addEventListener("resize", render);
   document.body.appendChild(root);
   document.body.classList.add("gl-tv-open");
+  // TV 가 화면을 덮었으니 부팅 가림(global-layout.html han-pit-gl-tv-boot)을 푼다 — 알림·모달은 보여야 한다
+  document.documentElement.classList.remove("gl-tv-boot");
   document.addEventListener("keydown", onKeydown, true);
   document.addEventListener("visibilitychange", onVisibility);
   render();
@@ -514,6 +516,7 @@ export function closeTvMode() {
   root.remove();
   root = null;
   document.body.classList.remove("gl-tv-open");
+  document.documentElement.classList.remove("gl-tv-boot"); // PC 관리자 — 배치도를 보이게
   document.removeEventListener("keydown", onKeydown, true);
   document.removeEventListener("visibilitychange", onVisibility);
   void wakeLock?.release?.().catch?.(() => {});
@@ -551,6 +554,13 @@ let autoOpenedForWorker = false;
  * 관리자 — 휴대폰 화면이면 처음부터 TV 화면(닫으면 일반 화면, TV 버튼으로 다시). PC 는 일반 화면.
  * 권한이 아직 확인되지 않았으면(GL.opsResolved) 아무것도 하지 않는다 — 관리자에게 TV 가 잠깐 떴다 사라지지 않게.
  */
+/** 부팅 즉시(권한 확인 전) TV — 휴대폰·근무자 기기. PC 관리자로 확인되면 syncMobileTvEntry 가 닫는다 */
+export function openTvModeAtBoot() {
+  if (root) return;
+  autoOpened = true;
+  openTvMode();
+}
+
 export function syncMobileTvEntry() {
   if (GL.opsResolved !== true) return;
   const admin = canManageGlobalLayoutOps();

@@ -19,7 +19,6 @@ import {
   isPersonInPostSwapGrace,
   resolveSeatSwapDisplay
 } from "./utils.js";
-import { renderGlobalLayoutMobile } from "./mobile-panel-render.js";
 import { buildSeatedIdentitySet } from "../shared/tournament-waiting-queue.js";
 import {
   getPcSeatColEl,
@@ -431,9 +430,9 @@ export function renderSeats(seats = []) {
   // 게임별 보기 칩 · 집중 표시
   queueMicrotask(renderGameView);
   updateGlobalLayoutMetaCounts(seats);
+  // 휴대폰(접힌 화면)은 항상 TV 화면 — 그 아래에는 아무것도 그리지 않는다
   if (layoutIsMobile()) {
-    updateGlobalLayoutMetaCounts(GL.globalSeats);
-    renderGlobalLayoutMobile({ sync: true });
+    GL.app.innerHTML = "";
     return;
   }
   if (!seats.length) {
@@ -500,11 +499,7 @@ export function renderSeats(seats = []) {
 export function renderWaiting(_waiting) {
   const waiting = getCurrentTournamentWaiting();
   updateGlobalLayoutWaitingMeta();
-  if (layoutIsMobile()) {
-    updateGlobalLayoutMetaCounts(GL.globalSeats);
-    renderGlobalLayoutMobile({ sync: true });
-    return;
-  }
+  if (layoutIsMobile()) return; // 휴대폰은 항상 TV 화면
   const waitCol = getPcWaitColEl();
   if (!waitCol) return;
   capturePanelScroll();

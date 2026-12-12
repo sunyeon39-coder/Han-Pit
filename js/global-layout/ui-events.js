@@ -50,7 +50,6 @@ import {
   deleteGlobalSeat,
   addGlobalSeat,
   addManualWaiting,
-  addManualWaitingByName,
   removeManualWaiting,
   setWaitingBlocked,
   undoLastGlobalAction,
@@ -63,10 +62,6 @@ import {
   tryOpenSeatHistoryFromPersonClick,
   wireSeatHistoryLongPress
 } from "./seat-history-modal.js";
-import {
-  initGlobalMobileSeatAddModal,
-  openGlobalMobileSeatAddModal
-} from "./mobile-seat-add-modal.js";
 import {
   setWaitingRowSelection,
   syncSelectedWaitingFromMyOperatorPick,
@@ -111,22 +106,6 @@ function findSeatBoxEl(innerRoot, seatId) {
   );
 }
 
-function runGlobalMobileAddSeat() {
-  void openGlobalMobileSeatAddModal();
-}
-
-async function runGlobalMobileAddWaiting() {
-  GL.mobileSheet?.classList.remove("open");
-  const name = prompt("대기자 이름", "");
-  if (name === null) return;
-  try {
-    await addManualWaitingByName(name);
-  } catch (err) {
-    console.error("addManualWaitingByName error:", err);
-    alert("대기 추가에 실패했습니다.");
-  }
-}
-
 /** 관리자 로그인 후 하단 시트 버튼 표시 */
 export function syncGlobalLayoutMobileChrome() {
   const show = canManageGlobalLayoutOps();
@@ -158,7 +137,6 @@ export function bindGlobalLayoutEventHandlers() {
   wireKeyboardShortcutsOnce();
   initGlobalSeatEditModal();
   initGlobalSeatHistoryModal();
-  initGlobalMobileSeatAddModal();
   bindWaitingDragDrop();
 
   // 대기자 검색 — 입력칸은 목록 갱신 때 다시 그려지지 않으므로(포커스 유지) 값만 GL 에 두고 다시 그린다
@@ -718,20 +696,12 @@ export function bindGlobalLayoutEventHandlers() {
 
   GL.mobileAddSeatBtn?.addEventListener("click", () => {
     if (!canManageGlobalLayoutOps()) return;
-    if (layoutIsMobile()) {
-      void runGlobalMobileAddSeat();
-      return;
-    }
     // PC: Seat 추가 줄은 없어졌다 — 캔버스 칸을 눌러 만드는 배치 모드로
     setSeatPlaceMode(true);
   });
 
   GL.mobileAddWaitingBtn?.addEventListener("click", () => {
     if (!canManageGlobalLayoutOps()) return;
-    if (layoutIsMobile()) {
-      void runGlobalMobileAddWaiting();
-      return;
-    }
     GL.activeTab = "wait";
     setPanelOpen(true);
     renderWaiting(getCurrentTournamentWaiting());

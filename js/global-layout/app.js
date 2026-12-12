@@ -1,5 +1,5 @@
 import { syncTestRevealBadge } from "./test-reveal-mode.js";
-import { maybeOpenTvModeFromUrl, syncMobileTvEntry, isTvModeOpen } from "./tv-mode.js";
+import { maybeOpenTvModeFromUrl, syncMobileTvEntry, isTvModeOpen, openTvModeAtBoot } from "./tv-mode.js";
 import { bindMyDealerCallWatch } from "../shared/dealer-call.js";
 import { auth, db } from "../firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
@@ -82,7 +82,6 @@ import {
   initGlobalLayoutZoomBarDom,
   wireGlobalLayoutZoomBarOnce
 } from "./canvas-viewport.js";
-import { refreshGlobalLayoutMobileTimers, wireGlobalLayoutMobileEventsOnce } from "./mobile-panel-render.js";
 import { initGlobalLayoutTopicBarDom, renderGlobalLayoutTopicBar } from "./topic-bar.js";
 import { initSeatAlerts } from "../shared/seat-alert.js";
 import { bindAppBadgeClearOnForeground } from "../shared/app-badge-sync.js";
@@ -200,6 +199,9 @@ export function startGlobalLayoutApp() {
   // index.html 등 다른 페이지로 이동했다 되돌아와도(뒤로가기 포함) 되돌리기 기록이
   // 남아있도록 sessionStorage 에 저장된 undo/redo 스택을 복원한다.
   restoreGlobalUndoStackFromSession();
+  // 휴대폰이거나 관리자로 확인된 적 없는 기기(근무자)는 권한 확인을 기다리지 않고 바로 TV —
+  // 새로고침 때 이전 화면이 잠깐 보였다가 TV 로 바뀌지 않게. PC 관리자로 확인되면 syncMobileTvEntry 가 닫는다.
+  if (layoutIsMobile() || !readGlobalLayoutOpsHint()) openTvModeAtBoot();
   instantDismissAllBootLoaders();
   markPageBootLoaded(GL.app);
   // 진입 즉시 마지막으로 본 좌석을 캔버스에 그려 반응성을 높인다(이후 realtime 이 최신값으로 교체).
@@ -472,7 +474,6 @@ export function startGlobalLayoutApp() {
     markPageBootLoaded(GL.app);
     refreshGlobalLayoutAdminUi();
 
-    if (layoutIsMobile()) wireGlobalLayoutMobileEventsOnce();
     startGlobalLayoutTimer();
   }
 
@@ -482,10 +483,7 @@ export function startGlobalLayoutApp() {
       if (document.visibilityState === "hidden") return;
       updateShiftRevealBanner();
       if (isTypingInPanel()) return;
-      if (layoutIsMobile()) {
-        refreshGlobalLayoutMobileTimers();
-        return;
-      }
+      if (layoutIsMobile()) return; // 휴대폰은 항상 TV 화면
       updateCanvasSeatTimerClasses();
       updateSeatPanelTimers();
       updateWaitingTimersInPanel();

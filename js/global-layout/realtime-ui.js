@@ -2,7 +2,6 @@ import { GL } from "./state.js";
 import { layoutIsMobile } from "../layout/layout-main-route-env.js";
 import { updateGlobalLayoutMetaCounts } from "./meta-ui.js";
 import { renderSeats, renderSeatPanel, renderWaiting } from "./panel-ui.js";
-import { renderGlobalLayoutMobile } from "./mobile-panel-render.js";
 
 let flushScheduled = false;
 let flushTimer = 0;
@@ -39,12 +38,7 @@ function flushGlobalLayoutRealtimeUi() {
   pending.seatPanel = false;
   pending.metaOnly = false;
 
-  if (layoutIsMobile()) {
-    if (f.seats || f.waiting || f.seatPanel || f.metaOnly) {
-      renderGlobalLayoutMobile({ sync: true });
-    }
-    return;
-  }
+  if (layoutIsMobile()) return; // 휴대폰은 항상 TV 화면 (tv-mode.js 가 직접 그린다)
 
   if (f.seats) renderSeats(GL.globalSeats);
   if (f.seats || f.seatPanel || f.waiting || f.metaOnly) {

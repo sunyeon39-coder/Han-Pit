@@ -4,7 +4,6 @@ import { bumpGlobalLayoutDataRevision } from "./realtime-ui.js";
 import { updateGlobalLayoutWaitingMeta, updateGlobalLayoutMetaCounts } from "./meta-ui.js";
 import { layoutIsMobile } from "../layout/layout-main-route-env.js";
 import { renderSeats, refreshGlobalLayoutPcOpsPanel, invalidateWaitingPanelFingerprint } from "./panel-ui.js";
-import { renderGlobalLayoutMobile } from "./mobile-panel-render.js";
 
 import { isEmptyPerson } from "./utils.js";
 import {
@@ -28,7 +27,6 @@ export function flushOptimisticGlobalLayoutUi() {
   bumpGlobalLayoutDataRevision();
   if (layoutIsMobile()) {
     updateGlobalLayoutMetaCounts(GL.globalSeats);
-    renderGlobalLayoutMobile({ sync: true });
     updateGlobalLayoutWaitingMeta();
     maybeShowOptimisticSeatAlertFromSeats(GL.globalSeats, {
       user: GL.currentUser || auth.currentUser,
