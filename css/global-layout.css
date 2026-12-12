@@ -2928,7 +2928,9 @@ body.gl-tv-open {
 
 .gl-tv__stats {
   display: flex;
+  flex-wrap: wrap;
   gap: 2.2vw;
+  row-gap: 6px;
   color: #aab4c8;
   font-size: 1.1em;
   font-weight: 700;
@@ -2940,6 +2942,18 @@ body.gl-tv-open {
   margin-right: 0.2em;
   font-variant-numeric: tabular-nums;
 }
+
+/* 근무자 본인 대기 순서 (tv-mode.js myQueueChipHtml) */
+.gl-tv__stats .gl-tv__me {
+  padding: 0 0.6em;
+  border: 1px solid rgba(255, 212, 59, 0.45);
+  border-radius: 999px;
+  color: #ffd43b;
+  display: inline-flex;
+  align-items: center;
+}
+.gl-tv__stats .gl-tv__me b { color: #ffd43b; margin: 0 0.15em; }
+.gl-tv__stats .gl-tv__me.is-soon { background: rgba(255, 212, 59, 0.14); border-color: #ffd43b; }
 
 .gl-tv__grid {
   flex: 1 1 auto;

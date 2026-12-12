@@ -86,14 +86,23 @@ function makeDocRef(db, p) {
         parent: collPath.includes("/") ? makeDocRef(db, parentPath(collPath)) : null
       };
     },
-    get: async () => snapshot(db, p)
+    get: async () => snapshot(db, p),
+    set: async (data, opts = {}) => {
+      db.docs.set(p, applyWrite(db.docs.get(p), data, !!opts.merge));
+    }
   };
 }
 
 function snapshot(db, p) {
   const exists = db.docs.has(p);
   const ref = makeDocRef(db, p);
-  return {ref, id: ref.id, exists, data: () => (exists ? clone(db.docs.get(p)) : undefined)};
+  return {
+    ref,
+    id: ref.id,
+    exists,
+    data: () => (exists ? clone(db.docs.get(p)) : undefined),
+    get: (field) => (exists ? clone(db.docs.get(p)[field]) : undefined)
+  };
 }
 
 const OPS = {
@@ -120,6 +129,16 @@ function makeQuery(db, match, filters = [], max = Infinity) {
 }
 
 /** firebase-admin 하위 모듈을 require 캐시에 가짜로 꽂는다 */
+/** 보낸 FCM 메시지 기록 — 테스트에서 sent 를 확인한다 */
+const messaging = {
+  sent: [],
+  send: async (msg) => {
+    messaging.sent.push(msg);
+    return "fake";
+  },
+  sendEach: async () => ({responses: []})
+};
+
 function installFakeAdmin(db) {
   const fnDir = path.join(__dirname, "..");
   const put = (name, exportsObj) => {
@@ -128,8 +147,8 @@ function installFakeAdmin(db) {
   };
   put("firebase-admin/app", {initializeApp: () => ({})});
   put("firebase-admin/firestore", {getFirestore: () => db, FieldValue, FieldPath: {documentId: () => "__name__"}});
-  put("firebase-admin/messaging", {getMessaging: () => ({send: async () => "fake", sendEach: async () => ({responses: []})})});
+  put("firebase-admin/messaging", {getMessaging: () => messaging});
   put("firebase-admin/auth", {getAuth: () => ({getUserByEmail: async () => { throw new Error("no auth in tests"); }})});
 }
 
-module.exports = {FakeDb, FieldValue, installFakeAdmin};
+module.exports = {FakeDb, FieldValue, installFakeAdmin, messaging};

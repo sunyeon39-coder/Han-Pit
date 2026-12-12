@@ -186,3 +186,11 @@ test("계정 없는(이름만) 사람은 이름 기반 대기 문서로", async 
   assert.ok(db.get(`tournaments/${TID}/global_waiting/w_manual_A`));
   assert.equal(db.get(`dealer_attendance/${TID}__`), undefined);
 });
+
+test("스케줄러가 돌 때마다 서버 생존 신호를 남긴다", async () => {
+  reset();
+  const before = Date.now();
+  await run();
+  const hb = db.get("layout_shared/serverHeartbeat");
+  assert.ok(hb && hb.finalizeSwapsAt >= before);
+});

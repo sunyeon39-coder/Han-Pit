@@ -10,7 +10,7 @@
  */
 import { GL } from "./state.js";
 import { escapeHtml, isEmptyPerson, seatCanvasDigitsOnly, getGlobalSeatSeatedAtMs, isPersonInPostSwapGrace, toMillis } from "./utils.js";
-import { getCurrentTournamentWaiting, partitionWaitingForMobileDisplay, getWaitingDisplayStartMs } from "./waiting.js";
+import { getCurrentTournamentWaiting, getCurrentTournamentPreShift, partitionWaitingForMobileDisplay, getWaitingDisplayStartMs } from "./waiting.js";
 import { SEAT_SWAP_REVEAL_DELAY_MS, SEAT_SWAP_SETTLE_MS } from "../shared/seat-notification-push.js";
 import { chainLetters, getBlockedSeatIds, getRotationConfig, listChainPreviews } from "./rotation-chain.js";
 import { getDisplaySettings, onDisplaySettingsChange, setDisplaySetting } from "./display-settings.js";
@@ -252,6 +252,22 @@ function renderTopic() {
   el.style.animationDuration = `${Math.min(80, Math.max(14, text.length * 0.32))}s`;
 }
 
+/**
+ * 근무자 본인 상태 — 대기 중이면 "내 순서 N번째", 근무 전이면 "근무 전".
+ * (서버 queue-turn.js 가 같은 순서로 2번째 안에 들면 푸시한다)
+ */
+function myQueueChipHtml(waiting) {
+  if (canManageGlobalLayoutOps() || !myUid()) return "";
+  const idx = waiting.findIndex((w) => isMeUid(w.uid));
+  if (idx >= 0) {
+    return `<span class="gl-tv__me ${idx < 2 ? "is-soon" : ""}">내 순서 <b>${idx + 1}</b>번째</span>`;
+  }
+  if (getCurrentTournamentPreShift().some((w) => isMeUid(w.uid))) {
+    return `<span class="gl-tv__me">근무 전</span>`;
+  }
+  return "";
+}
+
 function render() {
   if (!root) return;
   const now = Date.now();
@@ -270,7 +286,7 @@ function render() {
   root.querySelector(".gl-tv__stats").innerHTML = `
     <span><b>${occupied}</b> 근무</span>
     <span><b>${seats.filter((s) => isEmptyPerson(String(s?.person || "").trim()) && !blockedIds.has(String(s?.seatId || "").trim())).length}</b> 빈 Seat</span>
-    <span><b>${waiting.length}</b> 대기</span>`;
+    <span><b>${waiting.length}</b> 대기</span>${myQueueChipHtml(waiting)}`;
 
   root.querySelector('[data-tv-count="up"]').textContent = upcoming.length ? String(upcoming.length) : "";
   root.querySelector('[data-tv-count="wait"]').textContent = waiting.length ? String(waiting.length) : "";

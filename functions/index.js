@@ -67,7 +67,8 @@ const PUSH_TEXT = {
     seat: "좌석",
     alertBody: (d, k) => `${d} — ${k} 표시`,
     operator: "운영자",
-    call: (who) => `[호출] ${who} 님이 호출했습니다. 운영석으로 와 주세요.`
+    call: (who) => `[호출] ${who} 님이 호출했습니다. 운영석으로 와 주세요.`,
+    queueTurn: (n) => `[대기 ${n}번째] 곧 배치될 수 있어요. 가까이에서 기다려 주세요.`
   },
   en: {
     assigned: "You have been assigned a seat.",
@@ -78,7 +79,8 @@ const PUSH_TEXT = {
     seat: "Seat",
     alertBody: (d, k) => `${d} — ${k} flagged`,
     operator: "Operator",
-    call: (who) => `[Call] ${who} is calling you. Please come to the operations desk.`
+    call: (who) => `[Call] ${who} is calling you. Please come to the operations desk.`,
+    queueTurn: (n) => `[Queue #${n}] You may be seated soon. Please stay nearby.`
   },
   ja: {
     assigned: "席が配置されました。",
@@ -89,7 +91,8 @@ const PUSH_TEXT = {
     seat: "席",
     alertBody: (d, k) => `${d} — ${k}表示`,
     operator: "運営者",
-    call: (who) => `[呼び出し] ${who}さんが呼んでいます。運営席へ来てください。`
+    call: (who) => `[呼び出し] ${who}さんが呼んでいます。運営席へ来てください。`,
+    queueTurn: (n) => `[待機 ${n}番目] まもなく配置される可能性があります。近くでお待ちください。`
   }
 };
 
@@ -467,6 +470,7 @@ exports.sendDueLayoutSeatNotifications = onSchedule(
  * occupant를 대기열로 돌려보낸다.
  * ===================================================================== */
 const SEAT_SWAP_SETTLE_MS = 10 * 60 * 1000;
+const SERVER_HEARTBEAT_DOC = "layout_shared/serverHeartbeat";
 const INCOMING_SWAP_FINALIZE_LIMIT = 100;
 
 /**
@@ -868,6 +872,12 @@ exports.finalizeIncomingSeatSwaps = onSchedule(
     minInstances: 1
   },
   async () => {
+    // 생존 신호 — 관리자 화면(swap-stall-banner.js)이 이 값이 3분 넘게 안 바뀌면 "서버 응답 없음" 경고
+    try {
+      await db.doc(SERVER_HEARTBEAT_DOC).set({finalizeSwapsAt: Date.now()}, {merge: true});
+    } catch (e) {
+      console.warn("[finalizeIncomingSeatSwaps] heartbeat write failed", e?.message || e);
+    }
     const cutoff = Date.now() - SEAT_SWAP_SETTLE_MS;
     let snap;
     try {
@@ -1323,3 +1333,17 @@ exports.translateTournamentTopic = onDocumentWritten(
     }
   }
 );
+
+/* =====================================================================
+ * 대기 순번 임박 알림 — 대기 2번째 안에 들면 근무자에게 한 번 푸시 (functions/queue-turn.js)
+ * ===================================================================== */
+const {buildQueueTurnNotifier} = require("./queue-turn");
+exports.notifyWaitingQueueTurn = buildQueueTurnNotifier({
+  db,
+  messaging,
+  region: "asia-northeast3",
+  pushText: PUSH_TEXT,
+  pushLangOf,
+  resolveTargetUrlForPush,
+  appTitle: PUSH_APP_TITLE
+});
