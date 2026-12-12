@@ -118,47 +118,27 @@ export function hasGlobalSeatsServerSynced() {
   return globalSeatsServerSynced;
 }
 
+/**
+ * 다른 관리자의 변경을 화면에 다시 그릴지 판단하는 지문 — 예전엔 일부 필드만 골라 비교해서
+ * Seat 위치(x·y)·이벤트 카드·즉시확인·근무 전(preShift) 같은 변경이 다른 관리자 화면에 안 보였다
+ * (2026-12-12). 이제 문서 전체를 비교한다(키 순서 무관).
+ */
+function stableDocFingerprint(value) {
+  if (value === null || typeof value !== "object") return JSON.stringify(value ?? null);
+  if (typeof value.toMillis === "function") return String(value.toMillis());
+  if (Array.isArray(value)) return `[${value.map(stableDocFingerprint).join(",")}]`;
+  return `{${Object.keys(value)
+    .sort()
+    .map((k) => `${k}:${stableDocFingerprint(value[k])}`)
+    .join(",")}}`;
+}
+
 function globalSeatsUiFingerprint(seats = []) {
-  return seats
-    .map((s) =>
-      [
-        String(s?.seatId || "").trim(),
-        String(s?.person || "").trim(),
-        String(s?.personUid || "").trim(),
-        String(s?.label ?? s?.no ?? ""),
-        Number(s?.seatedAt || 0) || 0,
-        Number(s?.order || 0) || 0,
-        String(s?.status || ""),
-        // 스왑(교대) 예약은 person/seatedAt/status가 그대로라 위 필드만으로는 변화가
-        // 안 잡힌다 — incomingPerson만 새로 생겨도 fingerprint가 그대로여서 이 변화를
-        // "UI 변경 없음"으로 오판, 캔버스(renderSeats)가 스킵되고 딜러 명단 등 다른
-        // 경로만 최신으로 보이는 원인이었다.
-        String(s?.incomingPerson || "").trim(),
-        String(s?.incomingPersonUid || "").trim(),
-        Number(s?.incomingAt || 0) || 0,
-        s?.instantConfirm === true ? 1 : 0,
-        String(s?.alertKind || "").trim(),
-        s?.alertActive === true ? 1 : 0,
-        // 밀어내기 교대 계획(배치확인 후 기록) — 미리보기 라벨이 바로 바뀌게
-        Number(s?.rotationChain?.plannedAt || 0) || 0
-      ].join(":")
-    )
-    .join("|");
+  return (seats || []).map(stableDocFingerprint).join("|");
 }
 
 function globalWaitingUiFingerprint(arr = []) {
-  return arr
-    .map((w) =>
-      [
-        String(w?.id || "").trim(),
-        String(w?.name || "").trim(),
-        String(w?.uid || "").trim(),
-        w?.blockChecked === true ? 1 : 0,
-        Number(w?.joinedAt || w?.createdAt || 0) || 0,
-        Number(w?.blockAccumulatedMs || 0) || 0
-      ].join(":")
-    )
-    .join("|");
+  return (arr || []).map(stableDocFingerprint).join("|");
 }
 
 function attendanceWaitingUiFingerprint(rows = []) {

@@ -6,7 +6,6 @@ import {
   buildTournamentWaitingDisplayList,
   buildTournamentPreShiftList,
   isPersonSeatedInGlobalSeats as sharedIsPersonSeatedInGlobalSeats,
-  findGlobalWaitingBlockFields,
   buildGlobalWaitingBlockIndex,
   resolveGlobalWaitingBlockFields,
   dedupeGlobalWaitingRows,
@@ -135,6 +134,9 @@ export function replaceGlobalWaitingLocal(nextWaiting = []) {
   bumpGlobalLayoutDataRevision();
 }
 
+/** 내가 방금 누른 BLOCK 을 늦게 온 스냅샷이 덮지 않게 지키는 시간 — 저장은 보통 1~2초 */
+const PENDING_BLOCK_TTL_MS = 30 * 1000;
+
 export function setPendingWaitingBlock(target = {}, nextChecked = false, now = Date.now()) {
   const key = waitingPersonIdentityKey(target);
   if (!key) return;
@@ -148,6 +150,7 @@ export function setPendingWaitingBlock(target = {}, nextChecked = false, now = D
 
   if (nextChecked === true) {
     GL.pendingWaitingBlockByPerson.set(key, {
+      at: Date.now(),
       target: person,
       blockChecked: true,
       blockCheckedAt: now,
@@ -159,6 +162,7 @@ export function setPendingWaitingBlock(target = {}, nextChecked = false, now = D
   const startedAt = Number(target.blockCheckedAt || 0);
   const elapsed = startedAt > 0 ? Math.max(0, now - startedAt) : 0;
   GL.pendingWaitingBlockByPerson.set(key, {
+    at: Date.now(),
     target: person,
     blockChecked: false,
     blockCheckedAt: null,
@@ -168,7 +172,13 @@ export function setPendingWaitingBlock(target = {}, nextChecked = false, now = D
 
 function findPendingBlockForPerson(row = {}) {
   if (!GL.pendingWaitingBlockByPerson?.size) return null;
-  for (const pending of GL.pendingWaitingBlockByPerson.values()) {
+  const now = Date.now();
+  for (const [key, pending] of GL.pendingWaitingBlockByPerson.entries()) {
+    // 오래된 임시 상태는 버린다 — 서버와 끝내 안 맞으면 이 화면만 다르게 보이게 된다
+    if (now - Number(pending?.at || 0) > PENDING_BLOCK_TTL_MS) {
+      GL.pendingWaitingBlockByPerson.delete(key);
+      continue;
+    }
     if (pending?.target && personIdentityMatches(row, pending.target)) return pending;
   }
   return null;
@@ -224,11 +234,8 @@ export function mergeIncomingGlobalWaiting(incoming = [], local = []) {
 
   rows = rows.map((remote) => {
     let row = { ...remote };
-    const localPatch = findGlobalWaitingBlockFields(local, tid, row);
-    if (localPatch?.blockChecked === true && row.blockChecked !== true) {
-      row = { ...row, ...localPatch };
-    }
-
+    // 예전엔 "내 화면에서 BLOCK 이면 서버가 해제돼도 BLOCK 유지" 규칙이 있어서, 다른 관리자가 푼 BLOCK 이
+    // 이 화면에선 새로고침 전까지 안 풀렸다(2026-12-12). 내가 방금 바꾼 것만 아래 pending 으로 지킨다.
     const pending = findPendingBlockForPerson(row);
     if (pending) {
       row = applyPendingBlockPatch(row, pending);

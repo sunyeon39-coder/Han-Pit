@@ -94,7 +94,7 @@ function waitingPanelFingerprint(waiting = []) {
       const blocked = isWaitingBlocked(w) ? 1 : 0;
       const pickUi = waitingRowPickClass(wid);
       const grace = isPersonInPostSwapGrace(GL.globalSeats, { uid: w.uid, name: w.name }) ? 1 : 0;
-      return `${index}:${wid}|${String(w.name || w.uid || "").trim()}|${blocked}|${pickUi.isSelected ? 1 : 0}|${Number(w.blockAccumulatedMs || 0)}|${Number(w.blockCheckedAt || 0)}|${grace}`;
+      return `${index}:${wid}|${String(w.name || w.uid || "").trim()}|${blocked}|${pickUi.isSelected ? 1 : 0}|${Number(w.blockAccumulatedMs || 0)}|${Number(w.blockCheckedAt || 0)}|${grace}|${Number(w.joinedAt || w.createdAt || 0)}`;
     })
     .join(";");
   const pendingKey = [...GL.pendingSeatAssignments.keys()].sort().join(",");
@@ -145,7 +145,7 @@ function seatPanelFingerprint(seats = []) {
       const selected = GL.selectedSeatIds.has(getGlobalSeatRowKey(s)) ? 1 : 0;
       // 스왑(incomingPerson)만 새로 생기는 변화는 person/status가 그대로라 이 필드들
       // 만으로는 안 잡힌다 — 캔버스 fingerprint와 같은 이유로 여기도 포함시킨다.
-      return `${sid}|${String(s.person || "").trim()}|${occupied ? 1 : 0}|${selected}|${String(s.label ?? s.no ?? "")}|${String(s.incomingPerson || "").trim()}|${Number(s.incomingAt || 0) || 0}|${s.instantConfirm === true ? 1 : 0}|${Number(s.rotationChain?.plannedAt || 0) || 0}`;
+      return `${sid}|${String(s.person || "").trim()}|${occupied ? 1 : 0}|${selected}|${String(s.label ?? s.no ?? "")}|${String(s.incomingPerson || "").trim()}|${Number(s.incomingAt || 0) || 0}|${s.instantConfirm === true ? 1 : 0}|${Number(s.rotationChain?.plannedAt || 0) || 0}|${Number(s.seatedAt || 0) || 0}|${String(s.personUid || "")}|${String(s.incomingPersonUid || "")}|${String(s.currentEventId || s.mappedEventId || "")}|${String(s.boxId || "")}|${String(s.alertKind || "")}|${s.alertActive === true ? 1 : 0}`;
     })
     .join(";")}|RC:${rotationConfigFingerprint()}`;
 }
