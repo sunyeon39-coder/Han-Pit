@@ -1,4 +1,3 @@
-import { opsNoteRowHtml } from "./ops-note.js";
 import { auth } from "../firebase.js";
 import { isSeatAssignedToCurrentUser } from "../layout/layout-main-identity.js";
 import { layoutIsMobile } from "../layout/layout-main-route-env.js";
@@ -698,7 +697,6 @@ export function renderWaiting(_waiting) {
       <button id="addManualWaitingBtn" class="pill-inline full" type="button">+ 대기</button>
     </div>
     ${buildOperatorLegendHtml()}
-    ${opsNoteRowHtml()}
     <div class="wait-search-row">
       <input id="waitSearchInput" type="search" placeholder="대기자 검색" autocomplete="off" enterkeyhint="search" value="${escapeHtml(String(GL.waitSearchQuery || ""))}" />
       ${canManageGlobalLayoutOps()

@@ -4,8 +4,8 @@
  *
  * 저장: tournaments/{tid}/ops_private/handoff  {text, updatedAt, updatedByUid, updatedByName}
  *   (ops_private 는 rules 상 그 대회 운영자만 읽고 쓴다 — global_waiting_meta 는 근무자도 읽을 수 있어 안 씀)
- * 표시: PC 대기 패널 도구 줄 위 한 줄(panel-ui.js 가 opsNoteRowHtml() 을 넣는다). 누르면 고치기.
- * 다른 관리자가 고친 뒤 이 기기에서 아직 안 열어 봤으면 금색 테두리로 표시(기기별 localStorage).
+ * 표시: 헤더 「메모」 버튼 + 공지(TOPIC) 아래 메모 띠 (renderOpsNoteUi).
+ * 다른 관리자가 고친 뒤 이 기기에서 아직 확인 안 했으면 진하게 표시(기기별 localStorage).
  */
 import { db } from "../firebase.js";
 import { doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
@@ -71,32 +71,64 @@ function metaText() {
   return `${note.updatedByName || "운영자"} · ${when}`;
 }
 
-/** panel-ui.js 대기 패널 템플릿에 들어가는 한 줄 */
-export function opsNoteRowHtml() {
-  if (!canManageGlobalLayoutOps()) return "";
-  const has = !!note.text;
-  return `
-    <button type="button" id="glOpsNote" class="gl-ops-note ${has ? "" : "is-empty"} ${isUnseen() ? "is-new" : ""}" title="관리자끼리만 보는 인수인계 메모 — 눌러서 고치기">
-      <span class="gl-ops-note__label">메모</span>
-      <span class="gl-ops-note__text">${has ? escapeHtml(note.text) : "인수인계 메모 없음 — 눌러서 작성"}</span>
-      ${has ? `<span class="gl-ops-note__meta">${escapeHtml(metaText())}</span>` : ""}
-    </button>`;
+/**
+ * 화면 표시 — 헤더 「메모」 버튼(#opsNoteBtn, 새 메모면 금색 점) + 공지 아래 메모 띠(#opsNoteBar).
+ * 띠는 메모가 있을 때만 보이고, 높이(--gl-memo-h)만큼 배치도 영역(#app)을 줄인다(global-layout.css).
+ * 다른 관리자가 새로 쓴 걸 이 기기에서 아직 확인 안 했으면 띠를 진하게 + 「새 메모」·「확인」.
+ */
+export function renderOpsNoteUi() {
+  const admin = canManageGlobalLayoutOps() && !!GL.tournamentId;
+  const has = admin && !!note.text;
+  const unseen = admin && isUnseen();
+
+  const btn = document.getElementById("opsNoteBtn");
+  if (btn) {
+    btn.hidden = !admin;
+    btn.classList.toggle("has-new", unseen);
+    btn.title = has ? `인수인계 메모 — ${note.text.slice(0, 60)}` : "인수인계 메모 쓰기 (관리자끼리만)";
+  }
+
+  const bar = document.getElementById("opsNoteBar");
+  document.body.classList.toggle("has-ops-note-bar", has);
+  if (!bar) return;
+  bar.hidden = !has;
+  if (!has) return;
+  bar.classList.toggle("is-new", unseen);
+  const key = `${note.text}|${note.updatedAt}|${unseen ? 1 : 0}`;
+  if (bar.dataset.key === key) return;
+  bar.dataset.key = key;
+  bar.innerHTML = `
+    <span class="gl-ops-note-bar__chip">${unseen ? "새 메모" : "인수인계"}</span>
+    <button type="button" class="gl-ops-note-bar__text" data-ops-note-edit title="${escapeHtml(note.text)}">${escapeHtml(note.text.replace(/\s*\n\s*/g, " · "))}</button>
+    <span class="gl-ops-note-bar__meta">${escapeHtml(metaText())}</span>
+    ${unseen ? `<button type="button" class="gl-ops-note-bar__btn is-ack" data-ops-note-ack>확인</button>` : ""}
+    <button type="button" class="gl-ops-note-bar__btn" data-ops-note-edit>고치기</button>`;
 }
 
-/** 패널 전체를 다시 그리지 않고 메모 줄만 바꾼다 */
-function syncRow() {
-  const el = document.getElementById("glOpsNote");
-  if (!el) return;
-  const tmp = document.createElement("div");
-  tmp.innerHTML = opsNoteRowHtml().trim();
-  const next = tmp.firstElementChild;
-  if (next) el.replaceWith(next);
+let domBound = false;
+function bindDomOnce() {
+  if (domBound) return;
+  domBound = true;
+  document.getElementById("opsNoteBtn")?.addEventListener("click", () => openOpsNoteEditor());
+  document.getElementById("opsNoteBar")?.addEventListener("click", (e) => {
+    const el = e.target instanceof Element ? e.target : null;
+    if (el?.closest("[data-ops-note-ack]")) {
+      markSeen();
+      renderOpsNoteUi();
+    } else if (el?.closest("[data-ops-note-edit]")) {
+      openOpsNoteEditor();
+    }
+  });
 }
 
 export function watchOpsNote() {
+  bindDomOnce();
   const tid = String(GL.tournamentId || "").trim();
   if (!canManageGlobalLayoutOps() || !tid) {
-    stopOpsNoteWatch();
+    if (unsub) {
+      stopOpsNoteWatch();
+      renderOpsNoteUi();
+    }
     return;
   }
   if (unsub && watchTid === tid) return;
@@ -112,7 +144,7 @@ export function watchOpsNote() {
         updatedByUid: String(d.updatedByUid || ""),
         updatedByName: String(d.updatedByName || "")
       };
-      syncRow();
+      renderOpsNoteUi();
     },
     (err) => {
       console.warn("ops note watch:", err?.code || err);
@@ -126,6 +158,7 @@ export function stopOpsNoteWatch() {
   if (unsub) unsub();
   unsub = null;
   watchTid = "";
+  note = { text: "", updatedAt: 0, updatedByUid: "", updatedByName: "" };
 }
 
 function closeEditor() {
@@ -169,7 +202,7 @@ async function save(clear = false) {
 export function openOpsNoteEditor() {
   if (!canManageGlobalLayoutOps() || !GL.tournamentId) return;
   markSeen();
-  syncRow();
+  renderOpsNoteUi();
   closeEditor();
   editorEl = document.createElement("div");
   editorEl.className = "gl-insight-modal gl-ops-note-modal";

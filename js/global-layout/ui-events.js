@@ -6,7 +6,6 @@ import { openRotationSuggestModal, openWorkSummaryModal } from "./ops-insights.j
 import { openTvMode } from "./tv-mode.js";
 import { openRotationSettingsModal } from "./rotation-settings.js";
 import { openOpsAuditModal } from "./ops-audit-modal.js";
-import { openOpsNoteEditor } from "./ops-note.js";
 import { scheduleChainGroupsRender } from "./chain-groups.js";
 import { openDealerGamesModal } from "./dealer-games.js";
 import { wireDealerFinderOnce } from "./dealer-finder.js";
@@ -295,10 +294,6 @@ export function bindGlobalLayoutEventHandlers() {
     }
     if (e.target.closest("#openDealerGamesBtn")) {
       openDealerGamesModal();
-      return;
-    }
-    if (e.target.closest("#glOpsNote")) {
-      openOpsNoteEditor();
       return;
     }
     if (e.target.closest("#openOpsAuditBtn")) {
