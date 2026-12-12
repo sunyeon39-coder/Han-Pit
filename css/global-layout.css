@@ -5083,6 +5083,42 @@ body.gl-chain-picking .gl-chain-legend {
 .gl-finder__where { color: #ffd43b; font-size: 12px; font-weight: 800; white-space: nowrap; }
 .gl-finder__item.is-wait .gl-finder__where { color: #8f9ab0; }
 .gl-finder__none { padding: 8px 10px; color: #8f9ab0; font-size: 12.5px; }
+.gl-finder__item.is-pre .gl-finder__where { color: #8f9ab0; }
+.gl-finder__name { flex: 1 1 auto; min-width: 0; }
+/* 근무 전 / 근무시작 (pre-shift.js) — 터치로 누르기 쉽게 */
+.gl-finder__act {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e8ecf6;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.gl-finder__act.is-start {
+  border-color: rgba(61, 219, 196, 0.5);
+  background: rgba(61, 219, 196, 0.16);
+  color: #3ddbc4;
+}
+
+/* 대기 패널 "근무 전" 탭 줄 */
+.wait-panel-row.is-preshift .preshift-namewrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  cursor: pointer;
+}
+.wait-panel-row.is-preshift .preshift-check {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  accent-color: #3ddbc4;
+}
 
 @keyframes gl-find-flash {
   0%, 100% { box-shadow: 0 0 0 0 rgba(255, 212, 59, 0); }

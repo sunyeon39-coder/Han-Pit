@@ -4,6 +4,7 @@ import { resolveAttendanceWaitingJoinMs, resolveAttendanceWaitingStatusChangedMs
 import {
   waitingRowBelongsToTournament as sharedWaitingRowBelongsToTournament,
   buildTournamentWaitingDisplayList,
+  buildTournamentPreShiftList,
   isPersonSeatedInGlobalSeats as sharedIsPersonSeatedInGlobalSeats,
   findGlobalWaitingBlockFields,
   buildGlobalWaitingBlockIndex,
@@ -448,6 +449,22 @@ export function partitionWaitingForMobileDisplay(list = []) {
 
 export function isPersonSeatedInGlobalSeats(seats, person = {}) {
   return sharedIsPersonSeatedInGlobalSeats(seats, person);
+}
+
+/** "근무 전" 목록 (pre-shift.js) — 대기 목록과 같은 입력으로 만든다 */
+export function getCurrentTournamentPreShift() {
+  const rev = GL.dataRevision || 0;
+  if (GL._preShiftListCache && GL._preShiftListCacheRev === rev) return GL._preShiftListCache;
+  const list = buildTournamentPreShiftList({
+    globalWaiting: GL.globalWaiting,
+    tournamentId: GL.tournamentId,
+    attendanceCheckedOutUids: GL.attendanceCheckedOutUids,
+    globalSeats: GL.globalSeats,
+    attendanceFilterReady: GL.attendanceFilterReady === true
+  });
+  GL._preShiftListCache = list;
+  GL._preShiftListCacheRev = rev;
+  return list;
 }
 
 export function getCurrentTournamentWaiting() {

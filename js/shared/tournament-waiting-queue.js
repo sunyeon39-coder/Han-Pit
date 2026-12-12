@@ -443,7 +443,43 @@ export function buildTournamentWaitingDisplayList({
     });
   }
 
-  return dedupeWaitingDisplayRows(merged);
+  // "근무 전"(출근했지만 근무시간 전) — 대기 목록·카운트·TV·교대 추천에서 모두 뺀다.
+  // 같은 사람의 다른 행(출근 기록에서 합쳐진 행 등)까지 같이 숨긴다.
+  const preShiftRows = waitingBase.filter(isPreShiftWaitingRow);
+  const list = dedupeWaitingDisplayRows(merged);
+  return preShiftRows.length ? list.filter((w) => !waitingDisplayHasEntry(preShiftRows, w)) : list;
+}
+
+/** global_waiting 행 — 관리자가 "근무 전"으로 빼 둔 사람 (preShift) */
+export function isPreShiftWaitingRow(raw = {}) {
+  return raw?.preShift === true;
+}
+
+/**
+ * "근무 전" 목록 — 출근은 했지만 관리자가 대기에서 빼 둔 사람(오래 기다린 순).
+ * 퇴근했거나 Seat 에 앉아 있으면 제외.
+ */
+export function buildTournamentPreShiftList({
+  globalWaiting = [],
+  tournamentId = "",
+  attendanceCheckedOutUids = null,
+  globalSeats = [],
+  attendanceFilterReady = false
+} = {}) {
+  const tid = String(tournamentId || "").trim();
+  if (!tid) return [];
+  const checkedOut = attendanceCheckedOutUids instanceof Set ? attendanceCheckedOutUids : new Set();
+  const rows = (globalWaiting || [])
+    .filter((w) => waitingRowBelongsToTournament(w, tid) && isPreShiftWaitingRow(w))
+    .filter((w) => {
+      if (attendanceFilterReady !== true) return true;
+      const uid = String(w?.uid || "").trim();
+      return !(uid && checkedOut.has(uid));
+    })
+    .filter((w) => !isPersonSeatedInGlobalSeats(globalSeats, { uid: w?.uid, email: w?.email, name: w?.name }));
+  return dedupeWaitingDisplayRows(rows).sort(
+    (a, b) => (Number(a.preShiftAt) || 0) - (Number(b.preShiftAt) || 0)
+  );
 }
 
 /** 퇴근·미출근(uid inactive) — Firestore 대기열 정리용 */

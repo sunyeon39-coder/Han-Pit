@@ -33,6 +33,7 @@ import {
   sortWaitingForDisplay,
   resolveSelectedWaitingForAssign,
   getCurrentTournamentWaiting,
+  getCurrentTournamentPreShift,
   partitionWaitingForMobileDisplay
 } from "./waiting.js";
 import { chainPreviewLabelForSeat, listChainPreviews, getRotationConfig } from "./rotation-chain.js";
@@ -98,7 +99,10 @@ function waitingPanelFingerprint(waiting = []) {
     })
     .join(";");
   const pendingKey = [...GL.pendingSeatAssignments.keys()].sort().join(",");
-  return `S:${seatedKey}|W:${waitingKey}|M:${GL.waitingViewMode}|P:${pendingKey}|R:${remoteStagedFingerprint()}|Q:${normalizeWaitSearch(GL.waitSearchQuery)}|DD:${canDragWaitingRows() ? 1 : 0}|A:${canManageGlobalLayoutOps() ? 1 : 0}`;
+  const preShiftKey = canManageGlobalLayoutOps()
+    ? getCurrentTournamentPreShift().map((w) => `${String(w.id || "")}|${Number(w.preShiftAt) || 0}|${GL.preShiftSelected?.has(String(w.id || "")) ? 1 : 0}`).join(";")
+    : "";
+  return `S:${seatedKey}|W:${waitingKey}|PS:${preShiftKey}|M:${GL.waitingViewMode}|P:${pendingKey}|R:${remoteStagedFingerprint()}|Q:${normalizeWaitSearch(GL.waitSearchQuery)}|DD:${canDragWaitingRows() ? 1 : 0}|A:${canManageGlobalLayoutOps() ? 1 : 0}`;
 }
 
 /** 대기 검색어 정규화 — 공백 무시, 대소문자 무시 */
@@ -598,11 +602,36 @@ export function renderWaiting(_waiting) {
   const normalWaiting = normalWaitingRaw.filter(
     (w) => !isPersonInPostSwapGrace(GL.globalSeats, { uid: w.uid, name: w.name })
   );
-  if (GL.waitingViewMode !== "block") GL.waitingViewMode = "wait";
-  const activeGroupAll = GL.waitingViewMode === "block" ? blockedWaiting : normalWaiting;
+  // "근무 전" 탭 — 관리자만 (pre-shift.js)
+  const canPreShift = canManageGlobalLayoutOps();
+  const preShiftList = canPreShift ? getCurrentTournamentPreShift() : [];
+  if (GL.waitingViewMode === "preshift" && !canPreShift) GL.waitingViewMode = "wait";
+  if (GL.waitingViewMode !== "block" && GL.waitingViewMode !== "preshift") GL.waitingViewMode = "wait";
+  if (!(GL.preShiftSelected instanceof Set)) GL.preShiftSelected = new Set();
+  const preShiftIds = new Set(preShiftList.map((w) => String(w.id || "")));
+  for (const id of [...GL.preShiftSelected]) if (!preShiftIds.has(id)) GL.preShiftSelected.delete(id);
+  const isPreShiftView = GL.waitingViewMode === "preshift";
+  const activeGroupAll = GL.waitingViewMode === "block" ? blockedWaiting : isPreShiftView ? preShiftList : normalWaiting;
   const searchQ = normalizeWaitSearch(GL.waitSearchQuery);
   const activeGroup = searchQ ? activeGroupAll.filter((w) => waitingMatchesSearch(w, searchQ)) : activeGroupAll;
-  const waitingRows = activeGroup.map(buildWaitRowHtml).join("");
+  const buildPreShiftRowHtml = (w) => {
+    const wid = String(w.id || "");
+    const since = Number(w.preShiftAt) || 0;
+    return `
+    <div class="seat-manage-row wait-panel-row gl-panel-list-row is-preshift" data-preshift-wid="${escapeHtml(wid)}">
+      <div class="seat-manage-main seat-manage-main--oneline">
+        <label class="seat-manage-namewrap preshift-namewrap">
+          <input type="checkbox" class="preshift-check" data-preshift-check="${escapeHtml(wid)}" ${GL.preShiftSelected.has(wid) ? "checked" : ""} />
+          <span class="seat-manage-name">${escapeHtml(w.name || w.uid || "-")}</span>
+        </label>
+        <div class="seat-inline-actions">
+          ${since ? `<span class="time-chip" title="근무 전으로 뺀 뒤 지난 시간">${fmtElapsed(Date.now() - since)}</span>` : ""}
+          <button class="pill-inline primary" type="button" data-preshift-start="${escapeHtml(wid)}">근무시작</button>
+        </div>
+      </div>
+    </div>`;
+  };
+  const waitingRows = activeGroup.map(isPreShiftView ? buildPreShiftRowHtml : buildWaitRowHtml).join("");
   const pendingCount = GL.pendingSeatAssignments.size;
   // 배치확인/즉시확인은 탭이 아니라 "실행" 버튼 — 대기/BLOCK 탭 줄에서 떼어 목록 아래에 고정하고,
   // 임시 배치가 있을 때만 보여준다 (비활성 상태로 탭처럼 보여 헷갈리던 문제).
@@ -623,13 +652,21 @@ export function renderWaiting(_waiting) {
         <button id="waitConfirmAssignNowBtn" class="pill-inline warn" type="button">즉시확인 (${pendingCount})</button>
       </div>`
     : "";
-  const waitActionBarHtml = ownOtherBarHtml || confirmButtonsHtml
-    ? `<div class="wait-action-bar">${ownOtherBarHtml}${confirmButtonsHtml}</div>`
+  const preShiftSelCount = GL.preShiftSelected.size;
+  const preShiftBarHtml = isPreShiftView && preShiftList.length
+    ? `<div class="wait-action-bar__buttons">
+        <button id="preShiftStartSelectedBtn" class="pill-inline primary" type="button" ${preShiftSelCount ? "" : "disabled"}>선택 근무시작${preShiftSelCount ? ` (${preShiftSelCount})` : ""}</button>
+        <button id="preShiftStartAllBtn" class="pill-inline" type="button">모두 근무시작 (${preShiftList.length})</button>
+      </div>`
+    : "";
+  const waitActionBarHtml = ownOtherBarHtml || confirmButtonsHtml || preShiftBarHtml
+    ? `<div class="wait-action-bar">${ownOtherBarHtml}${isPreShiftView ? preShiftBarHtml : confirmButtonsHtml}</div>`
     : `<div class="wait-action-bar is-empty" aria-hidden="true"></div>`;
   const waitTabRowHtml = `
     <div class="wait-tab-row">
       <button id="waitTabNormalBtn" class="pill-inline ${GL.waitingViewMode === "wait" ? "active" : ""}" type="button">대기</button>
       <button id="waitTabBlockBtn" class="pill-inline ${GL.waitingViewMode === "block" ? "active" : ""}" type="button">BLOCK</button>
+      ${canPreShift ? `<button id="waitTabPreShiftBtn" class="pill-inline ${isPreShiftView ? "active" : ""}" type="button" title="출근했지만 근무시간 전인 사람 — 대기에서 빠져 있음">근무 전${preShiftList.length ? ` ${preShiftList.length}` : ""}</button>` : ""}
     </div>
   `;
 
@@ -637,7 +674,9 @@ export function renderWaiting(_waiting) {
     ? `"${escapeHtml(String(GL.waitSearchQuery || "").trim())}" 검색 결과가 없습니다.`
     : GL.waitingViewMode === "block"
       ? "BLOCK된 인원이 없습니다."
-      : "현재 대기자가 없습니다.";
+      : isPreShiftView
+        ? "근무 전 인원이 없습니다. 딜러 찾기에서 이름을 검색해 '근무 전'으로 뺄 수 있어요."
+        : "현재 대기자가 없습니다.";
   const listHtml = waitingRows || `<div class="empty-panel">${emptyMessage}</div>`;
   if (existingList && existingManual) {
     existingList.innerHTML = listHtml;

@@ -5,13 +5,15 @@
  */
 import { GL } from "./state.js";
 import { escapeHtml, isEmptyPerson } from "./utils.js";
-import { getCurrentTournamentWaiting } from "./waiting.js";
+import { getCurrentTournamentWaiting, getCurrentTournamentPreShift } from "./waiting.js";
+import { setPreShift } from "./pre-shift.js";
+import { canManageGlobalLayoutOps } from "./ops-access.js";
 import {
   applyGlobalLayoutCanvasTransform,
   getGlobalLayoutCanvasEl,
   saveCanvasViewToStorage
 } from "./canvas-viewport.js";
-import { setPanelOpen } from "./panel-ui.js";
+import { setPanelOpen, renderWaiting } from "./panel-ui.js";
 import { showToast } from "../shared/toast.js";
 
 const FLASH_MS = 1000;
@@ -65,9 +67,25 @@ function search(q) {
       id: String(w.id || ""),
       name,
       where: w.blockChecked ? "블락" : `대기 ${i + 1}번째`,
-      rank: norm(name).startsWith(nq) ? 1 : 2
+      rank: norm(name).startsWith(nq) ? 1 : 2,
+      // 근무시간이 아닌데 출근하기로 대기에 들어온 사람 — 근무 전으로 뺀다 (pre-shift.js)
+      action: canManageGlobalLayoutOps() && !w.blockChecked ? { label: "근무 전", on: true, row: w } : null
     });
   });
+  if (canManageGlobalLayoutOps()) {
+    for (const w of getCurrentTournamentPreShift()) {
+      const name = String(w?.name || "").trim();
+      if (!name || !norm(name).includes(nq)) continue;
+      out.push({
+        kind: "pre",
+        id: String(w.id || ""),
+        name,
+        where: "근무 전",
+        rank: norm(name).startsWith(nq) ? 1 : 2,
+        action: { label: "근무시작", on: false, row: w }
+      });
+    }
+  }
   out.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, "ko"));
   return out.slice(0, MAX_RESULTS);
 }
@@ -183,17 +201,46 @@ function renderList(input) {
           (r, i) => `<li role="option" class="gl-finder__item ${i === active ? "is-active" : ""} is-${r.kind}" data-find-idx="${i}">
             <span class="gl-finder__name">${escapeHtml(r.name)}</span>
             <span class="gl-finder__where">${escapeHtml(r.where)}</span>
+            ${r.action ? `<button type="button" class="gl-finder__act ${r.action.on ? "" : "is-start"}" data-find-act="${i}">${escapeHtml(r.action.label)}</button>` : ""}
           </li>`
         )
         .join("")
     : `<li class="gl-finder__none">찾는 사람이 없어요</li>`;
 }
 
+function runAction(input, idx) {
+  const r = results[idx];
+  if (!r?.action) return;
+  const { on, row } = r.action;
+  const list = listEl(input);
+  if (list) list.hidden = true;
+  if (input) input.value = "";
+  results = [];
+  input?.blur();
+  void setPreShift([row], on);
+}
+
 function choose(input, idx) {
   const r = results[idx];
   if (!r) return;
+  if (r.kind === "pre") {
+    // 근무 전 사람은 캔버스·대기 목록에 없다 — 대기 패널의 "근무 전" 탭을 연다
+    GL.waitingViewMode = "preshift";
+    if (!GL.panelOpen) setPanelOpen(true);
+    renderWaiting(getCurrentTournamentWaiting());
+    const list = listEl(input);
+    if (list) list.hidden = true;
+    input.blur();
+    return;
+  }
   if (r.kind === "seat") goToSeat(r.id);
-  else goToWaiting(r.id);
+  else {
+    if (GL.waitingViewMode === "preshift") {
+      GL.waitingViewMode = "wait";
+      renderWaiting(getCurrentTournamentWaiting());
+    }
+    goToWaiting(r.id);
+  }
   const list = listEl(input);
   if (list) list.hidden = true;
   input.blur();
@@ -248,6 +295,13 @@ export function wireDealerFinderOnce() {
     }
   });
   document.addEventListener("pointerdown", (e) => {
+    const act = e.target.closest?.("[data-find-act]");
+    if (act) {
+      e.preventDefault();
+      const input = act.closest("[data-finder]")?.querySelector("[data-find-input]");
+      runAction(input, Number(act.getAttribute("data-find-act")));
+      return;
+    }
     const item = e.target.closest?.("[data-find-idx]");
     if (item) {
       e.preventDefault();

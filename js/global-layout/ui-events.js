@@ -30,8 +30,10 @@ import {
   applyOptimisticWaitingBlockRow,
   applyWaitingBlockLocal,
   getCurrentTournamentWaiting,
+  getCurrentTournamentPreShift,
   resolveSelectedWaitingForAssign
 } from "./waiting.js";
+import { setPreShift } from "./pre-shift.js";
 import {
   stagePendingSeatAssignment,
   cancelPendingSeatAssignment,
@@ -262,6 +264,48 @@ export function bindGlobalLayoutEventHandlers() {
     if (waitTabBlockBtn) {
       GL.waitingViewMode = "block";
       renderWaiting(getCurrentTournamentWaiting());
+      return;
+    }
+    // "근무 전" 탭 (pre-shift.js)
+    if (e.target.closest("#waitTabPreShiftBtn")) {
+      GL.waitingViewMode = "preshift";
+      renderWaiting(getCurrentTournamentWaiting());
+      return;
+    }
+    const preShiftCheck = e.target.matches?.("input[data-preshift-check]") ? e.target : null;
+    if (preShiftCheck) {
+      if (!(GL.preShiftSelected instanceof Set)) GL.preShiftSelected = new Set();
+      const id = String(preShiftCheck.getAttribute("data-preshift-check") || "");
+      if (preShiftCheck.checked) GL.preShiftSelected.add(id);
+      else GL.preShiftSelected.delete(id);
+      renderWaiting(getCurrentTournamentWaiting());
+      return;
+    }
+    const preShiftStartBtn = e.target.closest("[data-preshift-start]");
+    if (preShiftStartBtn) {
+      const id = String(preShiftStartBtn.getAttribute("data-preshift-start") || "");
+      const row = getCurrentTournamentPreShift().find((w) => String(w.id || "") === id);
+      if (row) {
+        GL.preShiftSelected?.delete(id);
+        void setPreShift([row], false);
+      }
+      return;
+    }
+    if (e.target.closest("#preShiftStartSelectedBtn")) {
+      const sel = GL.preShiftSelected instanceof Set ? GL.preShiftSelected : new Set();
+      const rows = getCurrentTournamentPreShift().filter((w) => sel.has(String(w.id || "")));
+      if (rows.length) {
+        GL.preShiftSelected = new Set();
+        void setPreShift(rows, false);
+      }
+      return;
+    }
+    if (e.target.closest("#preShiftStartAllBtn")) {
+      const rows = getCurrentTournamentPreShift();
+      if (rows.length && confirm(`근무 전 ${rows.length}명을 모두 근무시작할까요? (대기 맨 뒤로 들어갑니다)`)) {
+        GL.preShiftSelected = new Set();
+        void setPreShift(rows, false);
+      }
       return;
     }
 
