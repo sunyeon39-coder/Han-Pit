@@ -24,6 +24,7 @@ import {
 import { doc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { getToken } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging.js";
 
+import { playChime } from "../shared/alert-chime.js";
 /**
  * 레이아웃 페이지: 좌석 배치 알림(오버레이·반복 비프·브라우저 알림) 및
  * layout_notifications 스냅샷 구독을 한곳에서 관리합니다.
@@ -122,21 +123,7 @@ export function createLayoutSeatNotifyController({
     if (!ctx) return false;
 
     try {
-      const now = ctx.currentTime;
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, now);
-      const peak = Math.max(0.9, Number(alertVolume) || 0);
-      gain.gain.linearRampToValueAtTime(peak, now + 0.01);
-      gain.gain.setValueAtTime(peak, now + 0.3);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
-      gain.connect(ctx.destination);
-
-      const osc = ctx.createOscillator();
-      osc.type = "square";
-      osc.frequency.setValueAtTime(3000, now);
-      osc.connect(gain);
-      osc.start(now);
-      osc.stop(now + 0.36);
+      playChime(ctx, "seat", Math.max(0.9, Number(alertVolume) || 0));
       return true;
     } catch (err) {
       console.error("playBeep error:", err);

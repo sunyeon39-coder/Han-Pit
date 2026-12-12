@@ -25,6 +25,7 @@ import {
 import { IX } from "./state.js";
 import { scheduleIndexCardsRender } from "./index-realtime-ui.js";
 
+import { playChime } from "../shared/alert-chime.js";
 function cardIdForSeatNotification(data = {}) {
   const eventId = String(data.eventId || "").trim();
   const fromEvents = IX.events.find((e) => e.id === eventId);
@@ -123,20 +124,7 @@ export function bindMySeatAssignment(user) {
     const ctx = ensureSeatModalAudioContext();
     if (!ctx) return false;
     try {
-      const now = ctx.currentTime;
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.9, now + 0.01);
-      gain.gain.setValueAtTime(0.9, now + 0.3);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
-      gain.connect(ctx.destination);
-
-      const osc = ctx.createOscillator();
-      osc.type = "square";
-      osc.frequency.setValueAtTime(3000, now);
-      osc.connect(gain);
-      osc.start(now);
-      osc.stop(now + 0.36);
+      playChime(ctx, "seat");
       return true;
     } catch (err) {
       console.error("playSeatModalBeep error:", err);

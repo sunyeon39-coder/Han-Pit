@@ -19,6 +19,7 @@ import { layoutIsMobile } from "../layout/layout-main-route-env.js";
 import { topicTextForLang } from "../shared/topic-i18n.js";
 import { holdAlertAudioSession, playIosMediaBeep } from "../shared/alert-audio-session.js";
 
+import { playChime } from "../shared/alert-chime.js";
 /** 즉시확인한 교대를 "다음 교대" 맨 위에 "지금"으로 남겨 두는 시간 (평소 교대가 끝난 건 계속 숨김) */
 const INSTANT_SHOW_MS = 5 * 60 * 1000;
 
@@ -207,21 +208,7 @@ function playTvCue() {
     holdAlertAudioSession();
     if (!cueCtx) cueCtx = new AC();
     if (cueCtx.state === "suspended") cueCtx.resume().catch(() => {});
-    const start = cueCtx.currentTime;
-    for (let i = 0; i < 3; i++) {
-      const t = start + i * 0.3;
-      const gain = cueCtx.createGain();
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(0.9, t + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
-      gain.connect(cueCtx.destination);
-      const osc = cueCtx.createOscillator();
-      osc.type = "square";
-      osc.frequency.setValueAtTime(3000, t);
-      osc.connect(gain);
-      osc.start(t);
-      osc.stop(t + 0.28);
-    }
+    playChime(cueCtx, "seat");
   } catch {
     /* noop */
   }

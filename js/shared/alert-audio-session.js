@@ -1,3 +1,4 @@
+import { CHIMES, chimeWavUrl } from "./alert-chime.js";
 /**
  * 알림 비프음이 아이폰 무음(벨소리) 스위치에 막히지 않게 한다 — 화면이 켜져 있을 때만 해당.
  *
@@ -111,7 +112,8 @@ function ensureMediaEls() {
     const el = new Audio();
     el.preload = "auto";
     el.volume = 1;
-    el.src = buildToneUrl(pulses);
+    // 근무자 알림(seat·call)은 부드러운 차임, 관리자 비상 표시(alert)만 기존 짧은 비프
+    el.src = CHIMES[name] ? chimeWavUrl(name) : buildToneUrl(pulses);
     el.setAttribute("playsinline", "");
     mediaEls.set(name, el);
   }

@@ -11,6 +11,7 @@ import { db } from "../firebase.js";
 import { doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { holdAlertAudioSession, playIosMediaBeep } from "./alert-audio-session.js";
 
+import { playChime } from "./alert-chime.js";
 /** 이 시간 지난 호출은 화면에 띄우지 않는다(서버 푸시도 같은 기준) */
 export const DEALER_CALL_MAX_AGE_MS = 10 * 60 * 1000;
 
@@ -93,21 +94,7 @@ function beep() {
     holdAlertAudioSession();
     audioCtx = audioCtx || new Ctx();
     if (audioCtx.state === "suspended") void audioCtx.resume();
-    const now = audioCtx.currentTime;
-    const gain = audioCtx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.9, now + 0.01);
-    gain.gain.setValueAtTime(0.9, now + 0.3);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
-    gain.connect(audioCtx.destination);
-    const osc = audioCtx.createOscillator();
-    osc.type = "square";
-    osc.frequency.setValueAtTime(2400, now);
-    osc.frequency.linearRampToValueAtTime(3400, now + 0.18);
-    osc.frequency.linearRampToValueAtTime(2400, now + 0.36);
-    osc.connect(gain);
-    osc.start(now);
-    osc.stop(now + 0.37);
+    playChime(audioCtx, "call");
   } catch {
     /* noop */
   }
