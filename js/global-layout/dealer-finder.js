@@ -111,7 +111,6 @@ function flash(selector, { times = 2, relative = false } = {}) {
   flashTimer = window.setTimeout(() => {
     if (flashStyle) flashStyle.textContent = "";
   }, Math.max(FLASH_MS, times * 500));
-} FLASH_MS);
 }
 
 /* ---------------- 이동 ---------------- */
