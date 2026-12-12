@@ -5765,3 +5765,38 @@ body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-c
     justify-content: center;
   }
 }
+
+/* 접힌 화면(목록형) — 근무 전 / 근무시작 (pre-shift.js, mobile-panel-render.js) */
+body.page-global-layout.gl-mobile-mode .mobile-lookup-hint--result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mobile-preshift-btn {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e8ecf6;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mobile-preshift-btn.is-start {
+  border-color: rgba(61, 219, 196, 0.5);
+  background: rgba(61, 219, 196, 0.16);
+  color: #3ddbc4;
+}
+.mobile-preshift-btn:disabled { opacity: 0.5; }
+.mobile-preshift-row .mobile-seat-mainline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mobile-preshift-count { color: #8f9ab0; font-size: 0.8em; }
+.mobile-preshift-tag { color: #8f9ab0; }

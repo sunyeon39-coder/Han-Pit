@@ -11,7 +11,8 @@ import {
   toMillis
 } from "./utils.js";
 import { syncSelectedWaitingFromMyOperatorPick } from "./waiting-picks.js";
-import { waitingRowBelongsToTournament } from "./waiting.js";
+import { waitingRowBelongsToTournament, getCurrentTournamentWaiting, getCurrentTournamentPreShift } from "./waiting.js";
+import { setPreShift } from "./pre-shift.js";
 import { getEventCardIdFromRecord } from "../shared/tournament-event-instance.js";
 import { resolveSeatEventBox } from "./utils.js";
 import { openGlobalMobileSeatAddModal } from "./mobile-seat-add-modal.js";
@@ -44,6 +45,52 @@ function findDealerByNickname(query = "") {
   );
 }
 
+/** 근무 전(pre-shift.js) 상태 — 접힌 화면(목록형)용. 대기 중이면 "근무 전" 버튼, 근무 전이면 "근무시작" */
+function samePersonRow(row, dealer) {
+  const uid = String(dealer?.uid || "").trim();
+  const rUid = String(row?.uid || "").trim();
+  if (uid && rUid) return uid === rUid;
+  if (dealer?.waitingId && String(row?.id || "") === String(dealer.waitingId)) return true;
+  const name = String(dealer?.name || "").trim();
+  return !!name && !uid && !rUid && String(row?.name || "").trim() === name;
+}
+function preShiftStateFor(dealer) {
+  if (!canManageGlobalLayoutOps() || !dealer) return null;
+  const pre = getCurrentTournamentPreShift().find((w) => samePersonRow(w, dealer));
+  if (pre) return { on: false, row: pre };
+  const wait = (getCurrentTournamentWaiting() || []).find((w) => samePersonRow(w, dealer) && w.blockChecked !== true);
+  return wait ? { on: true, row: wait } : null;
+}
+function dealerKey(dealer) {
+  return String(dealer?.uid || dealer?.waitingId || dealer?.name || "");
+}
+function preShiftButtonHtml(dealer) {
+  const st = preShiftStateFor(dealer);
+  if (!st) return "";
+  return `<button type="button" class="mobile-preshift-btn ${st.on ? "" : "is-start"}" data-mobile-preshift="${st.on ? "on" : "off"}" data-mobile-preshift-key="${escapeHtml(dealerKey(dealer))}">${st.on ? "근무 전으로" : "근무시작"}</button>`;
+}
+function buildPreShiftCardHtml() {
+  if (!canManageGlobalLayoutOps()) return "";
+  const list = getCurrentTournamentPreShift();
+  if (!list.length) return "";
+  return `
+    <div class="mobile-section-head">
+      <h3>근무 전 <span class="mobile-preshift-count">${list.length}</span></h3>
+      <button type="button" class="btn" data-mobile-preshift-all>모두 근무시작</button>
+    </div>
+    ${list
+      .map(
+        (w) => `
+      <div class="mobile-seat-row compact mobile-preshift-row">
+        <div class="mobile-seat-mainline">
+          <div class="mobile-seat-name-cluster"><div class="mobile-seat-person">${escapeHtml(String(w.name || w.uid || "-"))}</div></div>
+          <button type="button" class="mobile-preshift-btn is-start" data-mobile-preshift="off" data-mobile-preshift-key="${escapeHtml(String(w.uid || w.id || w.name || ""))}">근무시작</button>
+        </div>
+      </div>`
+      )
+      .join("")}`;
+}
+
 function buildDealerLookupResultHtml(query = "") {
   const q = String(query || "").trim();
   if (!q) {
@@ -60,8 +107,9 @@ function buildDealerLookupResultHtml(query = "") {
   const buildSeatText = (seat) =>
     `${escapeHtml(resolveMobileSeatCardId(seat) || "-")} · Seat ${escapeHtml(seatCanvasDigitsOnly(seat.label, seat.no))}`;
 
+  const preShiftBtn = dealer ? preShiftButtonHtml(dealer) : "";
   return `
-    <div class="mobile-lookup-hint mobile-lookup-hint--result">${escapeHtml(q)}</div>
+    <div class="mobile-lookup-hint mobile-lookup-hint--result">${escapeHtml(dealer?.name || q)}${preShiftBtn}</div>
     <div class="mobile-lookup-section">
       <div class="mobile-lookup-section-label">CURRENT <span>| 현재 배치</span></div>
       <div class="mobile-lookup-row">
@@ -256,7 +304,9 @@ function mobileLayoutStructureFingerprint() {
       const nextLabel = next ? seatCanvasDigitsOnly(next.label, next.no) : "";
       return `${d.uid || d.waitingId}:${curLabel}:${nextLabel}`;
     })
-    .join(",");
+    .join(",") +
+    // 근무 전 명단이 바뀌면 다시 그린다
+    "|PS:" + (canManageGlobalLayoutOps() ? getCurrentTournamentPreShift().map((w) => String(w.id || "")).join(",") : "");
 }
 
 function trySyncGlobalLayoutMobile() {
@@ -308,6 +358,32 @@ export function wireGlobalLayoutMobileEventsOnce() {
       } catch (err) {
         console.error("addManualWaitingByName error:", err);
         alert("딜러 추가에 실패했습니다.");
+      }
+      return;
+    }
+
+    // 근무 전 / 근무시작 (pre-shift.js)
+    const preBtn = e.target.closest("[data-mobile-preshift]");
+    if (preBtn) {
+      e.stopPropagation();
+      const on = preBtn.getAttribute("data-mobile-preshift") === "on";
+      const key = String(preBtn.getAttribute("data-mobile-preshift-key") || "");
+      const match = (w) => [w.uid, w.id, w.name].some((v) => String(v || "") === key);
+      const row = on
+        ? (getCurrentTournamentWaiting() || []).find(match)
+        : getCurrentTournamentPreShift().find(match);
+      if (row) {
+        preBtn.disabled = true;
+        await setPreShift([row], on);
+        fullRender();
+      }
+      return;
+    }
+    if (e.target.closest("[data-mobile-preshift-all]")) {
+      const rows = getCurrentTournamentPreShift();
+      if (rows.length && confirm(`근무 전 ${rows.length}명을 모두 근무시작할까요? (대기 맨 뒤로 들어갑니다)`)) {
+        await setPreShift(rows, false);
+        fullRender();
       }
       return;
     }
@@ -591,6 +667,7 @@ export function renderGlobalLayoutMobile(options = {}) {
             <div class="mobile-seat-name-cluster">
               <div class="mobile-seat-person ${isSelf ? "is-self" : ""}">${escapeHtml(dealer.name)}</div>
               ${isManual ? `<span class="mobile-seat-eb-meta">테스트</span>` : ""}
+              ${canOps && getCurrentTournamentPreShift().some((w) => samePersonRow(w, dealer)) ? `<span class="mobile-seat-eb-meta mobile-preshift-tag">근무 전</span>` : ""}
             </div>
             <div class="mobile-seat-col mobile-seat-col--current">${escapeHtml(currentSeatLabel) || "-"}</div>
             <div class="mobile-seat-col mobile-seat-col--next">${escapeHtml(nextSeatLabel) || "-"}</div>
@@ -605,7 +682,15 @@ export function renderGlobalLayoutMobile(options = {}) {
     });
   }
 
-  wrap.append(lookupCard, seatCard);
+  const preShiftHtml = buildPreShiftCardHtml();
+  if (preShiftHtml) {
+    const preShiftCard = document.createElement("div");
+    preShiftCard.className = "card mobile-preshift-card";
+    preShiftCard.innerHTML = preShiftHtml;
+    wrap.append(lookupCard, preShiftCard, seatCard);
+  } else {
+    wrap.append(lookupCard, seatCard);
+  }
   GL.app.innerHTML = "";
   GL.app.appendChild(wrap);
   GL.app.classList.remove("with-panel");
