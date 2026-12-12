@@ -42,9 +42,11 @@ export function buildCheckInWaitingRow({
     source: "checkin",
     tournamentId: String(tournamentId || "").trim(),
     // 출근하면 "근무 전"으로 — 관리자가 "근무 시작"을 눌러야 대기에 들어간다 (global-layout/pre-shift.js)
-    // 이미 대기에 있는 행(관리자가 근무 시작함)을 출근 복구가 다시 쓰는 경우엔 그대로 둔다
-    preShift: existing ? existing.preShift === true : true,
-    preShiftAt: existing ? existing.preShiftAt ?? null : now
+    // 본인이 출근하기를 누를 때마다 항상 근무 전 — 출근 상태 저장과 이 행 저장 사이에 관리자 화면의
+    // 자동 복구(realtime.js healMissingWaitingFromAttendance)가 일반 대기 행을 먼저 만들 수 있어서,
+    // 기존 행이 있어도 덮어쓴다. (출근 복구는 대기 행이 없을 때만 이 경로를 탄다)
+    preShift: true,
+    preShiftAt: now
   };
   if (existing?.blockChecked !== true) {
     row.blockChecked = false;

@@ -396,8 +396,13 @@ async function healMissingWaitingFromAttendance() {
         if (uid && checkedOut.has(uid)) continue;
         if (personExistsInGlobalWaiting(waitingArr, GL.tournamentId, person)) continue;
         const joinMs = Number(person.joinedAt || 0) || now;
+        // 방금 출근한 사람(출근 저장 → 대기 행 저장 사이)이면 근무 전으로 복구 — 대기에 먼저 끼지 않게
+        const att = uid ? GL.attendanceByUid?.get?.(uid) : null;
+        const checkInMs = Number(att?.checkedInAt || att?.statusChangedAt || 0) || 0;
+        const freshCheckIn = !checkInMs || now - checkInMs < 10 * 60 * 1000;
         waitingArr = rebuildWaitingAfterSeatToWait(waitingArr, GL.tournamentId, person, joinMs, {
           source: "attendance_restore",
+          ...(freshCheckIn ? { preShift: true, preShiftAt: now } : {}),
           ...(person.uid ? { id: `w_${person.uid}` } : {})
         });
         changed = true;
