@@ -109,6 +109,7 @@ import {
 import { canShowTournamentOpsUi } from "../shared/tournament-ops-access.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { updateShiftRevealBanner } from "./shift-reveal-banner.js";
+import { updateSwapStallBanner } from "./swap-stall-banner.js";
 import { isSystemAdminEmail } from "../shared/auth-helpers.js";
 import {
   globalLayoutTournamentMeta,
@@ -247,6 +248,7 @@ export function startGlobalLayoutApp() {
     syncMobileTvEntry();
     checkGlobalLayoutOptimisticSeatAlert();
     updateShiftRevealBanner();
+    updateSwapStallBanner();
     scheduleHealMissingWaitingFromAttendance();
   }
 
@@ -482,6 +484,7 @@ export function startGlobalLayoutApp() {
     GL.timerHandle = setInterval(() => {
       if (document.visibilityState === "hidden") return;
       updateShiftRevealBanner();
+      updateSwapStallBanner();
       if (isTypingInPanel()) return;
       if (layoutIsMobile()) return; // 휴대폰은 항상 TV 화면
       updateCanvasSeatTimerClasses();

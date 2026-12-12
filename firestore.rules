@@ -224,9 +224,27 @@ service cloud.firestore {
       }
     }
 
+    // layout_events 는 모든 대회가 한 컬렉션을 같이 쓴다(문서 id = eventId__boxId, 대회는
+    // tournamentId 필드). 예전엔 isAdmin()(아무 대회 운영자)이면 다른 대회 문서도 고칠 수 있었다.
+    // 이제 문서의 tournamentId 대회 운영자만 — 단, 예전 데이터를 막지 않도록
+    //   · tournamentId 가 없는 문서, · 이미 지워진 대회를 가리키는 문서(남은 찌꺼기)는 아무 운영자나.
+    // update 는 바꾸기 전·후 대회 모두 통과해야 한다(다른 대회 문서를 자기 대회로 빼앗기 방지).
+    function layoutEventTidOk(tid) {
+      return isAdmin() && (
+        isAdminEmailToken() ||
+        tid == null ||
+        tid == '' ||
+        (tid is string && !exists(/databases/$(database)/documents/tournaments/$(tid))) ||
+        isTournamentAdmin(tid)
+      );
+    }
+
     match /layout_events/{docId} {
       allow read: if signedIn();
-      allow create, update, delete: if isAdmin();
+      allow create: if layoutEventTidOk(request.resource.data.get('tournamentId', ''));
+      allow update: if layoutEventTidOk(request.resource.data.get('tournamentId', '')) &&
+        layoutEventTidOk(resource.data.get('tournamentId', ''));
+      allow delete: if layoutEventTidOk(resource.data.get('tournamentId', ''));
     }
 
     // global_waiting은 tournaments/{tid}/global_waiting 서브컬렉션으로 이전 완료 —

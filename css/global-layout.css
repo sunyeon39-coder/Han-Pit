@@ -5355,3 +5355,27 @@ body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-c
 @media (pointer: coarse) {
   #openTvModeBtn { display: none !important; }
 }
+
+/* ───────── 서버 교대 처리 지연 (swap-stall-banner.js) ───────── */
+.gl-stall-banner {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 99999;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 92vw;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  background: #2b2312;
+  color: #f3e3b8;
+  border: 1px solid #d4a94a;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+.gl-stall-banner[hidden] { display: none; }
+.gl-stall-banner b { font-weight: 900; color: #fff; white-space: nowrap; }
+.gl-stall-banner__dot { width: 9px; height: 9px; border-radius: 50%; background: #d4a94a; flex: 0 0 auto; animation: gl-conn-pulse 1.2s ease-in-out infinite; }
+body.gl-conn-down .gl-stall-banner { display: none; }
