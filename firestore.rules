@@ -184,6 +184,11 @@ service cloud.firestore {
         allow delete: if isAdminEmailToken();
       }
 
+      // 관리자 전용 데이터(인수인계 메모 등, js/global-layout/ops-note.js) — 근무자는 읽기도 불가
+      match /ops_private/{docId} {
+        allow read, write: if isTournamentAdmin(tournamentId);
+      }
+
       // 인건비 단가 — 본인과 그 대회 운영자만
       match /dealer_pay_profiles/{uid} {
         allow read: if isSelf(uid) || isTournamentAdmin(tournamentId);
