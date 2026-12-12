@@ -5,7 +5,18 @@
   },
   "functions": {
     "source": "functions",
-    "runtime": "nodejs22"
+    "runtime": "nodejs22",
+    "predeploy": [
+      "node --test \"functions/test/*.test.js\""
+    ],
+    "ignore": [
+      "node_modules",
+      ".git",
+      "firebase-debug.log",
+      "firebase-debug.*.log",
+      "*.local",
+      "test"
+    ]
   },
   "hosting": {
     "public": ".",
@@ -73,11 +84,13 @@
         ]
       }
     ],
-    "predeploy": ["node scripts/bump-app-version.mjs"],
+    "predeploy": [
+      "node scripts/verify-js.mjs",
+      "node scripts/bump-app-version.mjs"
+    ],
     "ignore": [
       "firebase.json",
       "**/.*",
-      ".tmp-zip-compare/**",
       "**/node_modules/**",
       "functions/**",
       "scripts/**",
