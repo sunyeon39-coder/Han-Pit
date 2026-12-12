@@ -91,6 +91,15 @@ function validateWaitingWrite(before = {}, after = {}, serverMs) {
     const b = toMs(before[f]);
     if (a > 0 && a !== b && a < T - TOLERANCE_MS) out[f] = b > 0 ? b : T;
   }
+  // "근무 전"(preShift)·BLOCK 은 관리자만 푼다 — 근무자가 자기 행을 직접 고쳐 대기에 끼어들지 못하게
+  if (before.preShift === true && after.preShift !== true) {
+    out.preShift = true;
+    out.preShiftAt = before.preShiftAt ?? null;
+  }
+  if (before.blockChecked === true && after.blockChecked !== true) {
+    out.blockChecked = true;
+    out.blockCheckedAt = before.blockCheckedAt ?? null;
+  }
   return out;
 }
 
