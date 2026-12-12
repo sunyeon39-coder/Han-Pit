@@ -568,10 +568,12 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
     // 계획은 "지금 이 예약"(incomingAt·incomingPerson 이 같은)에만 적용한다 — 취소·비우기 등으로
     // 남은 예전 계획이 다음 교대에 잘못 붙지 않게.
     const rc = fresh.rotationChain && typeof fresh.rotationChain === "object" ? fresh.rotationChain : null;
-    const chainSeatDefs =
-      rc &&
+    const rcMatches =
+      !!rc &&
       Number(rc.forIncomingAt) === incomingAtMs &&
-      String(rc.forIncomingName || "").trim() === incomingName &&
+      String(rc.forIncomingName || "").trim() === incomingName;
+    const chainSeatDefs =
+      rcMatches &&
       Array.isArray(rc.seats)
         ? rc.seats
             .map((x) => ({
@@ -696,6 +698,21 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
         incomingPersonEmail: FieldValue.delete(),
         incomingAt: FieldValue.delete(),
         rotationChain: FieldValue.delete(),
+        // 체인 즉시확인을 화면이 확정 못 해 서버가 대신 확정한 경우 — TV "다음 교대"에 5분 동안
+        // "지금"으로 보여줄 기록(클라이언트 finalizeChainImmediately 와 같은 형태, tv-mode.js 가 읽음)
+        ...(rcMatches && rc.immediate === true
+          ? (useChain && chainMoved.length
+              ? {
+                  instantChain: {
+                    at: now,
+                    chainId: String(rc.chainId || ""),
+                    start: incomingName,
+                    seatIds: [String(fresh.seatId || seatRef.id), ...chainMoved.map((m) => String(m.seatId || ""))].filter(Boolean),
+                    rest: chainRest && !chainRestHasOtherSeat ? String(chainRest.name || "") : ""
+                  }
+                }
+              : {instantConfirmAt: now})
+          : {}),
         seatHistory: cappedHistory,
         updatedAt: now
       },

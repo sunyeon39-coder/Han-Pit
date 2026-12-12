@@ -310,7 +310,9 @@ export async function recordChainPlanAfterConfirm(seatId, { immediate = false, p
           forIncomingAt: incomingAt,
           forIncomingName: incomingName,
           plannedAt: now,
-          movers: plan.moves.map((m) => ({ uid: m.uid, name: m.name, toSeatId: String(m.seat.seatId) }))
+          movers: plan.moves.map((m) => ({ uid: m.uid, name: m.name, toSeatId: String(m.seat.seatId) })),
+          // 즉시확인인데 화면 확정이 실패해 서버에 맡긴 경우 — 서버가 확정하며 TV 5분 "지금" 기록(instantChain)을 남긴다
+          ...(immediate ? { immediate: true } : {})
         },
         updatedAt: now,
         updatedAtServer: serverTimestamp()
