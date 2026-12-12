@@ -41,6 +41,7 @@ function dealerAttendanceFingerprint() {
       `${k}:${String(v?.status || "")}:${String(v?.nickname || v?.name || "")}:${Number(v?.checkedInAt || 0)}:${Number(v?.checkedOutAt || 0)}:${Number(v?.breakStartedAt || 0)}:${Number(v?.totalBreakMs || 0)}:${Number(v?.statusChangedAt || 0)}:${String(v?.currentSeatLabel || "")}:${Number(v?.updatedAt || 0)}`
     );
   });
+  IX.dealerIncomingSeatMap?.forEach((v, k) => parts.push(`in:${k}:${String(v?.seatId || "")}`));
   return parts.sort().join("|");
 }
 
@@ -206,10 +207,22 @@ export function applyIndexGlobalSeatsSnapshot(snap) {
     return;
   }
   IX.dealerSeatMap.clear();
+  IX.dealerIncomingSeatMap = new Map();
   IX.dealerGlobalSeats = [];
 
   snap.docs.forEach((d) => {
     const data = d.data() || {};
+    // 배치확인 후 10분 교대 대기 중인 사람 — 대기에서도 빠지고 좌석 주인도 아직 아니라 목록에서 사라져 보였다
+    const inUid = String(data.incomingPersonUid || "").trim();
+    const inName = String(data.incomingPerson || "").trim();
+    if (inUid && inName && inName !== "비어있음") {
+      IX.dealerIncomingSeatMap.set(inUid, {
+        eventId: String(data.currentEventId || data.mappedEventId || "").trim(),
+        boxId: String(data.boxId || "").trim(),
+        seatId: String(data.seatId || "").trim(),
+        seatLabel: String(data.label || data.no || "").trim()
+      });
+    }
     const person = String(data.person || "").trim();
     if (!person || person === "비어있음") return;
 

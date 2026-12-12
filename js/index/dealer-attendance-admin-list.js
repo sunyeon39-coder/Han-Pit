@@ -85,6 +85,19 @@ function applyOpsStatusOverlay(item = {}, opsIndex = null) {
     };
   }
 
+  const incoming = uid ? IX.dealerIncomingSeatMap?.get(uid) : null;
+  if (incoming) {
+    return {
+      ...item,
+      status: "assigned",
+      checkedOutAt: null,
+      currentEventId: incoming.eventId || "",
+      currentBoxId: incoming.boxId || "",
+      currentSeatId: incoming.seatId || "",
+      currentSeatLabel: incoming.seatLabel ? `${incoming.seatLabel} (교대 대기)` : ""
+    };
+  }
+
   const waitRow = findOpsWaitingRow(item, opsIndex);
   if (!waitRow) return item;
 

@@ -2,6 +2,8 @@ import { db } from "../firebase.js";
 import {
   deleteDoc,
   doc,
+  getDocs,
+  getDocsFromServer,
   setDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
@@ -18,6 +20,7 @@ import { runFirestoreTransactionWithRetry } from "../shared/firestore-transactio
 import {
   applyWaitingBlockLocal,
   applyWaitingBlockToWaitingArray,
+  applyBlockFieldsToWaitingRow,
   replaceGlobalWaitingLocal,
   resolveWaitingEntryById,
   setPendingWaitingBlock
@@ -26,8 +29,43 @@ import {
   dedupeGlobalWaitingRows,
   personIdentityMatches,
   waitingPersonIdentityKey,
-  globalWaitingDocRef
+  globalWaitingDocRef,
+  globalWaitingCollectionRef,
+  waitingRowBelongsToTournament
 } from "../shared/tournament-waiting-queue.js";
+
+/**
+ * 화면(buildTournamentWaitingDisplayList)은 uid·이메일·이름 중 하나만 같아도 같은 사람으로 합치고,
+ * 그중 하나라도 BLOCK 이면 BLOCK 으로 보인다. BLOCK 을 풀 때도 같은 기준으로 모든 행을 풀어야
+ * 남은 중복 행 때문에 새로고침 후 다시 BLOCK 으로 돌아오지 않는다 (2026-12-12).
+ */
+function looseSameWaitingPerson(row = {}, target = {}, tournamentId = "") {
+  if (!waitingRowBelongsToTournament(row, tournamentId)) return false;
+  const uid = String(target?.uid || "").trim();
+  const email = String(target?.email || "").trim().toLowerCase();
+  const name = String(target?.name || target?.nickname || "").trim();
+  const rUid = String(row?.uid || "").trim();
+  const rEmail = String(row?.email || "").trim().toLowerCase();
+  const rName = String(row?.name || row?.nickname || "").trim();
+  return (
+    (uid && rUid && uid === rUid) ||
+    (email && rEmail && email === rEmail) ||
+    (name && rName && name === rName)
+  );
+}
+
+async function fetchLooseWaitingRefsForUnblock(tournamentId, target) {
+  const coll = globalWaitingCollectionRef(db, tournamentId);
+  let snap;
+  try {
+    snap = await getDocsFromServer(coll);
+  } catch {
+    snap = await getDocs(coll);
+  }
+  return snap.docs
+    .filter((d) => looseSameWaitingPerson({ id: d.id, ...d.data() }, target, tournamentId))
+    .map((d) => d.ref);
+}
 import { findGlobalWaitingEntryRefs, diffGlobalWaitingRows } from "./waiting-entry-refs.js";
 import { flushOptimisticGlobalLayoutUi } from "./optimistic-seat-mutation.js";
 import { invalidateWaitingPanelFingerprint } from "./panel-ui.js";
@@ -1233,7 +1271,16 @@ async function setWaitingBlockedOnce(waitingId = "", checked = false, seedTarget
     target = resolveWaitingEntryById(wid) || target;
     const widRef = globalWaitingDocRef(db, GL.tournamentId, wid);
     const matchRefs = findGlobalWaitingEntryRefs(db, GL.tournamentId, GL.globalWaiting, target);
-    const refs = matchRefs.some((r) => r.path === widRef.path) ? matchRefs : [widRef, ...matchRefs];
+    let refs = matchRefs.some((r) => r.path === widRef.path) ? matchRefs : [widRef, ...matchRefs];
+    if (!nextChecked) {
+      try {
+        const extra = await fetchLooseWaitingRefsForUnblock(GL.tournamentId, target);
+        const seen = new Set(refs.map((r) => r.path));
+        refs = [...refs, ...extra.filter((r) => !seen.has(r.path))];
+      } catch (err) {
+        console.warn("fetchLooseWaitingRefsForUnblock:", err?.code || err);
+      }
+    }
 
     await runSerializedGlobalWaitingWrite(() =>
       runFirestoreTransactionWithRetry(
@@ -1243,13 +1290,20 @@ async function setWaitingBlockedOnce(waitingId = "", checked = false, seedTarget
           const arr = snaps
             .map((s, i) => (s.exists() ? { id: refs[i].id, ...s.data() } : null))
             .filter(Boolean);
-          const { next: blockedNext, changed } = applyWaitingBlockToWaitingArray(
+          let { next: blockedNext, changed } = applyWaitingBlockToWaitingArray(
             arr,
             wid,
             target,
             nextChecked,
             now
           );
+          if (!nextChecked) {
+            blockedNext = blockedNext.map((row) => {
+              if (row?.blockChecked !== true || !looseSameWaitingPerson(row, target, GL.tournamentId)) return row;
+              changed = true;
+              return applyBlockFieldsToWaitingRow(row, false, now);
+            });
+          }
           if (!changed) return;
           const next = dedupeGlobalWaitingRows(blockedNext, GL.tournamentId);
           const { toSet, toDelete } = diffGlobalWaitingRows(arr, next);

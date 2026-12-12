@@ -78,6 +78,8 @@ export const IX = {
   tournamentRosterMap: new Map(),
   tournamentRosterLoadKey: "",
   dealerSeatMap: new Map(),
+  /** 교대 확정 대기(incomingPerson, 0~10분) 중인 사람 — 관리자 목록 전용, 알림엔 안 쓴다 */
+  dealerIncomingSeatMap: new Map(),
   /** tournaments/{tid}/global_seats 스냅샷 — 점유 카운트·대기열 좌석 제외용 */
   dealerGlobalSeats: [],
   /** tournaments/{tid}/global_waiting — 통합배치도와 동일 대기열 */
