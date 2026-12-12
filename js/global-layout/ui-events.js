@@ -5,6 +5,7 @@ import { bindWaitingDragDrop } from "./waiting-drag-drop.js";
 import { openRotationSuggestModal, openWorkSummaryModal } from "./ops-insights.js";
 import { openTvMode } from "./tv-mode.js";
 import { openRotationSettingsModal } from "./rotation-settings.js";
+import { openOpsAuditModal } from "./ops-audit-modal.js";
 import { scheduleChainGroupsRender } from "./chain-groups.js";
 import { openDealerGamesModal } from "./dealer-games.js";
 import { wireDealerFinderOnce } from "./dealer-finder.js";
@@ -293,6 +294,10 @@ export function bindGlobalLayoutEventHandlers() {
     }
     if (e.target.closest("#openDealerGamesBtn")) {
       openDealerGamesModal();
+      return;
+    }
+    if (e.target.closest("#openOpsAuditBtn")) {
+      openOpsAuditModal();
       return;
     }
     if (e.target.closest("#openRotationSettingsBtn")) {

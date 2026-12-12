@@ -16,7 +16,8 @@ const TOURNAMENT_SUBCOLLECTIONS = [
   "global_seats_archive",
   "global_waiting",
   "global_waiting_meta",
-  "dealer_pay_profiles"
+  "dealer_pay_profiles",
+  "ops_audit"
 ];
 
 const BATCH_LIMIT = 450;

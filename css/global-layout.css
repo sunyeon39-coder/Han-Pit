@@ -5393,3 +5393,42 @@ body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-c
 .gl-stall-banner b { font-weight: 900; color: #fff; white-space: nowrap; }
 .gl-stall-banner__dot { width: 9px; height: 9px; border-radius: 50%; background: #d4a94a; flex: 0 0 auto; animation: gl-conn-pulse 1.2s ease-in-out infinite; }
 body.gl-conn-down .gl-stall-banner { display: none; }
+
+/* ───────── 변경 기록 (ops-audit-modal.js) ───────── */
+.gl-audit-tools { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.gl-audit-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font: inherit;
+}
+.gl-audit-meta { flex: 0 0 auto; color: #8b95a8; font-size: 12.5px; }
+.gl-audit-wrap { max-height: min(62vh, 640px); overflow-y: auto; }
+.gl-audit-list { list-style: none; margin: 0; padding: 0; }
+.gl-audit-day {
+  position: sticky;
+  top: 0;
+  padding: 8px 4px 4px;
+  background: #11161f;
+  color: #8b95a8;
+  font-size: 12px;
+  font-weight: 800;
+}
+.gl-audit-row {
+  display: grid;
+  grid-template-columns: 5.2em 7em 1fr;
+  gap: 10px;
+  padding: 6px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13.5px;
+  align-items: baseline;
+}
+.gl-audit-row__time { color: #8b95a8; font-variant-numeric: tabular-nums; }
+.gl-audit-row__by { color: #d4a94a; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-audit-row.is-server .gl-audit-row__by { color: #8b95a8; font-weight: 600; }
+.gl-audit-row__text { color: #e6ebf5; overflow-wrap: anywhere; }
+.gl-audit-empty { padding: 28px 8px; text-align: center; color: #8b95a8; }

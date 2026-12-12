@@ -1169,7 +1169,13 @@ exports.pruneDealerAttendanceLogs = onSchedule(
     const byAge = await pruneLogsOlderThan(cutoff);
     const byTournament = await prunePerTournamentExcess();
     const byTotal = await pruneGlobalExcess();
-    console.info("[pruneDealerAttendanceLogs]", {byAge, byTournament, byTotal});
+    let opsAudit = 0;
+    try {
+      opsAudit = await pruneOpsAudit(db);
+    } catch (e) {
+      console.error("[pruneDealerAttendanceLogs] ops_audit prune failed", e?.message || e);
+    }
+    console.info("[pruneDealerAttendanceLogs]", {byAge, byTournament, byTotal, opsAudit});
   }
 );
 
@@ -1347,3 +1353,12 @@ exports.notifyWaitingQueueTurn = buildQueueTurnNotifier({
   resolveTargetUrlForPush,
   appTitle: PUSH_APP_TITLE
 });
+
+/* =====================================================================
+ * 변경 기록 (누가 · 언제 · 무엇을) — functions/ops-audit.js, 화면은 통합 배치도「기록」
+ * ===================================================================== */
+const {buildOpsAuditTriggers, pruneOpsAudit} = require("./ops-audit");
+const opsAuditTriggers = buildOpsAuditTriggers({region: "asia-northeast3"});
+exports.auditGlobalSeats = opsAuditTriggers.auditGlobalSeats;
+exports.auditGlobalWaiting = opsAuditTriggers.auditGlobalWaiting;
+exports.auditDealerAttendance = opsAuditTriggers.auditDealerAttendance;

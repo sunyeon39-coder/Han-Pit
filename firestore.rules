@@ -176,6 +176,14 @@ service cloud.firestore {
         allow create, update, delete: if isTournamentAdmin(tournamentId);
       }
 
+      // 변경 기록(누가·언제·무엇을) — 서버 트리거(functions/ops-audit.js)만 쓴다. 조작 방지를 위해
+      // 클라이언트 쓰기는 전부 금지, 대회 삭제 정리(허브)를 위해 시스템 admin 삭제만 허용.
+      match /ops_audit/{entryId} {
+        allow read: if isTournamentAdmin(tournamentId);
+        allow create, update: if false;
+        allow delete: if isAdminEmailToken();
+      }
+
       // 인건비 단가 — 본인과 그 대회 운영자만
       match /dealer_pay_profiles/{uid} {
         allow read: if isSelf(uid) || isTournamentAdmin(tournamentId);

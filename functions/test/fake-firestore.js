@@ -54,6 +54,16 @@ class FakeDb {
     });
   }
 
+  batch() {
+    const ops = [];
+    const b = {
+      set: (ref, data, opts = {}) => (ops.push(() => this.docs.set(ref.path, applyWrite(this.docs.get(ref.path), data, !!opts.merge))), b),
+      delete: (ref) => (ops.push(() => this.docs.delete(ref.path)), b),
+      commit: async () => ops.forEach((op) => op())
+    };
+    return b;
+  }
+
   async runTransaction(fn) {
     const writes = [];
     const tx = {
