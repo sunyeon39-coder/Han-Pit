@@ -600,6 +600,10 @@ export function bindGlobalLayoutEventHandlers() {
   const toggleDockCollapsed = () => {
     applyDockCollapsed(!document.body.classList.contains("gl-dock-collapsed"));
   };
+  // 딜러 찾기에서 대기자를 고르면 접힌 독을 펼친다 (dealer-finder.js goToWaiting)
+  GL.expandDock = () => {
+    if (document.body.classList.contains("gl-dock-collapsed")) applyDockCollapsed(false);
+  };
 
   // 손잡이를 위아래로 끌면 독 높이 조절(화면의 25~80%), 그냥 탭하면 접기·펼치기
   const DOCK_HEIGHT_KEY = "hanpit_gl_dock_height_ratio_v1";

@@ -95,21 +95,23 @@ function search(q) {
 let flashStyle = null;
 let flashTimer = 0;
 
-function flash(selector) {
+function flash(selector, { times = 2, relative = false } = {}) {
   if (!flashStyle?.isConnected) {
     flashStyle = document.createElement("style");
     flashStyle.dataset.finderFlash = "";
     document.head.appendChild(flashStyle);
   }
-  // Seat 박스 위에 노란 막을 씌워 0.5초씩 두 번(총 1초) 깜박 — 박스 자체 스타일(위치·배경)은 건드리지 않는다
+  // Seat 박스(또는 대기 줄) 위에 노란 막을 씌워 0.5초씩 깜박 — 박스 자체 스타일(배경 등)은 건드리지 않는다
   flashStyle.textContent =
+    (relative ? `${selector}{position:relative}` : "") +
     `${selector.split(",").map((x) => `${x}::after`).join(",")}{content:"";position:absolute;inset:-3px;border-radius:12px;` +
     `background:rgba(255,212,59,.85);box-shadow:0 0 22px 6px rgba(255,212,59,.55);pointer-events:none;z-index:6;` +
-    `animation:gl-find-blink .5s ease-in-out 2 both}`;
+    `animation:gl-find-blink .5s ease-in-out ${times} both}`;
   clearTimeout(flashTimer);
   flashTimer = window.setTimeout(() => {
     if (flashStyle) flashStyle.textContent = "";
-  }, FLASH_MS);
+  }, Math.max(FLASH_MS, times * 500));
+} FLASH_MS);
 }
 
 /* ---------------- 이동 ---------------- */
@@ -158,12 +160,32 @@ export function goToSeat(seatId) {
 }
 
 function goToWaiting(wid) {
-  const esc = CSS.escape(String(wid || ""));
+  const id = String(wid || "");
+  const esc = CSS.escape(id);
+  // 대기 줄은 캔버스(#app)가 아니라 아래 대기 패널(#pcPanel) 안에 있다 — 문서 전체에서 찾는다
+  const findRow = () => document.querySelector(`.wait-panel-row[data-wid="${esc}"]`);
+  const row0 = (getCurrentTournamentWaiting() || []).find((w) => String(w?.id || "") === id);
+  // 그 사람이 보이는 탭으로 바꾸고, 대기자 검색칸 필터가 가리고 있으면 지운다
+  const wantMode = row0?.blockChecked ? "block" : "wait";
+  let rerender = false;
+  if (GL.waitingViewMode !== wantMode) {
+    GL.waitingViewMode = wantMode;
+    rerender = true;
+  }
+  if (String(GL.waitSearchQuery || "").trim()) {
+    GL.waitSearchQuery = "";
+    const si = document.getElementById("waitSearchInput");
+    if (si) si.value = "";
+    rerender = true;
+  }
+  const opening = !GL.panelOpen || document.body.classList.contains("gl-dock-collapsed");
   if (!GL.panelOpen) setPanelOpen(true);
+  GL.expandDock?.(); // 폴더블·태블릿 아래 독이 접혀 있으면 펼친다 (ui-events.js)
+  if (rerender) renderWaiting(getCurrentTournamentWaiting());
   window.setTimeout(() => {
-    const row = GL.app?.querySelector(`.wait-panel-row[data-wid="${esc}"]`);
+    const row = findRow();
     if (!row) {
-      showToast("대기 목록에서 찾지 못했어요. (검색 필터나 BLOCK 탭을 확인해 주세요)");
+      showToast("대기 목록에서 찾지 못했어요.");
       return;
     }
     // 대기 목록 칸만 스크롤(scrollIntoView 는 바깥 화면까지 움직인다)
@@ -173,8 +195,8 @@ function goToWaiting(wid) {
       const c = sc.getBoundingClientRect();
       sc.scrollTop += r.top - c.top - (c.height - r.height) / 2;
     }
-    flash(`.wait-panel-row[data-wid="${esc}"]`);
-  }, GL.panelOpen ? 0 : 220);
+    flash(`.wait-panel-row[data-wid="${esc}"]`, { times: 4, relative: true });
+  }, opening ? 260 : 30);
 }
 
 /* ---------------- 입력 처리 (이벤트 위임 · 상단 막대가 다시 그려져도 동작) ---------------- */
