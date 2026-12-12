@@ -164,6 +164,12 @@ export function rebuildWaitingAfterSeatToWait(waitingArr, tournamentId, person, 
       tournamentId: tid,
       joinedAt,
       ...blockFields,
+      // Seat 에서 나와 대기로 가는 사람은 이미 근무를 시작한 사람 — "근무 전"(preShift)을 명시적으로 끈다.
+      // merge 쓰기라 안 쓰면, 앉아 있는 동안 숨어 있던 예전 출근 행(출근하기를 다시 누른 경우 등)의
+      // preShift:true 가 살아남아 더블클릭 비우기 후 대기가 아니라 근무 전으로 빠졌다(2026-12-12).
+      // 출석 복구처럼 근무 전이 맞는 호출은 extraFields 로 preShift:true 를 넘겨 아래 restExtra 가 덮는다.
+      preShift: false,
+      preShiftAt: null,
       ...restExtra,
       carryOverConfirmAt
     }

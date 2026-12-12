@@ -378,8 +378,10 @@ async function healMissingWaitingFromAttendance() {
         const joinMs = Number(person.joinedAt || 0) || now;
         // 방금 출근한 사람(출근 저장 → 대기 행 저장 사이)이면 근무 전으로 복구 — 대기에 먼저 끼지 않게
         const att = uid ? GL.attendanceByUid?.get?.(uid) : null;
-        const checkInMs = Number(att?.checkedInAt || att?.statusChangedAt || 0) || 0;
-        const freshCheckIn = !checkInMs || now - checkInMs < 10 * 60 * 1000;
+        // 출근 시각만 본다 — 예전엔 없으면 statusChangedAt(Seat 비우기·교대로 방금 바뀜)을 써서
+        // 오래 일한 사람도 "방금 출근"으로 보고 근무 전으로 복구했다.
+        const checkInMs = Number(att?.checkedInAt || 0) || 0;
+        const freshCheckIn = checkInMs > 0 && now - checkInMs < 10 * 60 * 1000;
         waitingArr = rebuildWaitingAfterSeatToWait(waitingArr, GL.tournamentId, person, joinMs, {
           source: "attendance_restore",
           ...(freshCheckIn ? { preShift: true, preShiftAt: now } : {}),

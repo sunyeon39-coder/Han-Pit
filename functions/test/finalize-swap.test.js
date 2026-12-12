@@ -194,3 +194,25 @@ test("스케줄러가 돌 때마다 서버 생존 신호를 남긴다", async ()
   const hb = db.get("layout_shared/serverHeartbeat");
   assert.ok(hb && hb.finalizeSwapsAt >= before);
 });
+
+test("교대로 나가는 사람에게 숨어 있던 '근무 전' 출근 행이 있어도 대기로 간다 (preShift 끔)", async () => {
+  reset();
+  seat("S1", "A", incoming("B", 11));
+  // A 가 앉아 있는 동안 출근하기를 다시 눌러 생긴, 화면에선 숨어 있던 근무 전 행
+  db.seed(`tournaments/${TID}/global_waiting/w_u_A`, {uid: "u_A", name: "A", source: "checkin", preShift: true, preShiftAt: 1});
+  await run();
+  const w = db.get(`tournaments/${TID}/global_waiting/w_u_A`);
+  assert.equal(w.preShift, false);
+  assert.equal(w.preShiftAt, null);
+  assert.equal(w.source, "seat_swap_finalized");
+});
+
+test("밀어내기 체인 끝 사람도 근무 전 표시가 남지 않는다", async () => {
+  reset();
+  const inc = incoming("B", 11);
+  seat("S1", "A", {...inc, ...chainPlan(inc, ["S2"])});
+  seat("S2", "C");
+  db.seed(`tournaments/${TID}/global_waiting/w_u_C`, {uid: "u_C", name: "C", source: "checkin", preShift: true});
+  await run();
+  assert.equal(db.get(`tournaments/${TID}/global_waiting/w_u_C`).preShift, false);
+});

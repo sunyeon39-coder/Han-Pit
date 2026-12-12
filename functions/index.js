@@ -776,7 +776,10 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
             joinedAt: now,
             createdAt: now,
             carryOverConfirmAt: null,
-            source: "rotation_chain_rest"
+            source: "rotation_chain_rest",
+            // Seat 에서 나온 사람은 근무 중 — 숨어 있던 예전 출근 행의 "근무 전" 표시가 merge 로 살아남지 않게
+            preShift: false,
+            preShiftAt: null
           },
           {merge: true}
         );
@@ -828,7 +831,10 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
             // 클라이언트 rebuildWaitingAfterSeatToWait 와 같이 항상 비운다 — merge 쓰기라 예전 예약
             // 취소 때 실린 값이 남아 다음 배치의 incomingAt/notifyAt 으로 잘못 이어붙었다.
             carryOverConfirmAt: null,
-            source: "seat_swap_finalized"
+            source: "seat_swap_finalized",
+            // Seat 에서 나온 사람은 근무 중 — 숨어 있던 예전 출근 행의 "근무 전" 표시가 merge 로 살아남지 않게
+            preShift: false,
+            preShiftAt: null
           },
           {merge: true}
         );

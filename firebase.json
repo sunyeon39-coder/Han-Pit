@@ -86,6 +86,7 @@
     ],
     "predeploy": [
       "node scripts/verify-js.mjs",
+      "node --import ./tests/register-cdn-stub.mjs --test \"tests/*.test.mjs\"",
       "node scripts/bump-app-version.mjs"
     ],
     "ignore": [
@@ -98,7 +99,8 @@
       ".env",
       ".env.*",
       "*.pem",
-      "package-lock.json"
+      "package-lock.json",
+      "tests/**"
     ]
   }
 }
