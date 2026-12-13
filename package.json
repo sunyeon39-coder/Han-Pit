@@ -8,7 +8,10 @@
     "deploy:hosting": "firebase deploy --only hosting",
     "deploy:functions": "firebase deploy --only functions",
     "deploy:rules": "firebase deploy --only firestore:rules",
-    "build": "node scripts/build-dist.mjs"
+    "build": "node scripts/build-dist.mjs",
+    "emu": "PATH=/opt/homebrew/opt/openjdk/bin:$PATH firebase emulators:start --project demo-hanpit --only auth,firestore,functions",
+    "emu:seed": "node scripts/emulator/seed.mjs",
+    "emu:serve": "npm run build && node scripts/emulator/serve.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.12",

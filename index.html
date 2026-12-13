@@ -266,7 +266,7 @@
 </script>
   <!-- /han-pit-inline-update -->
   <!-- han-pit-critical-shell -->
-  <style id="han-pit-critical-shell">html{color-scheme:dark;background:#060c17}body{margin:0;min-height:100%;background:#060c17;color:#eef2ff}.page-boot-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:100dvh;min-height:100vh;padding:24px;background:#060c17}.page-boot-spinner{width:32px;height:32px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:rgba(77,163,255,.9);animation:han-pit-boot-spin .75s linear infinite}@keyframes han-pit-boot-spin{to{transform:rotate(360deg)}}.page-boot-text{margin:0;font-size:14px;color:rgba(255,255,255,.62)}.layout-canvas-viewport,.canvas.pc-canvas{background:#0a1022}</style>
+  <style id="han-pit-critical-shell">html{color-scheme:dark;background:#060c17}body{margin:0;min-height:100%;background:#060c17;color:#eef2ff}.page-boot-loading{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:60vh;padding:24px;background:#060c17}.page-boot-loading--fullscreen{min-height:100vh}.page-boot-spinner{width:32px;height:32px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:rgba(77,163,255,.9);animation:han-pit-boot-spin .75s linear infinite}@keyframes han-pit-boot-spin{to{transform:rotate(360deg)}}.page-boot-text{margin:0;font-size:14px;color:rgba(255,255,255,.62)}.layout-canvas-viewport,.canvas.pc-canvas{background:#0a1022}</style>
   <!-- /han-pit-critical-shell -->
   <!-- han-pit-asset-fix -->
   <script id="han-pit-asset-fix">
@@ -366,16 +366,60 @@
       <button id="workerCodeBtn" class="manage-btn hidden" type="button">근무자 코드</button>
       <button id="seatMapBtn" class="manage-btn" type="button">전체 배치도</button>
     </div>
+    <script>try{window.hanpitMountLangSwitcher&&window.hanpitMountLangSwitcher();}catch(e){}</script>
+    <script>
+  // 첫 화면 그리기 전에 알림 버튼 자리를 정한다 — JS 가 나중에 보여 주면 상단 버튼·목록이 밀린다
+  // (실제 상태·문구는 로그인 확인 뒤 syncPushOfferButton 이 맞춘다)
+  (function(){try{var b=document.getElementById("enablePushBtn");if(b&&localStorage.getItem("hanpit_auth_launch_hint_v1")&&window.isSecureContext&&"serviceWorker" in navigator)b.classList.remove("hidden");}catch(e){}})();
+  // 이 기기에서 이 대회 운영 권한이 확인된 적 있으면 관리 버튼도 첫 화면부터 (index-ops-chrome.js 가 저장)
+  (function(){try{
+    var tid=new URLSearchParams(location.search).get("tournamentId")||sessionStorage.getItem("tournamentId")||"";
+    if(!tid||!localStorage.getItem("hanpit_auth_launch_hint_v1")||localStorage.getItem("hanpit_index_ops_hint_v1_"+tid)!=="1")return;
+    ["eventAdminBtn","attendanceLogBtn","payrollTableBtn","workerCodeBtn"].forEach(function(id){var e=document.getElementById(id);if(e)e.classList.remove("hidden");});
+    document.documentElement.dataset.hanpitOpsHint="1";
+  }catch(e){}})();
+  // 로그인했던 기기인데 운영 권한 힌트가 없으면(근무자) "내 근무 상태" 칸 자리를 미리 잡아 둔다 (index.css)
+  (function(){try{
+    if(localStorage.getItem("hanpit_auth_launch_hint_v1")&&document.documentElement.dataset.hanpitOpsHint!=="1")document.documentElement.dataset.hanpitWorkerHint="1";
+  }catch(e){}})();
+  </script>
   </header>
 
   <main class="index-page">
   <section id="dealerOpsMount" class="dealer-ops-mount"></section>
+  <script>
+  // 운영 권한 힌트가 있으면 접힌 "딜러 운영 현황" 머리를 첫 화면부터 (dealer-attendance-render.js 의 접힌 모양과 동일 — 곧 JS 가 덮어씀)
+  (function(){try{
+    if(document.documentElement.dataset.hanpitOpsHint!=="1")return;
+    var m=document.getElementById("dealerOpsMount");
+    if(m&&!m.childElementCount)m.innerHTML='<section class="dealer-admin-card"><div class="dealer-ops-head"><div><div class="dealer-ops-title">딜러 운영 현황</div></div><button class="dealer-toggle-btn" data-dealer-toggle>▲</button></div></section>';
+  }catch(e){}})();
+  </script>
   <div id="topicBar" class="gl-topic-bar" hidden aria-hidden="true">
     <span class="gl-topic-bar__badge">TOPIC</span>
     <div class="gl-topic-bar__track">
       <span id="topicBarText" class="gl-topic-bar__text"></span>
     </div>
   </div>
+  <script>
+  // 첫 화면 그리기 전에 마지막으로 본 TOPIC 을 띄운다 (shared/topic-cache.js 와 같은 저장값).
+  // JS 가 나중에 띄우면 아래 내용이 TOPIC 높이만큼 밀린다. 최신값은 대회 문서가 오면 JS 가 맞춘다.
+  (function(){try{
+    var tid=new URLSearchParams(location.search).get("tournamentId")||sessionStorage.getItem("tournamentId")||"";
+    if(!tid)return;
+    var o=JSON.parse(localStorage.getItem("hanpit_topic_v1_"+tid)||"null");
+    var src=o&&String(o.topicText||"").trim();
+    if(!src)return;
+    var i=o.topicI18n,lang=window.HANPIT_LANG||"ko";
+    var text=(i&&String(i.src||"").trim()===src&&String(i[lang]||"").trim())||src;
+    var bar=document.getElementById("topicBar"),tx=document.getElementById("topicBarText");
+    if(!bar||!tx)return;
+    tx.textContent=text;
+    tx.style.animationDuration=Math.min(60,Math.max(14,text.length*0.32))+"s";
+    bar.hidden=false;
+    document.body.classList.add("has-topic-bar");
+  }catch(e){}})();
+  </script>
   <button id="topicGlobalLayoutBtn" class="topic-global-layout-btn" type="button">통합 배치도</button>
   <div id="indexRoot" class="index-root">
     <div class="page-boot-loading" role="status" aria-live="polite">

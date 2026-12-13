@@ -254,7 +254,7 @@
 </script>
   <!-- /han-pit-inline-update -->
   <!-- han-pit-critical-shell -->
-  <style id="han-pit-critical-shell">html{color-scheme:dark;background:#060c17}body{margin:0;min-height:100%;background:#060c17;color:#eef2ff}.page-boot-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:100dvh;min-height:100vh;padding:24px;background:#060c17}.page-boot-spinner{width:32px;height:32px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:rgba(77,163,255,.9);animation:han-pit-boot-spin .75s linear infinite}@keyframes han-pit-boot-spin{to{transform:rotate(360deg)}}.page-boot-text{margin:0;font-size:14px;color:rgba(255,255,255,.62)}.layout-canvas-viewport,.canvas.pc-canvas{background:#0a1022}</style>
+  <style id="han-pit-critical-shell">html{color-scheme:dark;background:#060c17}body{margin:0;min-height:100%;background:#060c17;color:#eef2ff}.page-boot-loading{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:60vh;padding:24px;background:#060c17}.page-boot-loading--fullscreen{min-height:100vh}.page-boot-spinner{width:32px;height:32px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:rgba(77,163,255,.9);animation:han-pit-boot-spin .75s linear infinite}@keyframes han-pit-boot-spin{to{transform:rotate(360deg)}}.page-boot-text{margin:0;font-size:14px;color:rgba(255,255,255,.62)}.layout-canvas-viewport,.canvas.pc-canvas{background:#0a1022}</style>
   <!-- /han-pit-critical-shell -->
   <!-- han-pit-asset-fix -->
   <script id="han-pit-asset-fix">
@@ -349,6 +349,12 @@
       <button id="adminBtn" class="top-btn admin hidden" type="button">Access Manage</button>
       <button id="logoutBtn" class="top-btn logout" type="button">Logout</button>
     </div>
+    <script>try{window.hanpitMountLangSwitcher&&window.hanpitMountLangSwitcher();}catch(e){}</script>
+    <script>
+  // 첫 화면 그리기 전에 알림 버튼 자리를 정한다 — JS 가 나중에 보여 주면 상단 버튼·목록이 밀린다
+  // (실제 상태·문구는 로그인 확인 뒤 syncPushOfferButton 이 맞춘다)
+  (function(){try{var b=document.getElementById("hubEnablePushBtn");if(b&&localStorage.getItem("hanpit_auth_launch_hint_v1")&&window.isSecureContext&&"serviceWorker" in navigator)b.classList.remove("hidden");}catch(e){}})();
+  </script>
   </header>
 
   <main class="hub-main">

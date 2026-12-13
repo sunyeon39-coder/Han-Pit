@@ -143,6 +143,8 @@ a.app-mark {
 }
 
 .page-boot-loading {
+  /* 상단 막대 아래 칸에 들어가므로 화면 높이를 넘지 않게 — 넘으면 잠깐 스크롤바가 생겼다 사라지며 화면이 옆으로 밀린다 */
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -153,11 +155,14 @@ a.app-mark {
   background: #090a0d;
 }
 
-.page-boot-loading--fullscreen,
+.page-boot-loading--fullscreen {
+  min-height: min(100dvh, 100vh);
+}
+
 #indexRoot > .page-boot-loading,
 #app > .page-boot-loading,
 .event-list > .page-boot-loading {
-  min-height: min(100dvh, 100vh);
+  min-height: 60vh;
 }
 
 .page-boot-spinner {

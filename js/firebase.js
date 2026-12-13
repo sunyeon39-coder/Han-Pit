@@ -1,17 +1,27 @@
 import { initializeApp, onLog } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getAuth, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {
   initializeFirestore,
   memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
-  persistentSingleTabManager
+  persistentSingleTabManager,
+  connectFirestoreEmulator
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import {
   getMessaging,
   isSupported
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging.js";
 import { installFirestoreFatalRecovery, shouldUseMemoryFirestoreCache } from "./shared/firestore-fatal-recovery.js";
+import {
+  isEmulatorMode,
+  EMULATOR_HOST,
+  EMULATOR_AUTH_PORT,
+  EMULATOR_FIRESTORE_PORT
+} from "./dev/emulator-mode.js";
+
+/** 이 Mac 의 로컬 테스트 환경(에뮬레이터)으로 연결할지 — 실제 사이트에서는 항상 false */
+export const USING_EMULATOR = isEmulatorMode();
 
 const firebaseConfig = {
   apiKey: "AIzaSyD6KXHIf1aaSDjbhHo8VtzbeMcaDIMP4SA",
@@ -19,7 +29,8 @@ const firebaseConfig = {
   // 저장소 분리 때문에 계정을 골라도 로그인이 안 붙는 경우가 많았다.
   // Google OAuth 클라이언트 승인 리디렉션 URI: https://hanagency-c2c0e.web.app/__/auth/handler
   authDomain: "hanagency-c2c0e.web.app",
-  projectId: "hanagency-c2c0e",
+  // 로컬 테스트 환경은 실제 서버와 절대 섞이지 않게 가짜(demo-) 프로젝트로 연결
+  projectId: USING_EMULATOR ? "demo-hanpit" : "hanagency-c2c0e",
   storageBucket: "hanagency-c2c0e.firebasestorage.app",
   messagingSenderId: "238155510408",
   appId: "1:238155510408:web:fbb571710c94d3fbb0e53d",
@@ -92,6 +103,7 @@ if (isSafariLikeFirestoreClient()) {
 }
 
 export const db = initializeFirestore(app, firestoreSettings);
+if (USING_EMULATOR) connectFirestoreEmulator(db, EMULATOR_HOST, EMULATOR_FIRESTORE_PORT);
 installFirestoreFatalRecovery(onLog);
 
 // 뒤로가기 캐시(bfcache)로 되살아난 페이지는 위 forceOwnership 으로 캐시 소유권을 이미 넘겨준 상태 —
@@ -104,8 +116,13 @@ if (isStandalonePwa() && isSafariLikeBrowser()) {
 
 export { app };
 export const auth = getAuth(app);
+if (USING_EMULATOR) {
+  connectAuthEmulator(auth, `http://${EMULATOR_HOST}:${EMULATOR_AUTH_PORT}`, { disableWarnings: true });
+  void import("./dev/emulator-login.js").then((m) => m.runEmulatorLoginFromUrl(auth));
+}
 
 export async function getMessagingSafe() {
+  if (USING_EMULATOR) return null; // 로컬 테스트 환경에서는 실제 푸시 서버에 등록하지 않는다
   try {
     const supported = await isSupported();
     if (!supported) return null;

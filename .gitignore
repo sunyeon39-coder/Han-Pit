@@ -13,3 +13,6 @@ functions/node_modules/
 # Hosting 빌드 결과 (scripts/build-dist.mjs)
 dist/
 node_modules/
+
+# 로컬 에뮬레이터 로그
+*-debug.log

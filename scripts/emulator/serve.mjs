@@ -1,0 +1,41 @@
+#!/usr/bin/env node
+/**
+ * 로컬 테스트용 웹 서버 — dist/(배포와 같은 빌드 결과)를 http://localhost:5050 으로 연다.
+ * 첫 주소: http://localhost:5050/login.html?emu=1  (emu=1 이 있어야 에뮬레이터로 연결)
+ */
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const dist = join(fileURLToPath(new URL("../../dist", import.meta.url)));
+const PORT = Number(process.env.PORT || 5050);
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".map": "application/json",
+  ".webmanifest": "application/manifest+json"
+};
+
+http
+  .createServer(async (req, res) => {
+    try {
+      let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
+      if (p === "/") p = "/login.html";
+      const file = normalize(join(dist, p));
+      if (!file.startsWith(dist)) throw new Error("bad path");
+      const body = await readFile(file);
+      res.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+      res.end(body);
+    } catch {
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+      res.end("not found");
+    }
+  })
+  .listen(PORT, "127.0.0.1", () => {
+    console.log(`로컬 테스트 서버: http://localhost:${PORT}/login.html?emu=1`);
+  });

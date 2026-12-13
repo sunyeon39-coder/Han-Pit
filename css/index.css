@@ -1233,6 +1233,12 @@ body {
   margin-bottom:14px;
 }
 
+/* 근무자 기기: "내 근무 상태" 카드가 로그인 확인 뒤 들어오며 아래 내용을 미는 것 방지 —
+   index.html 인라인 스크립트가 html[data-hanpit-worker-hint] 를 붙이면 빈 칸일 때 자리를 미리 잡는다 */
+html[data-hanpit-worker-hint="1"] .dealer-ops-mount:empty{
+  min-height:108px;
+}
+
 .dealer-self-card,
 .dealer-admin-card{
   border-radius:18px;

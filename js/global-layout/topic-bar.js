@@ -29,6 +29,8 @@ export function renderGlobalLayoutTopicBar() {
   const text = topicTextForLang(GL.topicText, GL.topicI18n);
   document.body.classList.toggle("has-topic-bar", !!text);
   if (GL.topicBar) GL.topicBar.hidden = !text;
+  // 첫 화면 전 HTML 인라인 스크립트가 이미 같은 글을 띄웠으면 그대로 둔다 (마키 처음부터 다시 흐르는 것 방지)
+  if (lastRenderedTopicText === null && GL.topicBarText && GL.topicBarText.textContent === text) lastRenderedTopicText = text;
   if (text === lastRenderedTopicText) return;
   lastRenderedTopicText = text;
   if (GL.topicBarText) {

@@ -21,6 +21,8 @@ let lastRenderedTopicText = null;
 export function renderIndexTopicBar() {
   const text = topicTextForLang(IX.currentTournament?.topicText, IX.currentTournament?.topicI18n);
   if (IX.topicBar) IX.topicBar.hidden = !text;
+  // 첫 화면 전 HTML 인라인 스크립트가 이미 같은 글을 띄웠으면 그대로 둔다 (마키 처음부터 다시 흐르는 것 방지)
+  if (lastRenderedTopicText === null && IX.topicBarText && IX.topicBarText.textContent === text) lastRenderedTopicText = text;
   if (text === lastRenderedTopicText) return;
   lastRenderedTopicText = text;
   if (IX.topicBarText) {

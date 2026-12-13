@@ -72,6 +72,8 @@
       document.body.appendChild(sel);
     }
   }
+  // HTML 이 상단 막대 바로 뒤에서 불러 첫 화면부터 자리를 잡게 한다 (DOMContentLoaded 까지 기다리면 버튼들이 밀림)
+  window.hanpitMountLangSwitcher = mountSwitcher;
   var css =
     ".hanpit-lang{height:34px;padding:0 26px 0 10px;border:1px solid rgba(255,255,255,.16);border-radius:10px;" +
     "background:rgba(255,255,255,.06) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23aab4c8'/%3E%3C/svg%3E\") no-repeat right 9px center;" +

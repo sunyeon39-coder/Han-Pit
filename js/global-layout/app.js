@@ -201,6 +201,18 @@ export function startGlobalLayoutApp() {
   // index.html 등 다른 페이지로 이동했다 되돌아와도(뒤로가기 포함) 되돌리기 기록이
   // 남아있도록 sessionStorage 에 저장된 undo/redo 스택을 복원한다.
   restoreGlobalUndoStackFromSession();
+  // TV 화면이 첫 그리기부터 TOPIC·좌석·대기를 같이 그리도록, TV 를 열기 전에 마지막 값들을 채워 둔다
+  // (나중에 채우면 TOPIC·칸 너비가 바뀌며 화면이 움직인다). 이후 realtime 이 최신값으로 교체.
+  seedGlobalLayoutTopicBarFromCache();
+  const bootCache = readGlobalSeatsBootCache(GL.tournamentId);
+  // 좌표 없는 캐시(예전 index 화면이 저장한 것)로 그리면 좌석이 왼쪽 위 한 줄로 보였다가 제자리로 튄다 —
+  // 모든 좌석에 x·y 가 있을 때만 쓴다
+  const cachedSeats = bootCache?.every((s) => Number.isFinite(Number(s?.x)) && Number.isFinite(Number(s?.y)) && s?.x !== "" && s?.y !== "" && s?.x != null && s?.y != null)
+    ? bootCache
+    : null;
+  if (cachedSeats?.length) GL.globalSeats = cachedSeats;
+  const cachedWaiting = readIndexGlobalWaitingCache(GL.tournamentId);
+  if (cachedWaiting?.length) GL.globalWaiting = cachedWaiting;
   // 휴대폰이거나 관리자로 확인된 적 없는 기기(근무자)는 권한 확인을 기다리지 않고 바로 TV —
   // 새로고침 때 이전 화면이 잠깐 보였다가 TV 로 바뀌지 않게. PC 관리자로 확인되면 syncMobileTvEntry 가 닫는다.
   if (layoutIsMobile() || !readGlobalLayoutOpsHint()) openTvModeAtBoot();
@@ -211,26 +223,11 @@ export function startGlobalLayoutApp() {
     document.body.classList.remove("gl-view-only");
     setPanelOpen(!layoutIsMobile());
   }
-  const bootCache = readGlobalSeatsBootCache(GL.tournamentId);
-  // 좌표 없는 캐시(예전 index 화면이 저장한 것)로 그리면 좌석이 왼쪽 위 한 줄로 보였다가 제자리로 튄다 —
-  // 모든 좌석에 x·y 가 있을 때만 즉시 그린다
-  const cachedSeats = bootCache?.every((s) => Number.isFinite(Number(s?.x)) && Number.isFinite(Number(s?.y)) && s?.x !== "" && s?.y !== "" && s?.x != null && s?.y != null)
-    ? bootCache
-    : null;
-  if (cachedSeats?.length) {
-    GL.globalSeats = cachedSeats;
-    renderSeats(cachedSeats);
-  } else {
-    renderSeats([]);
-  }
-  const cachedWaiting = readIndexGlobalWaitingCache(GL.tournamentId);
-  if (cachedWaiting?.length) {
-    GL.globalWaiting = cachedWaiting;
-  }
+  if (cachedSeats?.length) renderSeats(cachedSeats);
+  else renderSeats([]);
   initGlobalLayoutZoomBarDom();
   wireGlobalLayoutZoomBarOnce();
   initGlobalLayoutTopicBarDom();
-  seedGlobalLayoutTopicBarFromCache();
   bindGlobalLayoutPushUiOnce();
   bindGlobalLayoutEventHandlers();
   maybeOpenTvModeFromUrl();

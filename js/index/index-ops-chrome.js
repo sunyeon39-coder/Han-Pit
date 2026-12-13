@@ -1,4 +1,18 @@
 import { IX, refreshIndexDomRefs } from "./state.js";
+import { getTournamentId } from "./core-utils.js";
+
+/** index.html 인라인 스크립트가 첫 화면 전에 읽는 값 — 이 기기에서 이 대회 운영 권한이 확인된 적 있음 */
+const OPS_HINT_PREFIX = "hanpit_index_ops_hint_v1_";
+function writeIndexOpsHint(on) {
+  const tid = getTournamentId();
+  if (!tid) return;
+  try {
+    if (on) localStorage.setItem(OPS_HINT_PREFIX + tid, "1");
+    else localStorage.removeItem(OPS_HINT_PREFIX + tid);
+  } catch {
+    /* ignore */
+  }
+}
 import { wireWorkerCodeButtonOnce } from "./worker-code-manager.js";
 import { wireDeletedCardHistoryRestoreOnce } from "./deleted-card-history-restore.js";
 
@@ -14,6 +28,7 @@ export function isIndexOpsChromeVerified() {
 }
 
 export function resetIndexOpsChromeState() {
+  writeIndexOpsHint(false);
   indexOpsVerified = false;
   indexHadOps = false;
 }
@@ -38,6 +53,7 @@ export function syncIndexOpsToolbar(canOps) {
   indexHadOps = canOps === true;
 
   if (canOps) {
+    if (!indexOpsVerified) writeIndexOpsHint(true);
     indexOpsVerified = true;
     IX.seatMapOpenEditorBtn?.classList.remove("hidden");
     IX.eventAdminBtn?.classList.remove("hidden");
