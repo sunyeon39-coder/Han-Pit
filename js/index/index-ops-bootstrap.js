@@ -36,6 +36,10 @@ function globalSeatsRowsFromSnapshot(snap) {
   for (const d of snap?.docs || []) {
     const data = d.data() || {};
     rows.push({
+      // 통합배치도가 이 캐시로 첫 화면을 그리므로 좌표(x·y)·순서 등 원본 필드를 모두 남긴다
+      // (빠지면 좌석이 왼쪽 위에 한 줄로 그려졌다가 제자리로 튐)
+      ...data,
+      __firestoreDocId: d.id,
       seatId: String(data.seatId || d.id || "").trim(),
       person: String(data.person || "").trim(),
       personUid: String(data.personUid || "").trim(),

@@ -440,9 +440,9 @@ export function renderSeats(seats = []) {
       <div class="layout-canvas-viewport" title="${escapeHtml(canvasViewportHint())}">
         <div class="canvas pc-canvas">
           <div class="canvas-inner">
-            <div class="empty-panel" style="position:absolute;left:24px;top:24px;width:260px;">
+            ${GL.globalSeatsSnapshotSeen ? `<div class="empty-panel" style="position:absolute;left:24px;top:24px;width:260px;">
               아직 생성된 전역 좌석이 없습니다.
-            </div>
+            </div>` : ""}
           </div>
         </div>
       </div>

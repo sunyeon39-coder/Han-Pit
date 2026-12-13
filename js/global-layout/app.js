@@ -211,7 +211,12 @@ export function startGlobalLayoutApp() {
     document.body.classList.remove("gl-view-only");
     setPanelOpen(!layoutIsMobile());
   }
-  const cachedSeats = readGlobalSeatsBootCache(GL.tournamentId);
+  const bootCache = readGlobalSeatsBootCache(GL.tournamentId);
+  // 좌표 없는 캐시(예전 index 화면이 저장한 것)로 그리면 좌석이 왼쪽 위 한 줄로 보였다가 제자리로 튄다 —
+  // 모든 좌석에 x·y 가 있을 때만 즉시 그린다
+  const cachedSeats = bootCache?.every((s) => Number.isFinite(Number(s?.x)) && Number.isFinite(Number(s?.y)) && s?.x !== "" && s?.y !== "" && s?.x != null && s?.y != null)
+    ? bootCache
+    : null;
   if (cachedSeats?.length) {
     GL.globalSeats = cachedSeats;
     renderSeats(cachedSeats);

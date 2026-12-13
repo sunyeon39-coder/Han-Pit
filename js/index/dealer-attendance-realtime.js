@@ -259,6 +259,9 @@ export function applyIndexGlobalSeatsSnapshot(snap) {
     snap.docs.forEach((d) => {
       const data = d.data() || {};
       cacheRows.push({
+        // 통합배치도 첫 화면용 — 좌표(x·y)·순서 등 원본 필드 유지 (index-ops-bootstrap.js 와 동일)
+        ...data,
+        __firestoreDocId: d.id,
         seatId: String(data.seatId || d.id || "").trim(),
         person: String(data.person || "").trim(),
         personUid: String(data.personUid || "").trim(),

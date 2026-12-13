@@ -706,6 +706,7 @@ function applyGlobalSeatsFromSnapshot(snap, prevSeatsRef = { value: [] }) {
   const prevCount = prevSeatsRef.value?.length || 0;
 
   GL.globalSeats = mergedSeats;
+  GL.globalSeatsSnapshotSeen = true;
   const purgedSeatedWaiting = purgeSeatedPeopleFromGlobalWaitingLocal();
   bumpGlobalLayoutDataRevision();
   prevSeatsRef.value = mergedSeats;
