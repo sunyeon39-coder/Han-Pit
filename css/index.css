@@ -50,9 +50,9 @@ body {
   padding: var(--topbar-pad-y) var(--topbar-pad-x);
   border-bottom: 1px solid var(--border-app, rgba(255, 255, 255, 0.09));
   background: var(--chrome-bg, rgba(11, 15, 26, 0.94));
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   box-shadow: var(--shadow-chrome, 0 1px 0 rgba(255, 255, 255, 0.045));
+  /* 성능: 배경이 거의 불투명해 블러가 안 보여 제거 (모바일 스크롤·확대 버벅임 원인). 겹침 순서는 그대로 유지 */
+  isolation: isolate;
 }
 
 .topbar-left,

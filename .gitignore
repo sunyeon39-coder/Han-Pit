@@ -9,3 +9,7 @@ firebase-debug.*.log
 
 # Cloud Functions — never commit dependencies
 functions/node_modules/
+
+# Hosting 빌드 결과 (scripts/build-dist.mjs)
+dist/
+node_modules/

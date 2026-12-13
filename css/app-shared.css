@@ -2,7 +2,7 @@
  * Han Pit — 공통 디자인 토큰 (hub / index / layout / global-layout)
  * 페이지 CSS보다 먼저 로드하거나 layout.css에서 @import
  */
-@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css");
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css");
 @import "./app-premium.css";
 
 :root {

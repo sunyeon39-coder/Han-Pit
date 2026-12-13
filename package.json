@@ -7,6 +7,11 @@
     "verify": "node scripts/verify-js.mjs",
     "deploy:hosting": "firebase deploy --only hosting",
     "deploy:functions": "firebase deploy --only functions",
-    "deploy:rules": "firebase deploy --only firestore:rules"
+    "deploy:rules": "firebase deploy --only firestore:rules",
+    "build": "node scripts/build-dist.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12",
+    "firebase": "^11.10.0"
   }
 }

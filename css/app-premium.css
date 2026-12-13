@@ -8,9 +8,9 @@
 .hub-top {
   border-bottom-color: rgba(255, 255, 255, 0.08);
   background: linear-gradient(180deg, rgba(18, 21, 27, 0.94) 0%, rgba(9, 10, 13, 0.9) 100%);
-  backdrop-filter: blur(20px) saturate(1.2);
-  -webkit-backdrop-filter: blur(20px) saturate(1.2);
   box-shadow: var(--shadow-chrome);
+  /* 성능: 배경이 거의 불투명해 블러가 안 보여 제거 (모바일 스크롤·확대 버벅임 원인). 겹침 순서는 그대로 유지 */
+  isolation: isolate;
 }
 
 .app-mark-img {
@@ -177,10 +177,10 @@ button:disabled,
 
 .pc-panel {
   background: linear-gradient(180deg, rgba(12, 16, 32, 0.97), rgba(7, 10, 20, 0.99));
-  backdrop-filter: blur(22px) saturate(1.15);
-  -webkit-backdrop-filter: blur(22px) saturate(1.15);
   border-left-color: rgba(255, 255, 255, 0.08);
   box-shadow: -28px 0 56px rgba(0, 0, 0, 0.38);
+  /* 성능: 배경이 거의 불투명해 블러가 안 보여 제거 (모바일 스크롤·확대 버벅임 원인). 겹침 순서는 그대로 유지 */
+  isolation: isolate;
 }
 
 .pc-panel .global-meta {
@@ -206,8 +206,8 @@ button:disabled,
   box-shadow:
     var(--shadow-inset-soft),
     0 10px 24px rgba(0, 0, 0, 0.22);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  /* 성능: 배경이 거의 불투명해 블러가 안 보여 제거 (모바일 스크롤·확대 버벅임 원인). 겹침 순서는 그대로 유지 */
+  isolation: isolate;
 }
 
 .seat-box.is-occupied {
@@ -314,10 +314,10 @@ button:disabled,
   margin: calc(var(--modal-pad) * -1) calc(var(--modal-pad) * -1) 16px;
   padding: var(--modal-pad) var(--modal-pad) 14px;
   background: rgba(10, 12, 17, 0.97);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
   z-index: 3;
   box-shadow: 0 12px 18px -12px rgba(0, 0, 0, 0.5);
+  /* 성능: 배경이 거의 불투명해 블러가 안 보여 제거 (모바일 스크롤·확대 버벅임 원인). 겹침 순서는 그대로 유지 */
+  isolation: isolate;
 }
 
 .attendance-log-head {
@@ -326,9 +326,9 @@ button:disabled,
   margin: calc(var(--modal-pad) * -1) calc(var(--modal-pad) * -1) 16px;
   padding: var(--modal-pad) var(--modal-pad) 14px;
   background: rgba(10, 12, 17, 0.97);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
   z-index: 3;
+  /* 성능: 배경이 거의 불투명해 블러가 안 보여 제거 (모바일 스크롤·확대 버벅임 원인). 겹침 순서는 그대로 유지 */
+  isolation: isolate;
 }
 
 /* ── Forms ── */

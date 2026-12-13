@@ -19,7 +19,7 @@
     ]
   },
   "hosting": {
-    "public": ".",
+    "public": "dist",
     "headers": [
       {
         "source": "**/*.html",
@@ -75,7 +75,16 @@
         ]
       },
       {
-        "source": "**/*.@(js|css)",
+        "source": "/assets/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      },
+      {
+        "source": "/@(js|css)/**",
         "headers": [
           {
             "key": "Cache-Control",
@@ -87,20 +96,12 @@
     "predeploy": [
       "node scripts/verify-js.mjs",
       "node --import ./tests/register-cdn-stub.mjs --test \"tests/*.test.mjs\"",
-      "node scripts/bump-app-version.mjs"
+      "node scripts/bump-app-version.mjs",
+      "node scripts/build-dist.mjs"
     ],
     "ignore": [
-      "firebase.json",
       "**/.*",
-      "**/node_modules/**",
-      "functions/**",
-      "scripts/**",
-      "tools/**",
-      ".env",
-      ".env.*",
-      "*.pem",
-      "package-lock.json",
-      "tests/**"
+      "**/*.map"
     ]
   }
 }

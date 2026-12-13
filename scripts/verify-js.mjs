@@ -19,7 +19,7 @@ function walk(dir, out) {
   for (const ent of entries) {
     const p = join(dir, ent.name);
     if (ent.isDirectory()) {
-      if (ent.name === "node_modules" || ent.name === ".git") continue;
+      if (ent.name === "node_modules" || ent.name === ".git" || ent.name === "dist") continue;
       if (ent.name.startsWith(".")) continue;
       walk(p, out);
     } else if (ent.isFile() && ent.name.endsWith(".js")) {

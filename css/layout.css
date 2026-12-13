@@ -34,9 +34,9 @@ input {
   align-items: center;
   border-bottom: 1px solid var(--border-app, rgba(255, 255, 255, 0.09));
   background: var(--chrome-bg, rgba(11, 15, 26, 0.94));
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   box-shadow: var(--shadow-chrome, 0 1px 0 rgba(255, 255, 255, 0.045));
+  /* 성능: 배경이 거의 불투명해 블러가 안 보여 제거 (모바일 스크롤·확대 버벅임 원인). 겹침 순서는 그대로 유지 */
+  isolation: isolate;
 }
 .top-left{ display:flex; align-items:center; gap:12px; }
 .top-right{
@@ -148,9 +148,9 @@ main{
   border-radius: var(--radius-control, 12px);
   background: rgba(10, 14, 24, 0.92);
   border: 1px solid var(--border-app, rgba(255, 255, 255, 0.09));
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   box-shadow: none;
+  /* 성능: 배경이 거의 불투명해 블러가 안 보여 제거 (모바일 스크롤·확대 버벅임 원인). 겹침 순서는 그대로 유지 */
+  isolation: isolate;
 }
 .layout-canvas-zoom-btn{
   min-width:36px;
@@ -1486,9 +1486,9 @@ input {
   padding: var(--topbar-pad-y) var(--topbar-pad-x);
   border-bottom: 1px solid var(--border-app, rgba(255, 255, 255, 0.09));
   background: var(--chrome-bg, rgba(11, 15, 26, 0.94));
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   box-shadow: var(--shadow-chrome, 0 1px 0 rgba(255, 255, 255, 0.045));
+  /* 성능: 배경이 거의 불투명해 블러가 안 보여 제거 (모바일 스크롤·확대 버벅임 원인). 겹침 순서는 그대로 유지 */
+  isolation: isolate;
 }
 
 .logo {
@@ -1717,8 +1717,9 @@ input:focus{
 .mobile-sheet{
   padding: 16px 16px 20px;
   background: rgba(8,14,28,.94);
-  backdrop-filter: blur(18px);
   border-top: 1px solid rgba(255,255,255,.1);
+  /* 성능: 배경이 거의 불투명해 블러가 안 보여 제거 (모바일 스크롤·확대 버벅임 원인). 겹침 순서는 그대로 유지 */
+  isolation: isolate;
 }
 
 .mobile-sheet::before{
