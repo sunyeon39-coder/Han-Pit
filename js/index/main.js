@@ -30,7 +30,8 @@ import {
 } from "../shared/tournament-event-instance.js";
 import { isTournamentActive } from "./time-utils.js";
 import { IX, refreshIndexDomRefs } from "./state.js";
-import { clearAuthLaunchHint, readAuthLaunchHint } from "../shared/auth-launch-hint.js";
+import { clearAuthLaunchHint } from "../shared/auth-launch-hint.js";
+import { readBootHintUser } from "../shared/boot-hint.js";
 
 import {
   loadEvents,
@@ -293,9 +294,10 @@ function tryEarlyIndexChromePaint() {
     refreshIndexDomRefs();
     const tid = getTournamentId();
     if (tid) seedIndexTopicBarFromCache();
-    const hintUid = readAuthLaunchHint();
+    const hint = readBootHintUser();
+    const hintUid = hint?.uid || "";
     if (hintUid) syncPushOfferButton(IX.enablePushBtn, hintUid);
-    const cached = hintUid ? readLoginProfileCache(hintUid) : null;
+    const cached = hint?.profile || null;
     if (cached && tid) {
       seedIndexTournamentMetaFromHubCache();
       if (canShowTournamentOpsUi(cached.email || "", cached, tid, indexTournamentMeta(), hintUid)) {

@@ -9,6 +9,7 @@ let pendingLight = false;
 let pendingAdminForm = false;
 
 const INDEX_REALTIME_UI_DEBOUNCE_MS = 64;
+let firstCardsPaintDone = false;
 
 function flushIndexCardsRender() {
   flushScheduled = false;
@@ -45,6 +46,12 @@ export function scheduleIndexCardsRender(opts = {}) {
   if (flushScheduled) return;
   flushScheduled = true;
   if (flushTimer) clearTimeout(flushTimer);
+  // 첫 그리기는 다음 프레임에 바로 — 묶기(64ms)는 실시간 연속 갱신에만 쓴다
+  if (!firstCardsPaintDone) {
+    firstCardsPaintDone = true;
+    requestAnimationFrame(flushIndexCardsRender);
+    return;
+  }
   flushTimer = window.setTimeout(() => {
     requestAnimationFrame(flushIndexCardsRender);
   }, INDEX_REALTIME_UI_DEBOUNCE_MS);

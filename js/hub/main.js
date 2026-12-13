@@ -83,7 +83,8 @@ import {
   wireGlobalSeatNotificationVisibilityResync
 } from "../shared/global-seat-notification-watch.js";
 import { bindAppBadgeClearOnForeground } from "../shared/app-badge-sync.js";
-import { setAuthLaunchHint, clearAuthLaunchHint, readAuthLaunchHint } from "../shared/auth-launch-hint.js";
+import { setAuthLaunchHint, clearAuthLaunchHint } from "../shared/auth-launch-hint.js";
+import { readBootHintUser } from "../shared/boot-hint.js";
 
 initHubRefs();
 ensureDocumentShellBackground();
@@ -94,10 +95,11 @@ markPageBootLoaded(hubRefs.eventListEl);
 // 풀리는 깜빡임을 막는다 (실제 계정이 다르면 onAuthStateChanged 가 다시 그리고, 로그아웃이면 login 으로)
 let hubBootProfileUid = "";
 {
-  const hintUid = readAuthLaunchHint();
+  const hint = readBootHintUser();
+  const hintUid = hint?.uid || "";
   // 알림 버튼도 로그인 확인 뒤 늦게 나타나 상단 버튼이 옆으로 밀렸다 — uid 만 있으면 바로 표시
   if (hintUid) syncPushOfferButton(hubRefs.hubEnablePushBtn, hintUid);
-  const bootProfile = hintUid ? readLoginProfileCache(hintUid) : null;
+  const bootProfile = hint?.profile || null;
   if (bootProfile && !hubState.currentUserProfile) {
     hubState.currentUserProfile = bootProfile;
     hubBootProfileUid = hintUid;
