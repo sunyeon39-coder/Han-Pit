@@ -269,8 +269,11 @@ function render() {
   // 근무자는 나가기(✕) 없음 — 근무자 화면은 TV 화면 하나
   root.classList.toggle("is-worker", !canManageGlobalLayoutOps());
   root.querySelector(".gl-tv__clock").textContent = clockText(now);
+  // 첫 데이터 전 — "교대 없음/대기자 없음/0 근무"가 잠깐 보였다 바뀌는 깜빡임 방지
+  const tvSeatsReady = GL.globalSeatsSnapshotSeen === true || seats.length > 0;
+  const tvWaitingReady = GL.globalWaitingSnapshotSeen === true || waiting.length > 0;
   renderTopic();
-  root.querySelector(".gl-tv__stats").innerHTML = `
+  root.querySelector(".gl-tv__stats").innerHTML = !tvSeatsReady ? "" : `
     <span><b>${occupied}</b> 근무</span>
     <span><b>${seats.filter((s) => isEmptyPerson(String(s?.person || "").trim()) && !blockedIds.has(String(s?.seatId || "").trim())).length}</b> 빈 Seat</span>
     <span><b>${waiting.length}</b> 대기</span>${myQueueChipHtml(waiting)}`;
@@ -290,7 +293,7 @@ function render() {
         </li>`
         )
         .join("")
-    : `<li class="gl-tv-empty">예정된 교대가 없습니다</li>`;
+    : tvSeatsReady ? `<li class="gl-tv-empty">예정된 교대가 없습니다</li>` : "";
 
   // 대기 시간은 관리자에게만 — 근무자 화면엔 순서와 이름만
   const showWaitTime = canManageGlobalLayoutOps();
@@ -305,7 +308,7 @@ function render() {
         </li>`
         )
         .join("")
-    : `<li class="gl-tv-empty">대기자가 없습니다</li>`;
+    : tvWaitingReady ? `<li class="gl-tv-empty">대기자가 없습니다</li>` : "";
 
   // 두 칸 너비를 개수에 맞게 나누고(많은 쪽을 넓게), 각 목록을 화면 안에 전부 들어가게 맞춘다
   const upFr = upcoming.length && waiting.length

@@ -73,6 +73,7 @@ import { resolveAttendanceWaitingJoinMs } from "../shared/attendance-operational
 import { mergeIncomingGlobalWaiting, replaceGlobalWaitingLocal } from "./waiting.js";
 import { dedupeGlobalWaitingRows } from "../shared/tournament-waiting-queue.js";
 import { renderGlobalLayoutTopicBar } from "./topic-bar.js";
+import { writeTopicCache } from "../shared/topic-cache.js";
 import { diffGlobalWaitingRows } from "./waiting-entry-refs.js";
 
 /**
@@ -1040,6 +1041,7 @@ export function bindRealtime() {
       if (next === GL.topicText && JSON.stringify(nextI18n) === JSON.stringify(GL.topicI18n || null)) return;
       GL.topicText = next;
       GL.topicI18n = nextI18n;
+      writeTopicCache(GL.tournamentId, next, nextI18n);
       renderGlobalLayoutTopicBar();
     },
     (err) => onRealtimeWatchError("topic watch error", err)
@@ -1105,6 +1107,7 @@ export function bindRealtime() {
       const nextFp = globalWaitingUiFingerprint(nextWaiting);
 
       GL.globalWaiting = nextWaiting;
+      GL.globalWaitingSnapshotSeen = true;
       const purgedSeatedWaiting = purgeSeatedPeopleFromGlobalWaitingLocal();
       rebuildGlobalLayoutAttendanceInactiveUids();
 

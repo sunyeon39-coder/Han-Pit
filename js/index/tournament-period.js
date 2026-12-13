@@ -13,6 +13,7 @@ import { escapeHtml } from "../shared/dom-utils.js";
 import { readIndexEventsPersistedCache } from "./index-events-session-cache.js";
 import { render } from "./event-cards-render.js";
 import { renderIndexTopicBar } from "./topic-bar.js";
+import { writeTopicCache } from "../shared/topic-cache.js";
 import {
   isFirestoreQuotaCoolingDown,
   noteFirestoreQuotaExceeded
@@ -111,6 +112,7 @@ function applyTournamentDoc(docSnap) {
     String(prev.startAt || "") !== String(next.startAt || "");
 
   IX.currentTournament = next;
+  writeTopicCache(next.id, next.topicText, next.topicI18n || null);
   renderIndexTopicBar();
   const code = String(next.requiredCode || "").trim();
   if (code && next.id) {

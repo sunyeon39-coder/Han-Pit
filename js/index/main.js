@@ -3,6 +3,7 @@ import { bindMyDealerCallWatch } from "../shared/dealer-call.js";
 import { auth, db } from "../firebase.js";
 
 import "./dealer-attendance-roster.js";
+import { seedIndexTopicBarFromCache } from "./topic-bar.js";
 import {
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
@@ -288,6 +289,7 @@ function tryEarlyIndexChromePaint() {
   refreshIndexDomRefs();
   if (getTournamentId()) {
     seedIndexTournamentMetaFromHubCache();
+    seedIndexTopicBarFromCache();
     seedIndexOpsFromSessionCache();
   }
   applyIndexBootProfile(user);
@@ -347,6 +349,7 @@ async function init() {
   }
 
   sessionStorage.setItem("tournamentId", bootTournamentId);
+  seedIndexTopicBarFromCache();
 
   const paintedFromSession = seedIndexEventsFromSessionCache();
   if (paintedFromSession) {

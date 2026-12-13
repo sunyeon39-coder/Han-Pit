@@ -672,7 +672,10 @@ export function renderWaiting(_waiting) {
       : isPreShiftView
         ? "근무 전 인원이 없습니다. 딜러가 출근하면 여기에 들어옵니다."
         : "현재 대기자가 없습니다.";
-  const listHtml = waitingRows || `<div class="empty-panel">${emptyMessage}</div>`;
+  // 첫 대기 데이터가 오기 전엔 "대기자가 없습니다"를 띄우지 않는다 (잠깐 보였다가 사라지는 깜빡임 방지)
+  const listHtml = waitingRows || (GL.globalWaitingSnapshotSeen || (GL.globalWaiting || []).length
+    ? `<div class="empty-panel">${emptyMessage}</div>`
+    : "");
   if (existingList && existingManual) {
     existingList.innerHTML = listHtml;
     const legend = waitCol.querySelector(".gl-operator-legend");
@@ -915,7 +918,7 @@ export function renderSeatPanel() {
     </div>`
       : "";
 
-  const listHtml = rows || `<div class="empty-panel">전역 좌석이 없습니다.</div>`;
+  const listHtml = rows || (GL.globalSeatsSnapshotSeen ? `<div class="empty-panel">전역 좌석이 없습니다.</div>` : "");
   if (existingList && existingPicker) {
     existingList.innerHTML = listHtml;
     const orderBtn = seatCol.querySelector("#sortSeatOrderBtn");

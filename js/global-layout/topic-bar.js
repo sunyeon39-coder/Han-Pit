@@ -3,6 +3,17 @@ import { doc, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase
 import { GL } from "./state.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { topicTextForLang } from "../shared/topic-i18n.js";
+import { readTopicCache, writeTopicCache } from "../shared/topic-cache.js";
+
+/** 대회 문서 도착 전 — 마지막으로 본 TOPIC 을 바로 띄운다 */
+export function seedGlobalLayoutTopicBarFromCache() {
+  if (GL.topicText) return;
+  const cached = readTopicCache(GL.tournamentId);
+  if (!cached?.topicText) return;
+  GL.topicText = cached.topicText;
+  GL.topicI18n = cached.topicI18n;
+  renderGlobalLayoutTopicBar();
+}
 
 export function initGlobalLayoutTopicBarDom() {
   GL.topicEditBtn?.addEventListener("click", () => void editGlobalLayoutTopic());

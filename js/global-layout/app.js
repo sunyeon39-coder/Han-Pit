@@ -82,7 +82,7 @@ import {
   initGlobalLayoutZoomBarDom,
   wireGlobalLayoutZoomBarOnce
 } from "./canvas-viewport.js";
-import { initGlobalLayoutTopicBarDom, renderGlobalLayoutTopicBar } from "./topic-bar.js";
+import { initGlobalLayoutTopicBarDom, renderGlobalLayoutTopicBar, seedGlobalLayoutTopicBarFromCache } from "./topic-bar.js";
 import { initSeatAlerts } from "../shared/seat-alert.js";
 import { bindAppBadgeClearOnForeground } from "../shared/app-badge-sync.js";
 import { normalizeAndPersistUserRole } from "../login/user-sync.js";
@@ -230,6 +230,7 @@ export function startGlobalLayoutApp() {
   initGlobalLayoutZoomBarDom();
   wireGlobalLayoutZoomBarOnce();
   initGlobalLayoutTopicBarDom();
+  seedGlobalLayoutTopicBarFromCache();
   bindGlobalLayoutPushUiOnce();
   bindGlobalLayoutEventHandlers();
   maybeOpenTvModeFromUrl();
@@ -438,8 +439,11 @@ export function startGlobalLayoutApp() {
         applyGlobalLayoutOpsPermissions(user, meta);
       }
     });
-    GL.topicText = String(GL.currentTournament?.topicText || "");
-    GL.topicI18n = GL.currentTournament?.topicI18n || null;
+    // 대회 문서에 topicText 가 실제로 있을 때만 덮어쓴다 — 없는 값으로 덮으면 캐시로 띄운 TOPIC 이 깜빡 사라짐
+    if (GL.currentTournament && "topicText" in GL.currentTournament) {
+      GL.topicText = String(GL.currentTournament.topicText || "");
+      GL.topicI18n = GL.currentTournament.topicI18n || null;
+    }
     renderGlobalLayoutTopicBar();
     syncGlobalLayoutMobileChrome();
     if (GL.urlEventId && GL.urlBoxId) {

@@ -1,5 +1,16 @@
 import { IX } from "./state.js";
 import { topicTextForLang } from "../shared/topic-i18n.js";
+import { readTopicCache } from "../shared/topic-cache.js";
+import { getTournamentId } from "./core-utils.js";
+
+/** 대회 문서 도착 전 — 마지막으로 본 TOPIC 을 바로 띄운다 */
+export function seedIndexTopicBarFromCache() {
+  if (IX.currentTournament && "topicText" in IX.currentTournament) return;
+  const cached = readTopicCache(getTournamentId());
+  if (!cached) return;
+  IX.currentTournament = { ...(IX.currentTournament || {}), ...cached };
+  renderIndexTopicBar();
+}
 
 // 텍스트가 실제로 안 바뀌었으면 DOM을 다시 안 건드린다 — 이 함수를 부르는 쪽(tournament
 // 문서 onSnapshot)은 공지 문구와 무관한 다른 필드가 바뀔 때도 매번 다시 호출하는데,
