@@ -19,6 +19,20 @@ export function resetIndexOpsChromeState() {
 }
 
 /** 운영 UI(통합배치도·카드관리 등) 툴바 표시 — 딜러 운영 패널과 동기화 */
+/**
+ * 인증 복원 전 — 캐시상 운영 권한이 있으면 관리 버튼을 미리 보여 준다(늦게 튀어나와 상단이 밀리는 것 방지).
+ * indexOpsVerified 는 건드리지 않아, 실제 확인 결과 권한이 없으면 syncIndexOpsToolbar(false) 가 다시 숨긴다.
+ * 버튼만 보일 뿐 실제 동작·데이터는 로그인 후 서버 권한(Firestore rules)으로 막힌다.
+ */
+export function previewIndexOpsToolbar() {
+  refreshIndexDomRefs();
+  IX.seatMapOpenEditorBtn?.classList.remove("hidden");
+  IX.eventAdminBtn?.classList.remove("hidden");
+  IX.attendanceLogBtn?.classList.remove("hidden");
+  IX.payrollTableBtn?.classList.remove("hidden");
+  document.getElementById("workerCodeBtn")?.classList.remove("hidden");
+}
+
 export function syncIndexOpsToolbar(canOps) {
   refreshIndexDomRefs();
   indexHadOps = canOps === true;

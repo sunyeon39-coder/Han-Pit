@@ -130,8 +130,22 @@ for (const out of Object.keys(cssResult.metafile.outputs)) {
 const FONT_ORIGINS = ["https://cdn.jsdelivr.net", "https://fonts.googleapis.com", "https://fonts.gstatic.com"];
 
 // 3. 클래식 스크립트(i18n.js 등)는 해시 이름으로 복사만
+// 번역 사전(i18n-dict.js)도 해시 이름으로 — i18n.js 가 불러오는 경로를 바꿔 1년 캐시
+const DICT_SRC = "js/shared/i18n-dict.js";
+const DICT_EXPR = '"./js/shared/i18n-dict.js" + (build ? "?v=" + encodeURIComponent(build) : "")';
+let dictAsset = "";
+if (existsSync(join(root, DICT_SRC))) {
+  const d = readFileSync(join(root, DICT_SRC));
+  dictAsset = `assets/i18n-dict-${createHash("sha256").update(d).digest("hex").slice(0, 10).toUpperCase()}.js`;
+  writeFileSync(join(dist, dictAsset), d);
+}
 for (const p of classicScripts) {
-  const buf = readFileSync(join(root, p));
+  let buf = readFileSync(join(root, p));
+  if (p === "js/shared/i18n.js" && dictAsset) {
+    const src = buf.toString("utf8");
+    if (!src.includes(DICT_EXPR)) throw new Error("build-dist: i18n.js 사전 경로 코드가 바뀜 — DICT_EXPR 확인");
+    buf = Buffer.from(src.replace(DICT_EXPR, JSON.stringify("./" + dictAsset)));
+  }
   const hash = createHash("sha256").update(buf).digest("hex").slice(0, 10).toUpperCase();
   const name = `${basename(p, ".js")}-${hash}.js`;
   writeFileSync(join(assetsDir, name), buf);

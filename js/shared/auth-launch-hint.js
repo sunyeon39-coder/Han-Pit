@@ -16,6 +16,15 @@ export function setAuthLaunchHint(uid = "") {
   }
 }
 
+/** 마지막으로 이 기기에서 로그인했던 uid (인증 복원 전 화면 미리 그리기용, 권한 판단에 쓰지 말 것) */
+export function readAuthLaunchHint() {
+  try {
+    return String(localStorage.getItem(AUTH_LAUNCH_HINT_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
 export function clearAuthLaunchHint() {
   try {
     localStorage.removeItem(AUTH_LAUNCH_HINT_KEY);

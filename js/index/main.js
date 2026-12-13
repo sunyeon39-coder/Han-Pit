@@ -29,7 +29,7 @@ import {
 } from "../shared/tournament-event-instance.js";
 import { isTournamentActive } from "./time-utils.js";
 import { IX, refreshIndexDomRefs } from "./state.js";
-import { clearAuthLaunchHint } from "../shared/auth-launch-hint.js";
+import { clearAuthLaunchHint, readAuthLaunchHint } from "../shared/auth-launch-hint.js";
 
 import {
   loadEvents,
@@ -87,6 +87,7 @@ import {
 } from "./index-ops-bootstrap.js";
 import {
   syncIndexOpsToolbar,
+  previewIndexOpsToolbar,
   resetIndexOpsChromeState,
   getIndexHadOps
 } from "./index-ops-chrome.js";
@@ -285,7 +286,19 @@ async function ensureIndexOpsChrome(user = auth.currentUser) {
 
 function tryEarlyIndexChromePaint() {
   const user = auth.currentUser;
-  if (!user) return;
+  if (!user) {
+    // 인증 복원(수백 ms) 전 — 이 기기의 마지막 계정 캐시로 관리 버튼만 미리 표시
+    const hintUid = readAuthLaunchHint();
+    const cached = hintUid ? readLoginProfileCache(hintUid) : null;
+    const tid = getTournamentId();
+    if (cached && tid) {
+      seedIndexTournamentMetaFromHubCache();
+      if (canShowTournamentOpsUi(cached.email || "", cached, tid, indexTournamentMeta(), hintUid)) {
+        previewIndexOpsToolbar();
+      }
+    }
+    return;
+  }
   refreshIndexDomRefs();
   if (getTournamentId()) {
     seedIndexTournamentMetaFromHubCache();

@@ -83,13 +83,24 @@ import {
   wireGlobalSeatNotificationVisibilityResync
 } from "../shared/global-seat-notification-watch.js";
 import { bindAppBadgeClearOnForeground } from "../shared/app-badge-sync.js";
-import { setAuthLaunchHint, clearAuthLaunchHint } from "../shared/auth-launch-hint.js";
+import { setAuthLaunchHint, clearAuthLaunchHint, readAuthLaunchHint } from "../shared/auth-launch-hint.js";
 
 initHubRefs();
 ensureDocumentShellBackground();
 instantDismissAllBootLoaders();
 markPageBootLoaded(hubRefs.eventListEl);
 
+// 인증 복원 전 — 이 기기의 마지막 계정 프로필로 첫 목록을 그려, 대회 카드가 잠김으로 보였다가
+// 풀리는 깜빡임을 막는다 (실제 계정이 다르면 onAuthStateChanged 가 다시 그리고, 로그아웃이면 login 으로)
+let hubBootProfileUid = "";
+{
+  const hintUid = readAuthLaunchHint();
+  const bootProfile = hintUid ? readLoginProfileCache(hintUid) : null;
+  if (bootProfile && !hubState.currentUserProfile) {
+    hubState.currentUserProfile = bootProfile;
+    hubBootProfileUid = hintUid;
+  }
+}
 const hubSeededFromSession = seedHubTournamentsFromSessionCache({ todayOnly: true });
 seedHubUsersFromSessionCache();
 hubState.tournamentsListReady = hubSeededFromSession;
@@ -475,6 +486,9 @@ function disposeHubSessionWatches() {
 
 async function bootstrapHubSession(user) {
   const flow = ++hubState.hubAuthFlowGen;
+  // 미리 그린 프로필이 다른 계정 것이면 버린다
+  if (hubBootProfileUid && hubBootProfileUid !== user.uid) hubState.currentUserProfile = null;
+  hubBootProfileUid = "";
   let bootTimeoutId = 0;
   if (!hubState.tournamentsCache.length) {
     hubState.tournamentsBootstrapping = true;
