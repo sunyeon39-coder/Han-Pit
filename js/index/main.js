@@ -4,6 +4,7 @@ import { auth, db } from "../firebase.js";
 
 import "./dealer-attendance-roster.js";
 import { seedIndexTopicBarFromCache } from "./topic-bar.js";
+import { previewDealerOpsShell } from "./dealer-attendance-render.js";
 import {
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
@@ -287,14 +288,19 @@ async function ensureIndexOpsChrome(user = auth.currentUser) {
 function tryEarlyIndexChromePaint() {
   const user = auth.currentUser;
   if (!user) {
-    // 인증 복원(수백 ms) 전 — 이 기기의 마지막 계정 캐시로 관리 버튼만 미리 표시
-    const hintUid = readAuthLaunchHint();
-    const cached = hintUid ? readLoginProfileCache(hintUid) : null;
+    // 인증 복원(수백 ms) 전 — 이 기기의 마지막 계정 캐시로 상단·TOPIC·딜러 운영 칸을 미리 그려
+    // 로그인 확인 뒤 한꺼번에 튀어나오며 아래 내용이 밀리는 것을 막는다
+    refreshIndexDomRefs();
     const tid = getTournamentId();
+    if (tid) seedIndexTopicBarFromCache();
+    const hintUid = readAuthLaunchHint();
+    if (hintUid) syncPushOfferButton(IX.enablePushBtn, hintUid);
+    const cached = hintUid ? readLoginProfileCache(hintUid) : null;
     if (cached && tid) {
       seedIndexTournamentMetaFromHubCache();
       if (canShowTournamentOpsUi(cached.email || "", cached, tid, indexTournamentMeta(), hintUid)) {
         previewIndexOpsToolbar();
+        previewDealerOpsShell();
       }
     }
     return;

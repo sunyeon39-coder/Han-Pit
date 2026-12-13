@@ -260,6 +260,25 @@ export function updateDealerAdminList() {
   listEl.innerHTML = renderDealerAdminListHtml();
 }
 
+/**
+ * 인증 복원 전(관리자 캐시일 때만) — 접힌 "딜러 운영 현황" 머리만 미리 그린다.
+ * 실제 renderDealerOps 가 곧 같은 자리를 덮어쓴다. 펼쳐진 상태면 내용 높이를 알 수 없어 그리지 않는다.
+ */
+export function previewDealerOpsShell() {
+  refreshIndexDomRefs();
+  if (!IX.dealerOpsMount || IX.dealerOpsMount.childElementCount || !IX.dealerUiCollapsed) return;
+  IX.dealerOpsMount.innerHTML = `
+    <section class="dealer-admin-card">
+      <div class="dealer-ops-head">
+        <div>
+          <div class="dealer-ops-title">딜러 운영 현황</div>
+        </div>
+        <button class="dealer-toggle-btn" data-dealer-toggle>▲</button>
+      </div>
+    </section>
+  `;
+}
+
 export function renderDealerOps() {
   refreshIndexDomRefs();
   if (!IX.dealerOpsMount) {

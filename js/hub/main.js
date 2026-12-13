@@ -95,6 +95,8 @@ markPageBootLoaded(hubRefs.eventListEl);
 let hubBootProfileUid = "";
 {
   const hintUid = readAuthLaunchHint();
+  // 알림 버튼도 로그인 확인 뒤 늦게 나타나 상단 버튼이 옆으로 밀렸다 — uid 만 있으면 바로 표시
+  if (hintUid) syncPushOfferButton(hubRefs.hubEnablePushBtn, hintUid);
   const bootProfile = hintUid ? readLoginProfileCache(hintUid) : null;
   if (bootProfile && !hubState.currentUserProfile) {
     hubState.currentUserProfile = bootProfile;
