@@ -8,7 +8,8 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const dist = join(fileURLToPath(new URL("../../dist", import.meta.url)));
+// SRC=1 이면 빌드 전 원본(저장소 루트)을 그대로 연다 — 문제 추적용 (모듈을 직접 불러 상태를 볼 수 있음)
+const dist = join(fileURLToPath(new URL(process.env.SRC === "1" ? "../.." : "../../dist", import.meta.url)));
 const PORT = Number(process.env.PORT || 5050);
 const TYPES = {
   ".html": "text/html; charset=utf-8",

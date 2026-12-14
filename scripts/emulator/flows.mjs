@@ -66,9 +66,12 @@ process.on("exit", () => { try { chrome.kill(); } catch {} });
 setTimeout(() => { console.log("✗ 전체 시간 초과(4분) — 어딘가에서 멈춤"); process.exit(1); }, 240000).unref();
 process.on("uncaughtException", (err) => { console.error(err); process.exit(1); });
 process.on("unhandledRejection", (err) => { console.error(err); process.exit(1); });
-for (let i = 0; i < 40; i++) {
-  try { await fetch(`http://127.0.0.1:${PORT}/json/version`); break; } catch { await sleep(250); }
+console.log("· 크롬 시작");
+let chromeUp = false;
+for (let i = 0; i < 120; i++) {
+  try { await fetch(`http://127.0.0.1:${PORT}/json/version`); chromeUp = true; break; } catch { await sleep(250); }
 }
+if (!chromeUp) throw new Error("크롬이 30초 안에 뜨지 않음");
 const target = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" })).json();
 const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
@@ -87,7 +90,13 @@ ws.onmessage = (e) => {
     errors.push(m.params.type + ": " + m.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 200));
   }
 };
-const send = (method, params = {}) => new Promise((r) => { pending.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+// 크롬 명령마다 20초 제한 — 응답이 안 오면 멈추지 말고 어디서 막혔는지 알린다
+const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const myId = ++id;
+  const timer = setTimeout(() => { pending.delete(myId); reject(new Error(`크롬 응답 없음(20초): ${method}`)); }, 20000);
+  pending.set(myId, (v) => { clearTimeout(timer); resolve(v); });
+  ws.send(JSON.stringify({ id: myId, method, params }));
+});
 const evaluate = async (expr) => (await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true }))?.result?.value;
 await send("Runtime.enable");
 await send("Page.enable");
@@ -127,6 +136,7 @@ const widOf = (name) => evaluate(`(()=>{for(const el of document.querySelectorAl
 
 // 다른 계정으로 바꿔 로그인 — 이 사이트의 저장값(로그인 정보 포함)을 지우고 테스트 로그인
 async function loginAs(email) {
+  console.log("· 로그인: " + (email.endsWith("@hanpit.test") ? email : "시스템 관리자"));
   await send("Storage.clearDataForOrigin", { origin: BASE, storageTypes: "all" });
   await send("Page.navigate", { url: `${BASE}/login.html?emu=1&emuLogin=${encodeURIComponent(email)}` });
   await waitFor("로그인 후 허브로 이동", () => evaluate("location.pathname==='/hub.html'"), 20000).catch(async (e) => {
@@ -190,11 +200,18 @@ await step("BLOCK 켜기·끄기", async () => {
   await click(`input[data-block-wid="${wid}"]`);
   await waitFor("BLOCK 켜짐", async () => (await waitingBy("딜러08"))?.blockChecked === true);
   // BLOCK 된 사람은 대기 목록에서 빠져 "BLOCK" 탭으로 간다
-  const shownChecked = async () => (await ready()) && (await evaluate(`document.querySelector('input[data-block-wid="${wid}"]').checked`)) === true;
+  // 실패하면 원인을 알 수 있게 체크칸 상태 변화를 기록 (있음/체크/잠김)
+  const hist = [];
+  const t0 = Date.now();
+  const shownChecked = async () => {
+    const st = await evaluate(`(()=>{const el=document.querySelector('input[data-block-wid="${wid}"]');return el?(el.checked?"체크":"해제")+(el.disabled?"·잠김":""):"없음"})()`);
+    if (hist[hist.length - 1]?.st !== st) hist.push({ ms: Date.now() - t0, st });
+    return st === "체크";
+  };
   // 탭 버튼도 목록과 함께 다시 그려지므로, 보일 때까지 눌러 본다
   await clickUntil("BLOCK 탭에 표시", "#waitTabBlockBtn", shownChecked).catch(async (e) => {
     const diag = await evaluate(`JSON.stringify({tab:document.querySelector("#waitTabBlockBtn.active")?"block":"other",rows:[...document.querySelectorAll("[data-wid]")].map(r=>r.textContent.trim().slice(0,12)),cbs:[...document.querySelectorAll("input[data-block-wid]")].map(x=>x.getAttribute("data-block-wid")+":"+x.checked+(x.disabled?"(잠김)":""))})`);
-    throw new Error(e.message + " · DB blockChecked=" + (await waitingBy("딜러08"))?.blockChecked + " · 화면 " + diag);
+    throw new Error(e.message + " · DB blockChecked=" + (await waitingBy("딜러08"))?.blockChecked + " · 화면 " + diag + " · 변화 " + hist.map((h) => `${h.ms}ms:${h.st}`).join(" → "));
   });
   await click(`input[data-block-wid="${wid}"]`);
   await waitFor("BLOCK 꺼짐", async () => (await waitingBy("딜러08"))?.blockChecked === false);

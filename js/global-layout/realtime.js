@@ -566,6 +566,9 @@ export function bindRealtime() {
         retrySeatSnapshotWhenFree();
         return;
       }
+      // 바로 적용하는 이 스냅샷이 최신이다 — 미뤄 둔 예전 스냅샷이 남아 있으면 버린다
+      // (안 버리면 잠시 뒤 재시도 타이머가 예전 상태로 다시 덮어쓴다)
+      pendingSeatSnapshotToApply = null;
       applySeatSnapshot(snap);
     },
     (err) => {
@@ -645,6 +648,10 @@ export function bindRealtime() {
         retryWaitingSnapshotWhenFree();
         return;
       }
+      // 바로 적용하는 이 스냅샷이 최신이다 — 미뤄 둔 예전 스냅샷이 남아 있으면 버린다.
+      // (안 버리면 0.3초 뒤 재시도 타이머가 예전 상태로 덮어써, 방금 푼 BLOCK 이 다시 켜진 채
+      //  서버가 더 바뀌기 전까지 그대로 남았다 — 2026-12-15 테스트 환경에서 재현)
+      pendingWaitingSnapshotToApply = null;
       applyWaitingSnapshot(snap);
     },
     (err) => {
