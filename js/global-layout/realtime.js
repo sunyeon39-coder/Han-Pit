@@ -1,14 +1,10 @@
 import { db, auth } from "../firebase.js";
 import {
   collection,
-  deleteDoc,
   doc,
   getDocs,
   getDocsFromServer,
-  onSnapshot,
-  runTransaction,
-  serverTimestamp,
-  setDoc
+  onSnapshot
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import {
   buildAttendanceInactiveUidSet,
@@ -27,8 +23,8 @@ import {
 import { GL } from "./state.js";
 import { updateGlobalLayoutWaitingMeta } from "./meta-ui.js";
 import { applyOperatorPicksFromDoc } from "./waiting-picks.js";
-import { getAttendanceRef, isEmptyPerson, dedupeGlobalSeats, normalizeGlobalSeatFromFirestore, getGlobalSeatSeatedAtMs } from "./utils.js";
-import { rebuildWaitingAfterSeatToWait, waitingRowMatchesPerson } from "./fs-waiting-merge.js";
+import { isEmptyPerson, dedupeGlobalSeats, normalizeGlobalSeatFromFirestore } from "./utils.js";
+import { rebuildWaitingAfterSeatToWait } from "./fs-waiting-merge.js";
 import {
   bumpGlobalLayoutDataRevision,
   scheduleGlobalLayoutRealtimeUi
@@ -52,14 +48,12 @@ import { raceFirestoreTimeout } from "../shared/load-user-profile.js";
 import { showFirestoreStallBanner } from "../shared/firestore-stall-recovery.js";
 import { writeGlobalSeatsCache } from "./global-seats-session-cache.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
-import { buildSeatHistoryEntry, appendSeatHistoryPatch } from "./seat-history.js";
 import {
   purgeInactiveFromGlobalWaitingRows,
   buildMissingGlobalWaitingRestoreList,
   personExistsInGlobalWaiting,
   isPersonSeatedInGlobalSeats,
   globalWaitingCollectionRef,
-  globalWaitingDocRef,
   operatorPicksDocRef
 } from "../shared/tournament-waiting-queue.js";
 import { invalidateWaitingPanelFingerprint } from "./panel-ui.js";
@@ -74,23 +68,10 @@ import { mergeIncomingGlobalWaiting, replaceGlobalWaitingLocal } from "./waiting
 import { dedupeGlobalWaitingRows } from "../shared/tournament-waiting-queue.js";
 import { renderGlobalLayoutTopicBar } from "./topic-bar.js";
 import { writeTopicCache } from "../shared/topic-cache.js";
-import { diffGlobalWaitingRows } from "./waiting-entry-refs.js";
+import { detectSeatHistoryGaps, persistSeatHistoryGaps } from "./realtime-seat-history-gaps.js";
+import { mergeGlobalSeatsFromSnapshot } from "./realtime-seat-merge.js";
+import { applyGlobalWaitingArrayDiff, recoverRemovedSeatPeopleToWaiting } from "./realtime-waiting-recover.js";
 
-/**
- * 힐링/복구성 백그라운드 작업은 완벽한 원자성보다 "바뀐 것만 건드리기"가 더 중요해서
- * 트랜잭션 대신 병렬 setDoc/deleteDoc으로 처리한다(다음 힐링 패스에서 자연히 수렴한다).
- */
-async function applyGlobalWaitingArrayDiff(tournamentId, prevArr = [], nextArr = []) {
-  const { toSet, toDelete } = diffGlobalWaitingRows(prevArr, nextArr);
-  const writes = [
-    ...toSet.map(({ id, data }) => setDoc(globalWaitingDocRef(db, tournamentId, id), data)),
-    ...toDelete.map((id) => deleteDoc(globalWaitingDocRef(db, tournamentId, id)))
-  ];
-  if (writes.length) await Promise.all(writes);
-}
-
-/** Firestore 전파 전 캐시 스냅샷이 방금 배치한 좌석을 비우는 것 방지 */
-const RECENT_LOCAL_SEAT_MS = 12000;
 let seatRecoverDebounceTimer = null;
 /** 좌석 관련 쓰기가 진행 중인지 — 개별 트랜잭션(seatMutationInFlight) 또는 배치확인
  * 일괄 처리 전체(batchSeatMutationDepth) 어느 쪽이든 진행 중이면 실시간 스냅샷을
@@ -414,259 +395,6 @@ async function healMissingWaitingFromAttendance() {
     console.warn("healMissingWaitingFromAttendance:", err?.code || err);
   } finally {
     GL.waitingMutationInFlight = false;
-  }
-}
-
-function shouldKeepLocalSeatOverRemoteEmpty(prevSeat, nextSeat) {
-  const prevName = String(prevSeat?.person || "").trim();
-  const nextName = String(nextSeat?.person || "").trim();
-  if (isEmptyPerson(prevName) || !isEmptyPerson(nextName)) return false;
-  const seatedAt = getGlobalSeatSeatedAtMs(prevSeat);
-  if (!seatedAt) return false;
-  return Date.now() - seatedAt < RECENT_LOCAL_SEAT_MS;
-}
-
-/**
- * 방금 로컬에서 비운(clearSeat/dedup) 좌석 — 아직 이 변경이 반영되지 않은(지연/캐시) 서버
- * 스냅샷이 "여전히 점유중"으로 도착해도, 짧은 유예 시간 동안은 되돌리지 않는다. 안 그러면
- * 비우기 확인 직후 잠깐 원래 사람이 다시 보였다가 실제 커밋된 스냅샷이 도착해야 비워지는
- * 것처럼 보여 "즉각 안 비워진다"는 체감 지연이 생긴다 — shouldKeepLocalSeatOverRemoteEmpty의
- * 반대 방향 버전.
- */
-function shouldKeepLocalSeatOverRemoteOccupied(prevSeat, nextSeat) {
-  const prevName = String(prevSeat?.person || "").trim();
-  const nextName = String(nextSeat?.person || "").trim();
-  if (!isEmptyPerson(prevName) || isEmptyPerson(nextName)) return false;
-  const clearedAt = Number(prevSeat?.__localClearedAt || 0);
-  if (!clearedAt) return false;
-  // 비운 뒤에 새로 앉힌 배치(seatedAt이 비운 시각 이후)는 지연 스냅샷이 아니라 진짜 새
-  // 상태다 — 이것까지 막으면 방금 한 배치가 화면에 안 뜬다.
-  const nextSeatedAt = Number(nextSeat?.seatedAt?.toMillis?.() ?? nextSeat?.seatedAt ?? 0) || 0;
-  if (nextSeatedAt >= clearedAt - 2000) return false;
-  return Date.now() - clearedAt < RECENT_LOCAL_SEAT_MS;
-}
-
-function isRecentLocalSeatAdd(seat) {
-  const sid = String(seat?.seatId || "").trim();
-  // setDoc 이 아직 안 끝난(pending) 좌석이면 시간 유예와 무관하게 계속 보존한다.
-  // 네트워크가 느려서 12초(RECENT_LOCAL_SEAT_MS)를 넘겨도, 저장이 실제로 끝날 때까지는
-  // "아직 스냅샷에 없다"는 이유만으로 캔버스에서 지우면 안 된다.
-  if (sid && GL.pendingLocalSeatIds?.has(sid)) return true;
-  const addedAt = Number(seat?.__localAddedAt || 0);
-  if (!addedAt) return false;
-  return Date.now() - addedAt < RECENT_LOCAL_SEAT_MS;
-}
-
-function mergeGlobalSeatsFromSnapshot(prevSeats = [], nextSeats = []) {
-  const prevById = new Map();
-  for (const seat of prevSeats) {
-    const sid = String(seat?.seatId || "").trim();
-    if (sid) prevById.set(sid, seat);
-  }
-  const nextIds = new Set(
-    nextSeats.map((s) => String(s?.seatId || "").trim()).filter(Boolean)
-  );
-  const merged = nextSeats.map((next) => {
-    const sid = String(next?.seatId || "").trim();
-    const prev = sid ? prevById.get(sid) : null;
-    if (!prev) return next;
-    if (shouldKeepLocalSeatOverRemoteEmpty(prev, next)) {
-      return {
-        ...next,
-        person: prev.person,
-        personUid: prev.personUid,
-        personEmail: prev.personEmail,
-        seatedAt: prev.seatedAt,
-        status: prev.status || next.status || "occupied"
-      };
-    }
-    if (shouldKeepLocalSeatOverRemoteOccupied(prev, next)) {
-      return {
-        ...next,
-        person: "비어있음",
-        personUid: "",
-        personEmail: "",
-        seatedAt: null,
-        status: "empty",
-        __localClearedAt: prev.__localClearedAt
-      };
-    }
-    return next;
-  });
-  // 방금 로컬에서 만든 좌석이 아직 서버 스냅샷에 반영되기 전이라면
-  // 스냅샷 목록에 없더라도 잠시 유지한다 — 생성 도중 박스가 사라지는 것 방지.
-  const preservedLocalAdds = prevSeats.filter((seat) => {
-    const sid = String(seat?.seatId || "").trim();
-    if (!sid || nextIds.has(sid)) return false;
-    return isRecentLocalSeatAdd(seat);
-  });
-  return preservedLocalAdds.length ? [...merged, ...preservedLocalAdds] : merged;
-}
-
-function personIdentityKey(person = {}) {
-  const uid = String(person.uid || "").trim();
-  const email = String(person.email || "").trim().toLowerCase();
-  const name = String(person.name || "").trim();
-  if (uid) return `uid:${uid}`;
-  if (email) return `email:${email}`;
-  if (name) return `name:${name}`;
-  return "";
-}
-
-function isPersonStillSeated(seats = [], person = {}) {
-  const uid = String(person.uid || "").trim();
-  const email = String(person.email || "").trim().toLowerCase();
-  const name = String(person.name || "").trim();
-  return seats.some((s) => {
-    if (isEmptyPerson(String(s?.person || "").trim())) return false;
-    const sUid = String(s?.personUid || "").trim();
-    const sEmail = String(s?.personEmail || "").trim().toLowerCase();
-    const sName = String(s?.person || "").trim();
-    if (uid && sUid && uid === sUid) return true;
-    if (email && sEmail && email === sEmail) return true;
-    if (!uid && !email && name && sName === name) return true;
-    return false;
-  });
-}
-
-async function recoverRemovedSeatPeopleToWaiting(removedSeats = [], currentSeats = []) {
-  if (!GL.tournamentId || !Array.isArray(removedSeats) || !removedSeats.length) return;
-  const people = [];
-  const seen = new Set();
-  for (const seat of removedSeats) {
-    const person = {
-      uid: String(seat?.personUid || "").trim(),
-      email: String(seat?.personEmail || "").trim(),
-      name: String(seat?.person || "").trim()
-    };
-    if (isEmptyPerson(person.name)) continue;
-    const key = personIdentityKey(person);
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    if (isPersonStillSeated(currentSeats, person)) continue;
-    // 이미 퇴근한 사람은 대기로 되살리지 않는다(2026-12-12)
-    if (person.uid && String(GL.attendanceByUid?.get?.(person.uid)?.status || "").trim() === "checked_out") continue;
-    people.push(person);
-  }
-  if (!people.length) return;
-
-  const now = Date.now();
-  await runSerializedGlobalWaitingWrite(async () => {
-    const snap = await getDocs(globalWaitingCollectionRef(db, GL.tournamentId));
-    const startArr = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    let nextWaiting = startArr;
-    const attendanceWrites = [];
-    for (const p of people) {
-      if (startArr.some((w) => waitingRowMatchesPerson(w, GL.tournamentId, p))) continue;
-      nextWaiting = rebuildWaitingAfterSeatToWait(nextWaiting, GL.tournamentId, p, now, {
-        source: "seat_removed_recovery",
-        resetJoinedAt: true
-      });
-      if (!p.uid) continue;
-      attendanceWrites.push(
-        setDoc(
-          getAttendanceRef(db, GL.tournamentId, p.uid),
-          {
-            uid: p.uid,
-            email: p.email,
-            name: p.name,
-            tournamentId: GL.tournamentId,
-            status: "waiting",
-            statusChangedAt: now,
-            updatedAt: now,
-            updatedAtServer: serverTimestamp()
-          },
-          { merge: true }
-        )
-      );
-    }
-    await Promise.all([
-      ...attendanceWrites,
-      applyGlobalWaitingArrayDiff(GL.tournamentId, startArr, nextWaiting)
-    ]);
-  });
-}
-
-function seatPersonIsSame(prev, next) {
-  const pUid = String(prev?.personUid || "").trim();
-  const nUid = String(next?.personUid || "").trim();
-  if (pUid && nUid) return pUid === nUid;
-  const pEmail = String(prev?.personEmail || "").trim().toLowerCase();
-  const nEmail = String(next?.personEmail || "").trim().toLowerCase();
-  if (pEmail && nEmail) return pEmail === nEmail;
-  const pName = String(prev?.person || "").trim();
-  const nName = String(next?.person || "").trim();
-  return !!pName && pName === nName;
-}
-
-function seatHistoryEntryMatches(a, b) {
-  const aUid = String(a?.personUid || "").trim();
-  const bUid = String(b?.personUid || "").trim();
-  const aName = String(a?.person || "").trim();
-  const bName = String(b?.person || "").trim();
-  const samePerson = aUid && bUid ? aUid === bUid : !!aName && aName === bName;
-  if (!samePerson) return false;
-  const aSeated = Number(a?.seatedAt) || 0;
-  const bSeated = Number(b?.seatedAt) || 0;
-  // 같은 사람의 같은 착석 구간이면(±3s) 동일 항목으로 간주 → 중복 기록 방지
-  return Math.abs(aSeated - bSeated) < 3000;
-}
-
-/**
- * 좌석 점유자가 바뀌었는데(비우기·교체·이동 등) 어떤 쓰기 경로가 seatHistory 를
- * 남기지 못한 경우를 스냅샷 비교로 감지해 누락분만 채운다. 이미 기록된 항목은 건너뛴다.
- */
-function detectSeatHistoryGaps(prevSeats, nextBySeatId, now) {
-  const gaps = [];
-  for (const prev of prevSeats || []) {
-    const sid = String(prev?.seatId || "").trim();
-    if (!sid) continue;
-    const next = nextBySeatId.get(sid);
-    if (!next) continue;
-    const prevName = String(prev.person || "").trim();
-    if (isEmptyPerson(prevName)) continue;
-    if (seatPersonIsSame(prev, next)) continue;
-
-    const nextName = String(next.person || "").trim();
-    const reason = isEmptyPerson(nextName) ? "clear" : "replace";
-    const entry = buildSeatHistoryEntry({
-      person: prevName,
-      personUid: prev.personUid,
-      personEmail: prev.personEmail,
-      seatedAt: getGlobalSeatSeatedAtMs(prev) || Number(prev.seatedAt) || 0,
-      leftAt: now,
-      reason
-    });
-    if (!entry) continue;
-
-    const existing = Array.isArray(next.seatHistory) ? next.seatHistory : [];
-    if (existing.some((h) => seatHistoryEntryMatches(h, entry))) continue;
-
-    const docId = String(next.__firestoreDocId || "").trim();
-    if (!docId) continue;
-    gaps.push({ docId, entry });
-  }
-  return gaps;
-}
-
-async function persistSeatHistoryGaps(gaps) {
-  if (!gaps?.length || !GL.tournamentId) return;
-  for (const gap of gaps) {
-    const ref = doc(db, "tournaments", GL.tournamentId, "global_seats", gap.docId);
-    try {
-      await runTransaction(db, async (tx) => {
-        const snap = await tx.get(ref);
-        if (!snap.exists()) return;
-        const data = snap.data() || {};
-        const existing = Array.isArray(data.seatHistory) ? data.seatHistory : [];
-        if (existing.some((h) => seatHistoryEntryMatches(h, gap.entry))) return;
-        const next = appendSeatHistoryPatch(existing, gap.entry);
-        if (!next) return;
-        tx.set(ref, { seatHistory: next }, { merge: true });
-      });
-    } catch (err) {
-      console.warn("persistSeatHistoryGaps:", err?.code || err);
-    }
   }
 }
 

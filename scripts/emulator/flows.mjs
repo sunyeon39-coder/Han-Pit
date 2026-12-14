@@ -1,0 +1,187 @@
+#!/usr/bin/env node
+/**
+ * 로컬 테스트 환경 동작 점검 — 관리자로 통합 배치도를 열고 실제 버튼을 눌러
+ * 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 좌석 추가·삭제 를 해 보고,
+ * 결과가 에뮬레이터 DB 에 맞게 저장됐는지 확인한다.
+ * (에뮬레이터 + emu:serve 가 켜져 있어야 함, 시작 전에 샘플 데이터를 다시 넣는다)
+ *
+ * 사용: node scripts/emulator/flows.mjs
+ */
+import { spawn, execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+execFileSync(process.execPath, [join(here, "seed.mjs")], { stdio: "ignore" });
+
+const BASE = "http://localhost:5050";
+const TID = "test-tournament";
+const FS = "http://127.0.0.1:8080/v1/projects/demo-hanpit/databases/(default)/documents";
+const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const PORT = 9336;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- DB 읽기 (에뮬레이터 관리자 권한) ----------
+function plain(v) {
+  if (!v) return null;
+  if ("stringValue" in v) return v.stringValue;
+  if ("integerValue" in v) return Number(v.integerValue);
+  if ("doubleValue" in v) return v.doubleValue;
+  if ("booleanValue" in v) return v.booleanValue;
+  if ("nullValue" in v) return null;
+  if ("timestampValue" in v) return v.timestampValue;
+  if ("mapValue" in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, plain(x)]));
+  if ("arrayValue" in v) return (v.arrayValue.values || []).map(plain);
+  return null;
+}
+async function list(col) {
+  const r = await fetch(`${FS}/tournaments/${TID}/${col}?pageSize=300`, { headers: { Authorization: "Bearer owner" } });
+  const j = await r.json();
+  return (j.documents || []).map((d) => ({ _id: d.name.split("/").pop(), ...Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, plain(v)])) }));
+}
+const seatBy = async (seatId) => (await list("global_seats")).find((s) => s.seatId === seatId) || null;
+const waitingNames = async () => (await list("global_waiting")).map((w) => w.name);
+const waitingBy = async (name) => (await list("global_waiting")).find((w) => w.name === name) || null;
+const isEmpty = (p) => !p || p === "비어있음";
+
+// ---------- 브라우저 ----------
+const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "hanpit-flows-"))}`, "about:blank"], { stdio: "ignore" });
+for (let i = 0; i < 40; i++) {
+  try { await fetch(`http://127.0.0.1:${PORT}/json/version`); break; } catch { await sleep(250); }
+}
+const target = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" })).json();
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r) => (ws.onopen = r));
+let id = 0;
+const pending = new Map();
+const errors = [];
+ws.onmessage = (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result); pending.delete(m.id); }
+  if (m.method === "Runtime.exceptionThrown") errors.push("예외: " + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).split("\n")[0]);
+  if (m.method === "Runtime.consoleAPICalled" && (m.params.type === "error" || String(m.params.args?.[0]?.value || "").startsWith("ALERT"))) {
+    errors.push(m.params.type + ": " + m.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 200));
+  }
+};
+const send = (method, params = {}) => new Promise((r) => { pending.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+const evaluate = async (expr) => (await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true }))?.result?.value;
+await send("Runtime.enable");
+await send("Page.enable");
+await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+// 확인창은 모두 "예", 알림창은 기록만
+await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.confirm=()=>true;window.alert=(m)=>console.log("ALERT",String(m));` });
+
+async function waitFor(label, fn, ms = 12000) {
+  const t0 = Date.now();
+  for (;;) {
+    let ok = false;
+    try { ok = await fn(); } catch { ok = false; }
+    if (ok) return true;
+    if (Date.now() - t0 > ms) throw new Error("시간 초과: " + label);
+    await sleep(300);
+  }
+}
+async function click(selector) {
+  const ok = await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(!el)return false;el.click();return true;})()`);
+  if (!ok) throw new Error("못 찾음: " + selector);
+}
+const has = (selector) => evaluate(`!!document.querySelector(${JSON.stringify(selector)})`);
+const widOf = (name) => evaluate(`(()=>{for(const el of document.querySelectorAll("[data-wid]")){if(el.textContent.includes(${JSON.stringify(name)}))return el.getAttribute("data-wid")}return ""})()`);
+
+let passed = 0;
+const results = [];
+async function step(name, fn) {
+  const before = errors.length;
+  try {
+    await fn();
+    if (errors.length > before) throw new Error(errors.slice(before).join(" / "));
+    passed++;
+    results.push(`  ✓ ${name}`);
+  } catch (err) {
+    results.push(`  ✗ ${name} — ${err.message}`);
+  }
+  console.log(results[results.length - 1]);
+}
+
+// ---------- 시나리오 ----------
+await send("Page.navigate", { url: `${BASE}/login.html?emu=1&emuLogin=${encodeURIComponent("admin@hanpit.test")}` });
+await sleep(5000);
+await send("Page.navigate", { url: `${BASE}/global-layout.html?tournamentId=${TID}` });
+await waitFor("대기 목록 표시", () => has("[data-wid]"), 20000);
+await sleep(1500);
+
+const A = "딜러07";
+await step("대기자 → 빈 Seat 7 배정 (즉시확인)", async () => {
+  const wid = await widOf(A);
+  if (!wid) throw new Error("대기 줄 없음");
+  await click(`[data-wid="${wid}"]`);
+  await sleep(300);
+  await click(`[data-assign-seat="seat_t07"]`);
+  await sleep(300);
+  await click("#waitConfirmAssignNowBtn");
+  await waitFor("DB 반영", async () => (await seatBy("seat_t07"))?.person === A && !(await waitingNames()).includes(A));
+});
+await step("실행취소 → Seat 7 비고 대기로 복귀", async () => {
+  await sleep(800);
+  await click("#globalUndoToolbarBtn");
+  await waitFor("DB 반영", async () => isEmpty((await seatBy("seat_t07"))?.person) && (await waitingNames()).includes(A));
+});
+await step("다시실행 → 다시 Seat 7", async () => {
+  await sleep(800);
+  await click("#globalRedoToolbarBtn");
+  await waitFor("DB 반영", async () => (await seatBy("seat_t07"))?.person === A && !(await waitingNames()).includes(A));
+});
+await step("Seat 7 비우기 → 대기로", async () => {
+  await sleep(800);
+  await waitFor("비우기 버튼", () => has(`[data-clear-seat="seat_t07"]`));
+  await click(`[data-clear-seat="seat_t07"]`);
+  await waitFor("DB 반영", async () => isEmpty((await seatBy("seat_t07"))?.person) && (await waitingNames()).includes(A));
+});
+await step("BLOCK 켜기·끄기", async () => {
+  const wid = await widOf("딜러08");
+  // 저장하는 동안 체크칸이 잠기고 목록이 다시 그려지므로, 다시 누를 수 있을 때까지 기다린다
+  const ready = () => evaluate(`(()=>{const el=document.querySelector('input[data-block-wid="${wid}"]');return !!el&&!el.disabled})()`);
+  await waitFor("체크칸", ready);
+  await click(`input[data-block-wid="${wid}"]`);
+  await waitFor("BLOCK 켜짐", async () => (await waitingBy("딜러08"))?.blockChecked === true);
+  // BLOCK 된 사람은 대기 목록에서 빠져 "BLOCK" 탭으로 간다
+  await click("#waitTabBlockBtn");
+  await waitFor("BLOCK 탭에 표시", async () => (await ready()) && (await evaluate(`document.querySelector('input[data-block-wid="${wid}"]').checked`)) === true);
+  await click(`input[data-block-wid="${wid}"]`);
+  await waitFor("BLOCK 꺼짐", async () => (await waitingBy("딜러08"))?.blockChecked === false);
+  await click("#waitTabNormalBtn");
+});
+await step("대기 수동 추가·삭제", async () => {
+  await evaluate(`document.getElementById("manualWaitingNameInput").value="테스트대기"`);
+  await click("#addManualWaitingBtn");
+  await waitFor("추가됨", async () => (await waitingNames()).includes("테스트대기"));
+  await waitFor("화면에 표시", async () => !!(await widOf("테스트대기")));
+  const wid = await widOf("테스트대기");
+  await click(`[data-delete-wid="${wid}"]`);
+  await waitFor("삭제됨", async () => !(await waitingNames()).includes("테스트대기"));
+});
+await step("좌석 추가 (Seat 배치 칸에서 만들기)", async () => {
+  const before = (await list("global_seats")).length;
+  await click("#addSeatToolbarBtn");
+  await waitFor("배치 칸", () => has(".gl-place-cell[data-place-x]"));
+  await evaluate(`(()=>{const c=document.querySelector(".gl-place-cell[data-place-x]");const r=c.getBoundingClientRect();
+    for (const t of ["pointerdown","pointerup","click"]) c.dispatchEvent(new (t==="click"?MouseEvent:PointerEvent)(t,{bubbles:true,clientX:r.x+4,clientY:r.y+4}));})()`);
+  await waitFor("만들기 창", () => has(".gl-place-pop input[name=label]"));
+  await evaluate(`document.querySelector(".gl-place-pop input[name=label]").value="99"`);
+  await click(`.gl-place-pop button[type=submit]`);
+  await waitFor("DB 반영", async () => (await list("global_seats")).length === before + 1 && (await list("global_seats")).some((s) => s.label === "99"));
+});
+await step("좌석 삭제 (방금 만든 99)", async () => {
+  await sleep(800);
+  const s = (await list("global_seats")).find((x) => x.label === "99");
+  await waitFor("삭제 버튼", () => has(`[data-delete-seat="${s.seatId}"]`));
+  await click(`[data-delete-seat="${s.seatId}"]`);
+  await waitFor("DB 반영", async () => !(await list("global_seats")).some((x) => x.label === "99"));
+});
+
+console.log(`\n동작 점검: ${passed}/${results.length} 통과`);
+ws.close();
+chrome.kill();
+process.exit(passed === results.length ? 0 : 1);
