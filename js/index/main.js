@@ -24,10 +24,6 @@ import { isSameAuthSession } from "../shared/auth-session-guard.js";
 import { openModal, closeModal, escapeHtml } from "../shared/dom-utils.js";
 import { openDatetimeScrollPicker } from "../shared/datetime-scroll-picker.js";
 import { getTournamentId, resolveRelativePage } from "./core-utils.js";
-import {
-  buildEventInstanceDocId,
-  normalizeEventCardDate
-} from "../shared/tournament-event-instance.js";
 import { isTournamentActive } from "./time-utils.js";
 import { IX, refreshIndexDomRefs } from "./state.js";
 import { clearAuthLaunchHint } from "../shared/auth-launch-hint.js";
@@ -61,20 +57,9 @@ import {
   scheduleRenderDealerOps,
   setupAttendanceLogEvents,
   setupWorkSummaryEvents,
-  handleShowWorkSummaryClick,
-  openAdminWorkSummaryModal,
-  joinSharedWaitingOnCheckIn,
-  updateMyAttendanceStatus,
-  forceSelfCheckedOut,
-  forceAdminCheckedOut,
-  getAdminAttendanceList,
   adjustMyCheckedInAt,
   adjustMyCheckedOutAt
 } from "./dealer-attendance.js";
-import {
-  restoreAttendanceSnapshot,
-  snapshotAttendanceEntry
-} from "./dealer-attendance-optimistic.js";
 import { getDerivedAttendance } from "./dealer-attendance-derived.js";
 import { getNowMs } from "./dealer-attendance-format.js";
 
@@ -109,7 +94,6 @@ import {
   instantDismissAllBootLoaders,
   markPageBootLoaded
 } from "../shared/page-boot-shell.js";
-import { prefetchPageOnce } from "../shared/page-prefetch.js";
 import {
   bindMyUserProfileRealtime,
   seedMyUserProfileCache
@@ -126,6 +110,9 @@ import {
   isLoginProfileCacheFresh,
   writeLoginProfileCache
 } from "../shared/login-profile-cache.js";
+import { indexTournamentMeta } from "./index-page-helpers.js";
+import { bindDealerOpsActionEvents } from "./index-dealer-ops-actions.js";
+import { bindIndexGlobalLayoutNav } from "./index-global-layout-nav.js";
 
 const flushAppBadgeIfVisible = bindAppBadgeClearOnForeground(db, auth);
 void ensureForegroundFcmBadgeListener();
@@ -148,57 +135,10 @@ function paintIndexFromSessionEarly() {
 }
 paintIndexFromSessionEarly();
 
-function resolveGlobalLayoutEventContext() {
-  const selectedDocId = String(IX.eventCardSelect?.value || "").trim();
-  const selected = selectedDocId
-    ? IX.events.find((ev) => String(ev.id || "") === selectedDocId)
-    : null;
-  if (selected?.id && selected?.boxId) {
-    return { eventId: selected.id, boxId: selected.boxId };
-  }
-
-  const cardId = String(IX.eventCardId?.value || "").trim();
-  const boxId = String(IX.eventCardBoxId?.value || "").trim();
-  const date = normalizeEventCardDate(IX.eventCardDate?.value || "");
-  if (date && cardId && boxId) {
-    const docId = buildEventInstanceDocId(date, cardId, boxId);
-    const match = docId ? IX.events.find((ev) => String(ev.id || "") === docId) : null;
-    if (match?.id && match?.boxId) {
-      return { eventId: match.id, boxId: match.boxId };
-    }
-  }
-
-  return { eventId: cardId, boxId };
-}
-
-function buildGlobalLayoutHref() {
-  const tournamentId = getTournamentId();
-  if (!tournamentId) return "";
-  const q = new URLSearchParams();
-  q.set("tournamentId", tournamentId);
-  const { eventId, boxId } = resolveGlobalLayoutEventContext();
-  if (eventId && boxId) {
-    q.set("eventId", eventId);
-    q.set("boxId", boxId);
-  }
-  return `./global-layout.html?${q.toString()}`;
-}
-
 let indexAuthFlowGen = 0;
-let selfAttendanceActionInFlight = false;
-const adminCheckoutInFlight = new Set();
+
 let indexSessionUid = "";
 let indexOpsResyncTimer = 0;
-
-function indexTournamentMeta() {
-  const t = IX.currentTournament;
-  if (t?.id) return { id: t.id, name: t.name, logoText: t.logoText };
-  const tid = getTournamentId();
-  if (!tid) return null;
-  const cachedName = sessionStorage.getItem(`tournamentName:${tid}`);
-  if (cachedName) return { id: tid, name: cachedName, logoText: "" };
-  return { id: tid };
-}
 
 function resolveIndexBootProfile(user) {
   if (!user?.uid) return null;
@@ -475,29 +415,7 @@ function wireIndexPageControls() {
     location.href = resolveRelativePage("hub.html");
   });
 
-  const prefetchGlobalLayout = () => {
-    const href = buildGlobalLayoutHref();
-    if (href) prefetchPageOnce(href);
-  };
-  const goToGlobalLayout = () => {
-    const tournamentId = getTournamentId();
-    if (!tournamentId) {
-      alert("대회 정보가 없습니다.");
-      return;
-    }
-    sessionStorage.setItem("tournamentId", tournamentId);
-    const { eventId, boxId } = resolveGlobalLayoutEventContext();
-    if (eventId && boxId) {
-      sessionStorage.setItem("eventId", eventId);
-      sessionStorage.setItem("boxId", boxId);
-    }
-    const href = buildGlobalLayoutHref();
-    if (href) location.href = href;
-  };
-
-  IX.topicGlobalLayoutBtn?.addEventListener("pointerenter", prefetchGlobalLayout, { passive: true });
-  IX.topicGlobalLayoutBtn?.addEventListener("focus", prefetchGlobalLayout, { passive: true });
-  IX.topicGlobalLayoutBtn?.addEventListener("click", goToGlobalLayout);
+  bindIndexGlobalLayoutNav();
 
   IX.eventAdminBtn?.addEventListener("click", () => {
     wireFormGameRowOnce();
@@ -578,133 +496,7 @@ function wireIndexPageControls() {
     }
   });
 
-  IX.dealerOpsMount?.addEventListener("click", async (e) => {
-    try {
-      const toggleBtn = e.target.closest("[data-dealer-toggle]");
-      if (toggleBtn) {
-        IX.dealerUiCollapsed = !IX.dealerUiCollapsed;
-        renderDealerOps();
-        return;
-      }
-
-      const user = auth.currentUser;
-      const tid = getTournamentId();
-
-      const selfBtn = e.target.closest("[data-self-action]");
-      if (selfBtn && user) {
-        const action = String(selfBtn.getAttribute("data-self-action") || "").trim();
-        if (!action) return;
-        // 빠른 연속 탭으로 출근/퇴근이 두 번 기록(로그 2건)되지 않게 처리 중엔 무시
-        if (selfAttendanceActionInFlight) return;
-        selfAttendanceActionInFlight = true;
-        try {
-
-        if (action === "waiting") {
-          if (typeof window.hanPitEnsureFreshBuild === "function") {
-            const fresh = await window.hanPitEnsureFreshBuild().catch(() => true);
-            if (!fresh) return;
-          }
-
-          const prevSnap = snapshotAttendanceEntry(tid, user.uid);
-          try {
-            await updateMyAttendanceStatus("waiting", { optimistic: true });
-          } catch (err) {
-            console.error("updateMyAttendanceStatus(waiting):", err);
-            alert(
-              String(err?.code || "") === "permission-denied"
-                ? "출근 기록 저장 권한이 없습니다. 다시 로그인해 주세요."
-                : "출근 기록 저장에 실패했습니다."
-            );
-            return;
-          }
-
-          const joinResult = await joinSharedWaitingOnCheckIn(user);
-          const ok = joinResult === true || joinResult?.ok === true;
-          if (!ok) {
-            restoreAttendanceSnapshot(tid, user.uid, prevSnap);
-            void loadDealerAttendanceOnce();
-            return;
-          }
-          void loadDealerAttendanceOnce();
-          return;
-        }
-
-        if (action === "checked_out") {
-          try {
-            await forceSelfCheckedOut(user);
-          } catch (err) {
-            console.error("forceSelfCheckedOut:", err);
-            alert("퇴근 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.");
-          }
-          return;
-        }
-        } finally {
-          selfAttendanceActionInFlight = false;
-        }
-      }
-
-      const summaryBtn = e.target.closest("[data-show-work-summary]");
-      if (summaryBtn && user) {
-        handleShowWorkSummaryClick();
-        return;
-      }
-
-      const canOps = canShowTournamentOpsUi(
-        user?.email,
-        IX.currentUserProfile,
-        tid,
-        indexTournamentMeta(),
-        user?.uid
-      );
-
-      if (canOps) {
-        const workSummaryAdminBtn = e.target.closest("[data-admin-work-summary]");
-        if (workSummaryAdminBtn) {
-          const uid = String(workSummaryAdminBtn.getAttribute("data-admin-uid") || "").trim();
-          const nickname = String(workSummaryAdminBtn.getAttribute("data-admin-nickname") || "").trim();
-          if (!uid) return;
-          await openAdminWorkSummaryModal(uid, nickname);
-          return;
-        }
-
-        const adminBtn = e.target.closest("[data-admin-action]");
-        if (adminBtn) {
-          const action = String(adminBtn.getAttribute("data-admin-action") || "").trim();
-          const uid = String(adminBtn.getAttribute("data-admin-uid") || "").trim();
-
-          if (!action || !uid) return;
-
-          if (action === "checked_out") {
-            const target = getAdminAttendanceList().find((item) => String(item.uid || "").trim() === uid);
-            if (!target) {
-              alert("해당 딜러를 찾을 수 없습니다.");
-              return;
-            }
-
-            if (adminCheckoutInFlight.has(uid)) return;
-            // 출근 기록이 없는 사람(출근 전) — 강제 퇴근은 한 번 확인
-            if (String(target.status || "") === "off") {
-              const who = String(target.nickname || target.name || target.email || "이 딜러").trim();
-              if (!window.confirm(`${who} 님은 출근 기록이 없어요.\n그래도 퇴근 처리할까요? (앉아 있는 Seat·대기 목록에서도 빠집니다)`)) return;
-            }
-            adminCheckoutInFlight.add(uid);
-            try {
-              const ok = await forceAdminCheckedOut(target);
-              if (!ok) return;
-              void loadDealerAttendanceOnce();
-            } catch (err) {
-              console.error("forceAdminCheckedOut:", err);
-              alert("퇴근 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.");
-            } finally {
-              adminCheckoutInFlight.delete(uid);
-            }
-          }
-        }
-      }
-    } catch (err) {
-      console.error("dealerOps click error:", err);
-    }
-  });
+  bindDealerOpsActionEvents();
 
   try {
     wireSeatMapListeners();

@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 /**
  * 로컬 테스트 환경 동작 점검 — 관리자로 통합 배치도를 열고 실제 버튼을 눌러
- * 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 좌석 추가·삭제 를 해 보고,
+ * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 좌석 추가·삭제
+ * index: 딜러 출근·근무 합계·퇴근, 관리자 근무 합계 / hub: 시스템 관리자 코드·허용 주고 빼기
  * 결과가 에뮬레이터 DB 에 맞게 저장됐는지 확인한다.
  * (에뮬레이터 + emu:serve 가 켜져 있어야 함, 시작 전에 샘플 데이터를 다시 넣는다)
  *
  * 사용: node scripts/emulator/flows.mjs
  */
+import { createServer } from "node:net";
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +22,11 @@ const BASE = "http://localhost:5050";
 const TID = "test-tournament";
 const FS = "http://127.0.0.1:8080/v1/projects/demo-hanpit/databases/(default)/documents";
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const PORT = 9336;
+// 빈 포트를 받아 쓴다 (예전 크롬이 남아 있어도 엉뚱한 크롬에 붙지 않게)
+const PORT = await new Promise((resolve) => {
+  const srv = createServer();
+  srv.listen(0, "127.0.0.1", () => { const { port } = srv.address(); srv.close(() => resolve(port)); });
+});
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- DB 읽기 (에뮬레이터 관리자 권한) ----------
@@ -41,6 +47,12 @@ async function list(col) {
   const j = await r.json();
   return (j.documents || []).map((d) => ({ _id: d.name.split("/").pop(), ...Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, plain(v)])) }));
 }
+async function getDoc(path) {
+  const r = await fetch(`${FS}/${path}`, { headers: { Authorization: "Bearer owner" } });
+  if (r.status === 404) return null;
+  const d = await r.json();
+  return Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, plain(v)]));
+}
 const seatBy = async (seatId) => (await list("global_seats")).find((s) => s.seatId === seatId) || null;
 const waitingNames = async () => (await list("global_waiting")).map((w) => w.name);
 const waitingBy = async (name) => (await list("global_waiting")).find((w) => w.name === name) || null;
@@ -48,6 +60,12 @@ const isEmpty = (p) => !p || p === "비어있음";
 
 // ---------- 브라우저 ----------
 const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "hanpit-flows-"))}`, "about:blank"], { stdio: "ignore" });
+// 중간에 실패해 끝나도 띄운 크롬은 반드시 닫는다
+process.on("exit", () => { try { chrome.kill(); } catch {} });
+// 어디서 멈추더라도 4분 뒤엔 실패로 끝낸다
+setTimeout(() => { console.log("✗ 전체 시간 초과(4분) — 어딘가에서 멈춤"); process.exit(1); }, 240000).unref();
+process.on("uncaughtException", (err) => { console.error(err); process.exit(1); });
+process.on("unhandledRejection", (err) => { console.error(err); process.exit(1); });
 for (let i = 0; i < 40; i++) {
   try { await fetch(`http://127.0.0.1:${PORT}/json/version`); break; } catch { await sleep(250); }
 }
@@ -61,7 +79,9 @@ ws.onmessage = (e) => {
   const m = JSON.parse(e.data);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result); pending.delete(m.id); }
   if (m.method === "Runtime.exceptionThrown") errors.push("예외: " + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).split("\n")[0]);
-  if (m.method === "Runtime.consoleAPICalled" && (m.params.type === "error" || String(m.params.args?.[0]?.value || "").startsWith("ALERT"))) {
+  // 알림창(alert)은 실패를 알리는 문구일 때만 오류로 센다 ("~되었습니다" 같은 성공 안내는 제외)
+  const alertText = String(m.params?.args?.[0]?.value || "") === "ALERT" ? String(m.params.args[1]?.value || "") : "";
+  if (m.method === "Runtime.consoleAPICalled" && (m.params.type === "error" || /실패|권한|없습니다|오류|못/.test(alertText))) {
     errors.push(m.params.type + ": " + m.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 200));
   }
 };
@@ -87,8 +107,32 @@ async function click(selector) {
   const ok = await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(!el)return false;el.click();return true;})()`);
   if (!ok) throw new Error("못 찾음: " + selector);
 }
+// 앱은 이전 처리가 끝나기 전 클릭을 일부러 무시한다(두 번 기록 방지) — 결과가 DB 에 보일 때까지 3초마다 다시 누른다
+async function clickUntil(label, selector, done, ms = 20000) {
+  const t0 = Date.now();
+  for (;;) {
+    if (await has(selector)) await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    const until = Date.now() + 3000;
+    while (Date.now() < until) {
+      if (await done().catch(() => false)) return;
+      await sleep(300);
+    }
+    if (Date.now() - t0 > ms) throw new Error("시간 초과: " + label);
+  }
+}
 const has = (selector) => evaluate(`!!document.querySelector(${JSON.stringify(selector)})`);
 const widOf = (name) => evaluate(`(()=>{for(const el of document.querySelectorAll("[data-wid]")){if(el.textContent.includes(${JSON.stringify(name)}))return el.getAttribute("data-wid")}return ""})()`);
+
+// 다른 계정으로 바꿔 로그인 — 이 사이트의 저장값(로그인 정보 포함)을 지우고 테스트 로그인
+async function loginAs(email) {
+  await send("Storage.clearDataForOrigin", { origin: BASE, storageTypes: "all" });
+  await send("Page.navigate", { url: `${BASE}/login.html?emu=1&emuLogin=${encodeURIComponent(email)}` });
+  await waitFor("로그인 후 허브로 이동", () => evaluate("location.pathname==='/hub.html'"), 20000).catch(async (e) => {
+    throw new Error(e.message + " (지금 " + (await evaluate("location.href+' · '+document.body.innerText.slice(0,120).replace(/\\s+/g,' ')")) + ")");
+  });
+  await sleep(1000);
+}
+const isShown = (selector) => evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});return !!el&&el.classList.contains("show")})()`);
 
 let passed = 0;
 const results = [];
@@ -105,11 +149,12 @@ async function step(name, fn) {
   console.log(results[results.length - 1]);
 }
 
-// ---------- 시나리오 ----------
-await send("Page.navigate", { url: `${BASE}/login.html?emu=1&emuLogin=${encodeURIComponent("admin@hanpit.test")}` });
-await sleep(5000);
+// ---------- 시나리오: 통합 배치도 (관리자) ----------
+await loginAs("admin@hanpit.test");
 await send("Page.navigate", { url: `${BASE}/global-layout.html?tournamentId=${TID}` });
-await waitFor("대기 목록 표시", () => has("[data-wid]"), 20000);
+await waitFor("대기 목록 표시", () => has("[data-wid]"), 20000).catch(async (e) => {
+  throw new Error(e.message + " (지금 " + (await evaluate("location.href+' · '+document.body.innerText.slice(0,200).replace(/\\s+/g,' ')")) + ")");
+});
 await sleep(1500);
 
 const A = "딜러07";
@@ -124,14 +169,10 @@ await step("대기자 → 빈 Seat 7 배정 (즉시확인)", async () => {
   await waitFor("DB 반영", async () => (await seatBy("seat_t07"))?.person === A && !(await waitingNames()).includes(A));
 });
 await step("실행취소 → Seat 7 비고 대기로 복귀", async () => {
-  await sleep(800);
-  await click("#globalUndoToolbarBtn");
-  await waitFor("DB 반영", async () => isEmpty((await seatBy("seat_t07"))?.person) && (await waitingNames()).includes(A));
+  await clickUntil("DB 반영", "#globalUndoToolbarBtn:not([disabled])", async () => isEmpty((await seatBy("seat_t07"))?.person) && (await waitingNames()).includes(A));
 });
 await step("다시실행 → 다시 Seat 7", async () => {
-  await sleep(800);
-  await click("#globalRedoToolbarBtn");
-  await waitFor("DB 반영", async () => (await seatBy("seat_t07"))?.person === A && !(await waitingNames()).includes(A));
+  await clickUntil("DB 반영", "#globalRedoToolbarBtn:not([disabled])", async () => (await seatBy("seat_t07"))?.person === A && !(await waitingNames()).includes(A));
 });
 await step("Seat 7 비우기 → 대기로", async () => {
   await sleep(800);
@@ -147,13 +188,18 @@ await step("BLOCK 켜기·끄기", async () => {
   await click(`input[data-block-wid="${wid}"]`);
   await waitFor("BLOCK 켜짐", async () => (await waitingBy("딜러08"))?.blockChecked === true);
   // BLOCK 된 사람은 대기 목록에서 빠져 "BLOCK" 탭으로 간다
-  await click("#waitTabBlockBtn");
-  await waitFor("BLOCK 탭에 표시", async () => (await ready()) && (await evaluate(`document.querySelector('input[data-block-wid="${wid}"]').checked`)) === true);
+  const shownChecked = async () => (await ready()) && (await evaluate(`document.querySelector('input[data-block-wid="${wid}"]').checked`)) === true;
+  // 탭 버튼도 목록과 함께 다시 그려지므로, 보일 때까지 눌러 본다
+  await clickUntil("BLOCK 탭에 표시", "#waitTabBlockBtn", shownChecked).catch(async (e) => {
+    const diag = await evaluate(`JSON.stringify({tab:document.querySelector("#waitTabBlockBtn.active")?"block":"other",rows:[...document.querySelectorAll("[data-wid]")].map(r=>r.textContent.trim().slice(0,12)),cbs:[...document.querySelectorAll("input[data-block-wid]")].map(x=>x.getAttribute("data-block-wid")+":"+x.checked+(x.disabled?"(잠김)":""))})`);
+    throw new Error(e.message + " · DB blockChecked=" + (await waitingBy("딜러08"))?.blockChecked + " · 화면 " + diag);
+  });
   await click(`input[data-block-wid="${wid}"]`);
   await waitFor("BLOCK 꺼짐", async () => (await waitingBy("딜러08"))?.blockChecked === false);
   await click("#waitTabNormalBtn");
 });
 await step("대기 수동 추가·삭제", async () => {
+  if (await has("#waitTabNormalBtn:not(.active)")) await click("#waitTabNormalBtn");
   await evaluate(`document.getElementById("manualWaitingNameInput").value="테스트대기"`);
   await click("#addManualWaitingBtn");
   await waitFor("추가됨", async () => (await waitingNames()).includes("테스트대기"));
@@ -179,6 +225,66 @@ await step("좌석 삭제 (방금 만든 99)", async () => {
   await waitFor("삭제 버튼", () => has(`[data-delete-seat="${s.seatId}"]`));
   await click(`[data-delete-seat="${s.seatId}"]`);
   await waitFor("DB 반영", async () => !(await list("global_seats")).some((x) => x.label === "99"));
+});
+
+// ---------- 시나리오: index (딜러) ----------
+const D13 = `dealer_attendance/${TID}__test-dealer-13`;
+await loginAs("dealer13@hanpit.test");
+await send("Page.navigate", { url: `${BASE}/index.html?tournamentId=${TID}` });
+await step("딜러 출근하기", async () => {
+  await waitFor("출근 버튼", () => evaluate(`!!document.querySelector('[data-self-action="waiting"]:not([disabled])')`), 20000);
+  await click(`[data-self-action="waiting"]`);
+  await waitFor("DB 반영", async () => (await getDoc(D13))?.status === "waiting");
+});
+await step("딜러 근무 합계 창 열기", async () => {
+  await waitFor("근무 합계 버튼", () => has("[data-show-work-summary]"));
+  await click("[data-show-work-summary]");
+  await waitFor("창 열림", async () => (await isShown("#workSummaryModal")) && (await evaluate(`document.getElementById("workSummaryBody").textContent.length>0`)));
+  await click("#closeWorkSummaryBtn");
+});
+await step("딜러 퇴근하기", async () => {
+  await clickUntil("DB 반영", `[data-self-action="checked_out"]:not([disabled])`, async () => (await getDoc(D13))?.status === "checked_out");
+});
+
+// ---------- 시나리오: index (관리자) ----------
+await loginAs("admin@hanpit.test");
+await send("Page.navigate", { url: `${BASE}/index.html?tournamentId=${TID}` });
+await step("관리자 — 딜러 운영 칸 펼치고 딜러 근무 합계 열기", async () => {
+  await waitFor("딜러 운영 칸", () => has("[data-dealer-toggle]"), 20000);
+  if (!(await has("[data-admin-work-summary]"))) await click("[data-dealer-toggle]");
+  await waitFor("근무 합계 버튼", () => has("[data-admin-work-summary]"));
+  await click("[data-admin-work-summary]");
+  await waitFor("창 열림", async () => (await isShown("#workSummaryModal")) && (await evaluate(`document.getElementById("workSummaryBody").textContent.length>0`)));
+  await click("#closeWorkSummaryBtn");
+});
+
+// ---------- 시나리오: hub (시스템 관리자) ----------
+const sysEmail = (readFileSync(new URL("../../js/app_config.js", import.meta.url), "utf8").match(/ADMIN_EMAILS\s*=\s*\[\s*"([^"]+)"/) || [])[1];
+const U14 = "users/test-dealer-14";
+await loginAs(sysEmail);
+await step("허브 관리 창 열기 · 사용자 목록", async () => {
+  await waitFor("관리 버튼", () => evaluate(`!!document.querySelector("#adminBtn:not(.hidden)")`), 20000);
+  await click("#adminBtn");
+  await waitFor("창 열림", () => isShown("#adminModal"));
+  await waitFor("사용자 목록", () => has('[data-action="openManage"][data-uid="test-dealer-14"]'), 15000);
+  await evaluate(`(()=>{const s=document.getElementById("adminEventSelect");s.value=${JSON.stringify(TID)};s.dispatchEvent(new Event("change",{bubbles:true}))})()`);
+  await click('[data-action="openManage"][data-uid="test-dealer-14"]');
+  await waitFor("유저 관리 창", () => isShown("#userManageModal"));
+});
+await step("허브 — 코드 제거 · 다시 부여", async () => {
+  await click("#manageRemoveCodeBtn");
+  await waitFor("코드 제거됨", async () => !(await getDoc(U14))?.accessCode);
+  await sleep(500);
+  await click("#manageAssignCodeBtn");
+  await waitFor("코드 부여됨", async () => (await getDoc(U14))?.accessCode === "TEST1");
+});
+await step("허브 — 직접 허용 · 허용 해제", async () => {
+  await sleep(500);
+  await click("#manageAllowBtn");
+  await waitFor("허용됨", async () => (await getDoc(U14))?.allowedEvents?.[TID] === true);
+  await sleep(500);
+  await click("#manageRevokeBtn");
+  await waitFor("해제됨", async () => !(await getDoc(U14))?.allowedEvents?.[TID]);
 });
 
 console.log(`\n동작 점검: ${passed}/${results.length} 통과`);

@@ -1,19 +1,7 @@
-import { auth, db } from "../firebase.js";
-import {
-  collection,
-  getDocs,
-  query,
-  where
-} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 import { escapeHtml, openModal, closeModal } from "../shared/dom-utils.js";
-import { attendanceLogCreatedAtMs } from "../shared/attendance-log-write.js";
 import { openDatetimeScrollPicker } from "../shared/datetime-scroll-picker.js";
-import { canShowTournamentOpsUi } from "../shared/tournament-ops-access.js";
 import { IX, refreshIndexDomRefs } from "./state.js";
-import { getTournamentId } from "./core-utils.js";
-import { getDerivedAttendance } from "./dealer-attendance-derived.js";
-import { getAdminAttendanceList } from "./dealer-attendance-admin-list.js";
 import { formatDatetimeKorean, getNowMs } from "./dealer-attendance-format.js";
 import {
   addUserWorkSession,
@@ -23,125 +11,36 @@ import {
 } from "./dealer-attendance-adjust-session.js";
 import { loadDealerAttendanceOnce } from "./dealer-attendance-load-once.js";
 import { scheduleRenderDealerOps } from "./dealer-attendance-render.js";
-import {
-  computeMyTournamentWorkSummary,
-  formatWorkSessionDuration
-} from "./dealer-attendance-work-summary.js";
+import { computeMyTournamentWorkSummary } from "./dealer-attendance-work-summary.js";
 import {
   defaultPayProfile,
   loadPayProfile,
   savePayProfile
 } from "./dealer-pay-profile.js";
 import { buildPayBreakdown, wonLabel } from "./dealer-attendance-pay-calc.js";
-
-const LOG_RETENTION_MS = 45 * 24 * 60 * 60 * 1000;
+import {
+  LOG_RETENTION_MS,
+  canEditWorkSummaryPay,
+  canEditWorkSummarySessions,
+  canViewWorkSummaryPay,
+  getDerivedForWorkSummary,
+  getWorkSummaryContext,
+  getWorkSummarySessionsForPay,
+  loadAttendanceLogsForUid,
+  logsForWorkSummaryUid,
+  mergeAttendanceLogs,
+  withTimeout
+} from "./work-summary-data.js";
+import {
+  renderPayBreakdownHtml,
+  renderPayExtraRow,
+  renderWorkSummarySessionRow,
+  syncWorkSummaryModalTitle
+} from "./work-summary-render.js";
 
 let workSummaryPayProfile = null;
 let workSummaryPayLoadState = "idle";
 let workSummaryPaySaveState = "idle";
-
-function getWorkSummaryContext() {
-  const user = auth.currentUser;
-  const target = IX.workSummaryTarget;
-  if (target?.uid) {
-    return {
-      uid: String(target.uid).trim(),
-      nickname: String(target.nickname || "").trim(),
-      isAdminTarget: true
-    };
-  }
-  if (!user) return null;
-  return {
-    uid: user.uid,
-    nickname: String(IX.currentUserProfile?.nickname || user.displayName || "").trim(),
-    isAdminTarget: false
-  };
-}
-
-function getDerivedForWorkSummary(ctx) {
-  if (!ctx?.uid) return null;
-  if (ctx.isAdminTarget) {
-    return (
-      getAdminAttendanceList().find((item) => String(item.uid || "").trim() === ctx.uid) || {
-        uid: ctx.uid,
-        status: "off"
-      }
-    );
-  }
-  const user = auth.currentUser;
-  return user ? getDerivedAttendance(user) : null;
-}
-
-function logsForWorkSummaryUid(uid) {
-  const safeUid = String(uid || "").trim();
-  if (!safeUid) return [];
-  return (IX.attendanceLogs || []).filter((log) => String(log.uid || "").trim() === safeUid);
-}
-
-function normalizeAttendanceLog(log) {
-  if (!log || typeof log !== "object") return log;
-  return {
-    ...log,
-    createdAt: attendanceLogCreatedAtMs(log.createdAt) || log.createdAt
-  };
-}
-
-/** 근무 누적은 운영 로그로 세션을 복원한다 — 모달 열 때 대상 로그를 로드 */
-async function loadAttendanceLogsForUid(uid) {
-  const safeUid = String(uid || "").trim();
-  const tournamentId = String(getTournamentId() || "").trim();
-  if (!safeUid) return [];
-  try {
-    // 다른 대회 로그까지 전부 읽지 않도록 대회 조건도 서버 쿼리에 건다(등호 조건 2개는 단일 필드 인덱스로 처리됨)
-    const constraints = [where("uid", "==", safeUid)];
-    if (tournamentId) constraints.push(where("tournamentId", "==", tournamentId));
-    const snap = await getDocs(query(collection(db, "dealer_attendance_logs"), ...constraints));
-    return snap.docs
-      .map((d) => normalizeAttendanceLog({ id: d.id, ...(d.data() || {}) }))
-      .filter(
-        (log) =>
-          !tournamentId || String(log.tournamentId || "").trim() === tournamentId
-      );
-  } catch (err) {
-    console.warn("loadAttendanceLogsForUid:", err?.code || err);
-    return null;
-  }
-}
-
-function mergeAttendanceLogs(incoming = []) {
-  const byId = new Map((IX.attendanceLogs || []).map((l) => [String(l.id || ""), l]));
-  for (const log of incoming) {
-    byId.set(String(log.id || ""), normalizeAttendanceLog(log));
-  }
-  IX.attendanceLogs = Array.from(byId.values()).sort(
-    (a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)
-  );
-}
-
-function canEditWorkSummaryPay() {
-  const user = auth.currentUser;
-  return canShowTournamentOpsUi(
-    user?.email,
-    IX.currentUserProfile,
-    getTournamentId(),
-    IX.currentTournament
-      ? {
-          id: IX.currentTournament.id,
-          name: IX.currentTournament.name,
-          logoText: IX.currentTournament.logoText
-        }
-      : null,
-    user?.uid
-  );
-}
-
-function canEditWorkSummarySessions() {
-  return canEditWorkSummaryPay();
-}
-
-function canViewWorkSummaryPay() {
-  return Boolean(getWorkSummaryContext()?.uid);
-}
 
 function resetWorkSummaryPayState() {
   workSummaryPayProfile = null;
@@ -179,110 +78,6 @@ function readPayProfileFromDom(body, uid = "") {
     dailyRate,
     extras
   };
-}
-
-function renderPayBreakdownHtml(breakdown, profile = {}) {
-  const dayRows =
-    breakdown.days.length > 0
-      ? breakdown.days
-          .map(
-            (day) => `
-        <tr>
-          <td>${escapeHtml(day.label)}</td>
-          <td>${escapeHtml(wonLabel(day.pay))}</td>
-        </tr>`
-          )
-          .join("")
-      : `<tr><td colspan="2" class="work-summary-pay-breakdown-empty">정산 근무일 없음</td></tr>`;
-
-  const extras = Array.isArray(profile.extras) ? profile.extras : [];
-  const extrasRows = extras
-    .filter((item) => item.label || item.amount > 0)
-    .map(
-      (item) => `
-      <tr>
-        <td>${escapeHtml(item.label || "부가")}</td>
-        <td>${escapeHtml(wonLabel(item.amount))}</td>
-      </tr>`
-    )
-    .join("");
-
-  return `
-    <table class="work-summary-pay-breakdown-table">
-      <thead>
-        <tr>
-          <th>정산일</th>
-          <th>근무비</th>
-        </tr>
-      </thead>
-      <tbody>${dayRows}</tbody>
-    </table>
-    ${
-      extrasRows
-        ? `
-      <table class="work-summary-pay-breakdown-table">
-        <thead>
-          <tr>
-            <th>부가비용</th>
-            <th>금액</th>
-          </tr>
-        </thead>
-        <tbody>${extrasRows}</tbody>
-      </table>`
-        : ""
-    }
-    <div class="work-summary-pay-totals">
-      ${
-        breakdown.withholdingTotal > 0
-          ? `
-      <div class="work-summary-pay-total-row">
-        <span>근무비 TOTAL (세전)</span>
-        <strong>${escapeHtml(wonLabel(breakdown.grossWorkTotal))}</strong>
-      </div>
-      <div class="work-summary-pay-total-row is-deduction">
-        <span>원천징수 3.3%</span>
-        <strong>-${escapeHtml(wonLabel(breakdown.withholdingTotal))}</strong>
-      </div>`
-          : ""
-      }
-      <div class="work-summary-pay-total-row">
-        <span>근무비 TOTAL</span>
-        <strong>${escapeHtml(wonLabel(breakdown.workTotal))}</strong>
-      </div>
-      ${
-        breakdown.extrasTotal > 0
-          ? `
-      <div class="work-summary-pay-total-row">
-        <span>부가비용</span>
-        <strong>${escapeHtml(wonLabel(breakdown.extrasTotal))}</strong>
-      </div>`
-          : ""
-      }
-      <div class="work-summary-pay-total-row is-grand">
-        <span>최종지급액</span>
-        <strong>${escapeHtml(wonLabel(breakdown.grandTotal))}</strong>
-      </div>
-    </div>
-  `;
-}
-
-function renderPayExtraRow(extra = {}, canEdit = false) {
-  const label = escapeHtml(String(extra.label || ""));
-  const amount = Math.max(0, Number(extra.amount || 0) || 0);
-  if (!canEdit) {
-    return `
-      <li class="work-summary-pay-extra-row is-readonly">
-        <span>${label || "부가"}</span>
-        <strong>${escapeHtml(wonLabel(amount))}</strong>
-      </li>`;
-  }
-
-  return `
-    <li class="work-summary-pay-extra-row" data-pay-extra-row>
-      <input type="text" data-extra-label placeholder="항목명" value="${label}" />
-      <input type="number" data-extra-amount min="0" step="1000" placeholder="금액" value="${amount || ""}" />
-      <button type="button" class="mini-btn" data-extra-remove>삭제</button>
-    </li>`;
 }
 
 function renderWorkSummaryPaySection(profile, breakdown, canEdit) {
@@ -389,74 +184,6 @@ function updateWorkSummaryPayBreakdown(body, sessions = []) {
   });
 }
 
-function syncWorkSummaryModalTitle(ctx) {
-  const titleEl = document.getElementById("workSummaryModalTitle");
-  if (!titleEl) return;
-  if (ctx?.isAdminTarget) {
-    const name = ctx.nickname || "직원";
-    titleEl.textContent = `${name}님 근무 합계`;
-    return;
-  }
-  titleEl.textContent = "대회 근무 합계";
-}
-
-function renderWorkSummaryTimeChip(field, label, valueLabel, editable) {
-  if (editable) {
-    return `<button
-        type="button"
-        class="work-summary-time-chip work-summary-time-chip--editable"
-        data-session-picker="${field}"
-        title="탭하여 ${escapeHtml(label)} 시각 수정"
-      >
-        <span class="work-summary-time-chip-label">${escapeHtml(label)}</span>
-        <span class="work-summary-time-chip-value">${valueLabel}</span>
-      </button>`;
-  }
-
-  return `<div class="work-summary-time-chip">
-      <span class="work-summary-time-chip-label">${escapeHtml(label)}</span>
-      <span class="work-summary-time-chip-value">${valueLabel}</span>
-    </div>`;
-}
-
-function renderWorkSummarySessionRow(session, canEditSessions = false, canDeleteSession = false) {
-  const sessionKey = escapeHtml(String(session.sessionKey || ""));
-  const startLabel = escapeHtml(formatDatetimeKorean(session.startMs));
-  const endLabel = escapeHtml(formatDatetimeKorean(session.endMs));
-  const durationLabel = escapeHtml(formatWorkSessionDuration(session));
-  const open = session.open ? "1" : "0";
-
-  const endControl = session.open
-    ? `<span class="work-summary-session-open-label">진행 중</span>`
-    : renderWorkSummaryTimeChip("end", "종료", endLabel, canEditSessions);
-
-  const deleteBtn =
-    canDeleteSession && !session.open
-      ? `<button type="button" class="mini-btn work-summary-session-delete" data-session-delete title="이 근무 구간 삭제">삭제</button>`
-      : "";
-
-  return `
-    <li
-      class="work-summary-session ${session.open ? "is-open" : ""}"
-      data-session-key="${sessionKey}"
-      data-prev-start="${Number(session.startMs || 0)}"
-      data-prev-end="${Number(session.endMs || 0)}"
-      data-open="${open}"
-    >
-      <div class="work-summary-session-edit">
-        ${renderWorkSummaryTimeChip("start", "시작", startLabel, canEditSessions)}
-        <span class="work-summary-time-sep">~</span>
-        ${endControl}
-        ${session.open ? `<span class="work-summary-open-badge">근무 중</span>` : ""}
-      </div>
-      <div class="work-summary-session-footer">
-        <span class="work-summary-session-dur">${durationLabel}</span>
-        ${deleteBtn}
-      </div>
-    </li>
-  `;
-}
-
 function renderWorkSummaryModal() {
   refreshIndexDomRefs();
   const body = IX.workSummaryBody;
@@ -514,13 +241,6 @@ function renderWorkSummaryModal() {
     ${sessionsHead}
     ${sessionRows}
   `;
-}
-
-function withTimeout(promise, ms) {
-  return Promise.race([
-    promise,
-    new Promise((resolve) => setTimeout(() => resolve(null), ms))
-  ]);
 }
 
 async function openWorkSummaryModal() {
@@ -803,14 +523,6 @@ function closeWorkSummaryModal() {
   IX.workSummaryTarget = null;
   resetWorkSummaryPayState();
   closeModal(IX.workSummaryModal);
-}
-
-function getWorkSummarySessionsForPay() {
-  const ctx = getWorkSummaryContext();
-  if (!ctx?.uid) return [];
-  const derived = getDerivedForWorkSummary(ctx);
-  const logs = logsForWorkSummaryUid(ctx.uid);
-  return computeMyTournamentWorkSummary({ uid: ctx.uid }, logs, derived).sessions;
 }
 
 async function handleWorkSummaryPaySave() {

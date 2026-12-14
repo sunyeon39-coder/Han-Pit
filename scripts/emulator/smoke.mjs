@@ -6,6 +6,7 @@
  * 사용: node scripts/emulator/smoke.mjs [admin|dealer] [출력폴더]
  * 필요: Google Chrome
  */
+import { createServer } from "node:net";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,12 +19,20 @@ const EMAIL = who === "admin" ? "admin@hanpit.test" : "dealer07@hanpit.test";
 const BASE = "http://localhost:5050";
 const TID = "test-tournament";
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const PORT = 9335;
+// 빈 포트를 받아 쓴다 (예전 크롬이 남아 있어도 엉뚱한 크롬에 붙지 않게)
+const PORT = await new Promise((resolve) => {
+  const srv = createServer();
+  srv.listen(0, "127.0.0.1", () => { const { port } = srv.address(); srv.close(() => resolve(port)); });
+});
 const W = Number(process.env.W || 1280);
 const H = Number(process.env.H || 860);
 const MOBILE = process.env.MOBILE === "1";
 
 const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "hanpit-chrome-"))}`, "about:blank"], { stdio: "ignore" });
+// 중간에 실패해 끝나도 띄운 크롬은 반드시 닫는다
+process.on("exit", () => { try { chrome.kill(); } catch {} });
+process.on("uncaughtException", (err) => { console.error(err); process.exit(1); });
+process.on("unhandledRejection", (err) => { console.error(err); process.exit(1); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 for (let i = 0; i < 40; i++) {
   try { await fetch(`http://127.0.0.1:${PORT}/json/version`); break; } catch { await sleep(250); }

@@ -4,12 +4,13 @@
  * (demo-hanpit 가짜 프로젝트 + 127.0.0.1 에뮬레이터 주소만 사용).
  *
  * 만드는 것
- *  - 테스트 계정: 관리자 1명, 딜러 14명 (비밀번호 공통: hanpit-test-only)
+ *  - 테스트 계정: 관리자 1명, 시스템 관리자 1명(앱에 적힌 관리자 이메일, 에뮬레이터 안에만), 딜러 14명 (비밀번호 공통: hanpit-test-only)
  *  - 대회 1개 (TOPIC 포함), 이벤트 카드 2개
  *  - 좌석 16개 (4×4 격자, 6석 근무 중), 대기 5명, 근무 전 1명
  *
  * 사용: 에뮬레이터를 켠 뒤 `npm run emu:seed` (여러 번 실행해도 같은 상태로 덮어쓴다)
  */
+import { readFileSync } from "node:fs";
 const PROJECT = "demo-hanpit";
 const AUTH = "http://127.0.0.1:9099";
 const FS = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
@@ -61,6 +62,11 @@ async function resetEmulators() {
 
 /* ---------- 데이터 ---------- */
 const ADMIN = { uid: "test-admin", email: "admin@hanpit.test", nickname: "테스트관리자" };
+// 시스템 관리자(허브 "Access Manage") — 앱·규칙이 코드에 적힌 관리자 이메일로만 판단하므로,
+// 그 이메일을 js/app_config.js 에서 읽어 와 에뮬레이터 안에만 테스트 계정을 만든다 (실제 계정과 무관, 이메일을 여기 적지 않음).
+const ADMIN_EMAILS = (readFileSync(new URL("../../js/app_config.js", import.meta.url), "utf8").match(/ADMIN_EMAILS\s*=\s*\[([^\]]*)\]/)?.[1] || "")
+  .match(/"[^"]+"/g)?.map((x) => JSON.parse(x)) || [];
+export const SYSADMIN = { uid: "test-sysadmin", email: String(ADMIN_EMAILS[0] || ""), nickname: "시스템관리" };
 const DEALERS = Array.from({ length: 14 }, (_, i) => {
   const n = String(i + 1).padStart(2, "0");
   return { uid: `test-dealer-${n}`, email: `dealer${n}@hanpit.test`, nickname: `딜러${n}` };
@@ -90,8 +96,10 @@ function userDoc(u, role) {
 async function main() {
   await resetEmulators();
 
-  for (const u of [ADMIN, ...DEALERS]) await createAuthUser({ uid: u.uid, email: u.email, displayName: u.nickname });
+  const sys = SYSADMIN.email ? [SYSADMIN] : [];
+  for (const u of [ADMIN, ...sys, ...DEALERS]) await createAuthUser({ uid: u.uid, email: u.email, displayName: u.nickname });
   await setDoc(`users/${ADMIN.uid}`, userDoc(ADMIN, "admin"));
+  for (const u of sys) await setDoc(`users/${u.uid}`, userDoc(u, "admin"));
   for (const d of DEALERS) await setDoc(`users/${d.uid}`, userDoc(d, "user"));
 
   await setDoc(`tournaments/${TID}`, {
