@@ -2,7 +2,7 @@
 /**
  * 로컬 테스트 환경 동작 점검 — 관리자로 통합 배치도를 열고 실제 버튼을 눌러
  * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 교대 추천·근무 요약(엑셀) 창 → 좌석 추가·삭제 → 밀어내기 → 대기 자동 복구·정리 → Seat 번호·카드 바꾸기 → TV 모드
- * index: 딜러 출근·근무 합계·퇴근, 관리자 근무 합계·인건비 저장·전체 배치도 편집·인건비 페이지 / hub: 시스템 관리자 코드·허용 주고 빼기
+ * index: 딜러 출근·근무 합계·퇴근, 관리자 근무 합계·인건비 저장·전체 배치도 편집·인건비 페이지 / hub: 딜러 닉네임 → 대기 명단 반영, 시스템 관리자 코드·허용 주고 빼기
  * 결과가 에뮬레이터 DB 에 맞게 저장됐는지 확인한다.
  * (에뮬레이터 + emu:serve 가 켜져 있어야 함, 시작 전에 샘플 데이터를 다시 넣는다)
  *
@@ -396,6 +396,17 @@ await step("딜러 근무 합계 창 열기", async () => {
 });
 await step("딜러 퇴근하기", async () => {
   await clickUntil("DB 반영", `[data-self-action="checked_out"]:not([disabled])`, async () => (await getDoc(D13))?.status === "checked_out");
+});
+
+// ---------- 시나리오: 허브 프로필 (대기 중 딜러) ----------
+await loginAs("dealer07@hanpit.test");
+await step("닉네임 바꾸면 대기 명단 이름도 바뀜 (딜러07)", async () => {
+  await waitFor("Profile 버튼", () => has("#profileBtn"), 15000);
+  await click("#profileBtn");
+  await waitFor("프로필 창", () => evaluate(`!!document.getElementById("profileNickname")&&document.getElementById("profileNickname").offsetParent!==null`));
+  await evaluate(`(()=>{const i=document.getElementById("profileNickname");i.value="딜러칠";i.dispatchEvent(new Event("input",{bubbles:true}))})()`);
+  await click("#saveProfileBtn");
+  await waitFor("대기 행 이름", async () => !!(await waitingBy("딜러칠")), 15000);
 });
 
 // ---------- 시나리오: index (관리자) ----------

@@ -284,7 +284,9 @@ async function onSaveClick() {
     const result = await applyGlobalSeatRename(savedSeatId, nextLabel, nextEventId, nextBoxId);
     if (result?.ok) {
       closeSeatEditModal();
-    } else {
+    } else if (!result) {
+      // 실패 이유는 applyGlobalSeatRename 이 이미 알림으로 알려 준다(변경 없음·문서 없음 등) —
+      // 예전엔 여기서 한 번 더 "저장되지 않았습니다"를 띄워 알림이 두 번 떴다 (2026-12-16)
       alert("저장되지 않았습니다. 카드·Box·라벨을 확인한 뒤 다시 시도해 주세요.");
     }
   } catch (err) {

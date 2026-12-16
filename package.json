@@ -13,6 +13,7 @@
     "emu:seed": "node scripts/emulator/seed.mjs",
     "emu:serve": "npm run build && node scripts/emulator/serve.mjs",
     "emu:flows": "node scripts/emulator/flows.mjs",
+    "emu:buttons": "node scripts/emulator/buttons.mjs",
     "emu:smoke": "node scripts/emulator/smoke.mjs"
   },
   "devDependencies": {
