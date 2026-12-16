@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 로컬 테스트 환경 동작 점검 — 관리자로 통합 배치도를 열고 실제 버튼을 눌러
- * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 좌석 추가·삭제
+ * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 교대 추천·근무 요약(엑셀) 창 → 좌석 추가·삭제
  * index: 딜러 출근·근무 합계·퇴근, 관리자 근무 합계 / hub: 시스템 관리자 코드·허용 주고 빼기
  * 결과가 에뮬레이터 DB 에 맞게 저장됐는지 확인한다.
  * (에뮬레이터 + emu:serve 가 켜져 있어야 함, 시작 전에 샘플 데이터를 다시 넣는다)
@@ -207,6 +207,34 @@ await step("대기 수동 추가·삭제", async () => {
   const wid = await widOf("테스트대기");
   await click(`[data-delete-wid="${wid}"]`);
   await waitFor("삭제됨", async () => !(await waitingNames()).includes("테스트대기"));
+});
+await step("교대 추천 창 열기 · 종류 바꾸기 · 닫기", async () => {
+  await click("#openRotationSuggestBtn");
+  await waitFor("교대 추천 창", () => has(".gl-insight-modal .gl-rot-filter"));
+  if (!(await has(".gl-insight-modal .gl-rot-row, .gl-insight-modal .gl-insight-empty"))) throw new Error("추천 목록이 비어 있음");
+  const rows = () => evaluate(`document.querySelectorAll(".gl-insight-modal .gl-rot-row").length`);
+  const before = await rows();
+  // 빈 Seat 채우기 끄기 → 다시 켜기 (창이 새로 그려지고 원래대로)
+  for (let i = 0; i < 2; i++) {
+    await evaluate(`(()=>{const el=document.querySelector('input[data-rot-filter="fill"]');el.checked=!el.checked;el.dispatchEvent(new Event("change",{bubbles:true}))})()`);
+    await sleep(200);
+  }
+  if ((await rows()) !== before) throw new Error(`종류를 되돌렸는데 줄 수가 다름 (${before} → ${await rows()})`);
+  await click(".gl-insight-modal [data-insight-close]");
+  await waitFor("창 닫힘", async () => !(await has(".gl-insight-modal")));
+});
+await step("오늘 근무 요약 창 · 정렬 · 엑셀 내보내기", async () => {
+  await send("Browser.setDownloadBehavior", { behavior: "deny" });
+  await click("#openWorkSummaryBtn");
+  await waitFor("근무 요약 창", () => has(".gl-insight-modal .gl-ws-table, .gl-insight-modal .gl-insight-empty"));
+  if (await has(".gl-insight-modal [data-ws-sort]")) {
+    await click('.gl-insight-modal [data-ws-sort="name"]');
+    await waitFor("이름순 정렬", () => has('.gl-insight-modal [data-ws-sort="name"].is-active'));
+  }
+  await click("#glWsExportBtn");
+  await waitFor("내보내기 끝", () => evaluate(`(()=>{const b=document.getElementById("glWsExportBtn");return !!b&&!b.disabled&&/내려받았습니다/.test(document.body.innerText)})()`), 20000);
+  await click(".gl-insight-modal [data-insight-close]");
+  await waitFor("창 닫힘", async () => !(await has(".gl-insight-modal")));
 });
 await step("좌석 추가 (Seat 배치 칸에서 만들기)", async () => {
   const before = (await list("global_seats")).length;

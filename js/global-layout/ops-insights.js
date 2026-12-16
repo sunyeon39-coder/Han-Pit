@@ -9,44 +9,21 @@
  */
 import { GL } from "./state.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
-import {
-  escapeHtml,
-  isEmptyPerson,
-  seatCanvasDigitsOnly,
-  getGlobalSeatSeatedAtMs,
-  isPersonInPostSwapGrace,
-  toMillis
-} from "./utils.js";
-import {
-  getCurrentTournamentWaiting,
-  partitionWaitingForMobileDisplay,
-  getWaitingDisplayStartMs
-} from "./waiting.js";
+import { escapeHtml, seatCanvasDigitsOnly } from "./utils.js";
+import { getCurrentTournamentWaiting } from "./waiting.js";
 import { stagePendingSeatAssignment } from "./pending-seat-assignments.js";
-import { getRemoteStagedForSeat, getRemoteStagedForWaiting } from "./remote-staged-seats.js";
-import { seatAlertKind } from "../shared/seat-alert.js";
 import { renderSeats, renderWaiting } from "./panel-ui.js";
-import { planChainForStaging, describeChainPlan, findActiveChainForSeat, getRotationConfig, getBlockedSeatIds } from "./rotation-chain.js";
+import { describeChainPlan } from "./rotation-chain.js";
 import { showToast } from "../shared/toast.js";
-import { seatHistoryReasonLabel } from "./seat-history.js";
-import { dealerGamesOf, requiredGameForSeat } from "./dealer-games.js";
-import { loadArchivedSeatHistorySince } from "../shared/seat-history-archive.js";
+import { MIN, fmtShort } from "./ops-insights-format.js";
+import { hasActiveRotationChains, computeRotationSuggestions } from "./ops-rotation-suggest.js";
+import { computeWorkSummary, refreshArchivedSeats } from "./ops-work-summary.js";
+import { exportWorkReport } from "./ops-work-report.js";
 
-/* 삭제된 Seat 이력(global_seats_archive) — 근무 요약이 열릴 때·1분마다 다시 읽는다 */
-let archivedSeats = [];
-let archivedFor = "";
-async function refreshArchivedSeats(nowMs = Date.now()) {
-  const dayStart = operationalDayStartMs(nowMs);
-  try {
-    archivedSeats = await loadArchivedSeatHistorySince(GL.tournamentId, dayStart);
-    archivedFor = `${GL.tournamentId}|${dayStart}`;
-  } catch (err) {
-    console.warn("work summary archive:", err?.code || err);
-  }
-}
-
-const MIN = 60 * 1000;
-const OP_DAY_START_HOUR = 6;
+// 예전 import 경로 유지
+export { computeRotationSuggestions } from "./ops-rotation-suggest.js";
+export { operationalDayStartMs, computeWorkSummary } from "./ops-work-summary.js";
+export { exportWorkReport } from "./ops-work-report.js";
 
 /* ---------------- 공통 모달 ---------------- */
 
@@ -102,23 +79,6 @@ function setModalBody(bodyHtml, footHtml) {
   if (foot && footHtml !== undefined) foot.innerHTML = footHtml;
 }
 
-function fmtShort(ms) {
-  const totalMin = Math.floor(Math.max(0, ms) / MIN);
-  const h = Math.floor(totalMin / 60);
-  const m = totalMin % 60;
-  return h ? `${h}시간 ${m}분` : `${m}분`;
-}
-
-function seatLabel(s) {
-  return `SEAT ${seatCanvasDigitsOnly(s?.label, s?.no) || String(s?.label ?? s?.no ?? "").trim() || "-"}`;
-}
-
-function personKey({ uid = "", name = "" } = {}) {
-  const u = String(uid || "").trim();
-  if (u) return `u:${u}`;
-  return `n:${String(name || "").trim()}`;
-}
-
 /* ---------------- 1) 교대 추천 ---------------- */
 
 /** 추천 종류 필터 — 빈 Seat 채우기(fill) / 오래 앉은 Seat 교대(swap). 기기별로 기억 */
@@ -143,141 +103,6 @@ function saveRotFilter() {
   }
 }
 
-/** 켜져 있는 로테이션 체인이 하나라도 있는지 */
-function hasActiveRotationChains() {
-  const cfg = getRotationConfig();
-  if (!cfg.enabled) return false;
-  return Object.values(cfg.chains || {}).some(
-    (c) => c && c.enabled !== false && c.blocked !== true && Array.isArray(c.seatIds) && c.seatIds.length > 1
-  );
-}
-
-/** 지금 상태로 추천 목록 계산 — [{ seat, waiting, kind: "fill"|"swap", seatedMs, waitMs }] */
-export function computeRotationSuggestions(nowMs = Date.now(), { fill = true, swap = true, rotation = false } = {}) {
-  const seats = Array.isArray(GL.globalSeats) ? GL.globalSeats : [];
-  const pendingWids = new Set(
-    [...GL.pendingSeatAssignments.values()].map((p) => String(p?.waiting?.id || "").trim()).filter(Boolean)
-  );
-
-  const { normal } = partitionWaitingForMobileDisplay(getCurrentTournamentWaiting());
-  const waiting = normal.filter((w) => {
-    const wid = String(w?.id || "").trim();
-    if (!wid || pendingWids.has(wid)) return false;
-    if (getRemoteStagedForWaiting(wid).length) return false;
-    return !isPersonInPostSwapGrace(seats, { uid: w.uid, name: w.name });
-  });
-
-  const blocked = getBlockedSeatIds(); // 블락된 체인 테이블 — 지금 안 쓰는 자리
-  const usable = seats.filter((s) => {
-    const sid = String(s?.seatId || "").trim();
-    if (!sid) return false;
-    if (blocked.has(sid)) return false;
-    if (GL.pendingSeatAssignments.has(sid)) return false;
-    if (getRemoteStagedForSeat(sid).length) return false;
-    if (!isEmptyPerson(String(s?.incomingPerson || "").trim())) return false; // 이미 교대 예정
-    if (seatAlertKind(s)) return false; // 비상/Break 표시 중인 좌석은 사람이 판단
-    return true;
-  });
-
-  const seatedMsOf = (s) => nowMs - (getGlobalSeatSeatedAtMs(s) || nowMs);
-  const isSeated = (s) => !isEmptyPerson(String(s?.person || "").trim());
-
-  const rotationActive = hasActiveRotationChains();
-  const rotationMode = rotation && rotationActive;
-
-  // 빈 Seat 채우기 (새 스탠바이)
-  //  - 기본: 체인 안이든 밖이든 빈 Seat 에 바로
-  //  - 로테이션 체크 시: 비어 있는 ▶ 시작 Seat 에만 (체인 중간·체인 밖 빈 자리는 건드리지 않는다)
-  const empty = usable
-    .filter((s) => !isSeated(s))
-    .filter((s) => !rotationMode || findActiveChainForSeat(String(s.seatId || "").trim())?.index === 0)
-    .sort((a, b) => String(a.label ?? a.no ?? "").localeCompare(String(b.label ?? b.no ?? ""), "ko", { numeric: true }))
-    .map((s) => ({ s, seatedMs: 0, plan: null }));
-
-  // 교대
-  //  - 기본: 오래 앉은 Seat 순 (체인 무관, 예전 그대로)
-  //  - 로테이션 체크 시: 로테이션 체인의 ▶ 시작 Seat 에서만 교대 (밀어내기로 체인 전체가 돈다)
-  const longSeated = usable
-    .filter(isSeated)
-    .filter((s) => !rotationMode || findActiveChainForSeat(String(s.seatId || "").trim())?.index === 0)
-    .map((s) => {
-      const plan = rotationMode ? planChainForStaging(String(s.seatId || "").trim()) : null;
-      // 시작 Seat 끼리의 순서: 이번에 움직이는 사람 중 가장 오래 앉은 시간
-      const moved = plan ? plan.moves.map((m) => m.seat).filter(isSeated) : [];
-      return { s, seatedMs: Math.max(seatedMsOf(s), ...moved.map(seatedMsOf)), plan };
-    })
-    .sort((a, b) => b.seatedMs - a.seatedMs);
-  const doSwap = rotationMode || swap;
-
-  // 게임 태그 짝짓기
-  //  1) 게임 테이블(PLO 등 카드) Seat 먼저 — 그 게임 태그가 있는 대기자 중 오래 기다린 사람
-  //  2) 일반 Seat — 태그 없는 대기자 먼저, 모자랄 때만 태그 있는 대기자
-  //     → 대기자가 Seat(체인 ▶ 시작 테이블)보다 많으면 남는 사람은 태그 있는 사람이 되어
-  //       게임 테이블용으로 대기에 남는다(교대에 넣지 않음)
-  //  "태그 있음"은 지금 배치도에 실제로 있는 게임 테이블의 게임 기준(없는 게임 태그는 일반 취급)
-  const activeGames = new Set(seats.map((s) => requiredGameForSeat(s)).filter(Boolean));
-  const isReserved = (w) => dealerGamesOf(w).some((g) => activeGames.has(g));
-  const used = new Set();
-  const pick = (seat) => {
-    const need = requiredGameForSeat(seat);
-    if (need) {
-      for (let i = 0; i < waiting.length; i += 1) {
-        if (!used.has(i) && dealerGamesOf(waiting[i]).includes(need)) return i;
-      }
-      return -1;
-    }
-    for (let i = 0; i < waiting.length; i += 1) {
-      if (!used.has(i) && !isReserved(waiting[i])) return i;
-    }
-    for (let i = 0; i < waiting.length; i += 1) {
-      if (!used.has(i)) return i;
-    }
-    return -1;
-  };
-  const queue = [
-    ...(fill ? empty : []).map((x) => ({ ...x, kind: "fill" })),
-    ...(doSwap ? longSeated : []).map((x) => ({ ...x, kind: "swap" }))
-  ];
-  const gameFirst = [...queue.filter((x) => requiredGameForSeat(x.s)), ...queue.filter((x) => !requiredGameForSeat(x.s))];
-  const picked = new Map();
-  let skippedForGame = 0;
-  for (const x of gameFirst) {
-    if (used.size >= waiting.length) break;
-    const i = pick(x.s);
-    if (i < 0) {
-      if (requiredGameForSeat(x.s)) skippedForGame += 1;
-      continue;
-    }
-    used.add(i);
-    picked.set(x, waiting[i]);
-  }
-  // 화면 순서는 예전처럼: 빈 Seat → 교대(오래 앉은 순 / ▶ 시작 Seat 순)
-  const out = [];
-  for (const x of queue) {
-    const w = picked.get(x);
-    if (!w) continue;
-    out.push({
-      seat: x.s,
-      waiting: w,
-      kind: x.kind,
-      seatedMs: x.seatedMs,
-      plan: x.plan,
-      waitMs: nowMs - getWaitingDisplayStartMs(w),
-      game: requiredGameForSeat(x.s)
-    });
-  }
-  const reservedLeft = waiting.filter((w, i) => !used.has(i) && isReserved(w)).length;
-  return {
-    suggestions: out,
-    waitingCount: waiting.length,
-    longSeatedCount: longSeated.length,
-    emptyCount: empty.length,
-    skippedForGame,
-    reservedLeft,
-    rotationActive,
-    rotationMode
-  };
-}
 
 let lastSuggestions = [];
 
@@ -401,129 +226,6 @@ function applyRotationSelection() {
     renderWaiting(getCurrentTournamentWaiting());
     showToast(`${staged}건 임시 배치했습니다. 배치확인을 눌러 저장하세요.`);
   }
-}
-
-/* ---------------- 2) 오늘 근무 요약 ---------------- */
-
-/** 운영일 시작(06:00 KST) ms — 06시 전이면 전날 06시 */
-export function operationalDayStartMs(nowMs = Date.now()) {
-  const KST = 9 * 60 * MIN; // Asia/Seoul — 서머타임 없음
-  const local = new Date(nowMs + KST);
-  let start = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), OP_DAY_START_HOUR) - KST;
-  if (start > nowMs) start -= 24 * 60 * MIN;
-  return start;
-}
-
-export function computeWorkSummary(nowMs = Date.now()) {
-  const dayStart = operationalDayStartMs(nowMs);
-  const seats = Array.isArray(GL.globalSeats) ? GL.globalSeats : [];
-  const people = new Map();
-  /** 리포트(엑셀) "배치 상세"용 — 사람·Seat·구간 단위 */
-  const sessionRows = [];
-
-  const touch = ({ uid, name }) => {
-    const key = personKey({ uid, name });
-    if (!people.has(key)) {
-      people.set(key, {
-        key,
-        name: String(name || "").trim() || "-",
-        totalMs: 0,
-        sessions: 0,
-        longestMs: 0,
-        spans: [],
-        lastLeftAt: 0,
-        status: "",
-        statusMs: 0,
-        statusSort: 2
-      });
-    }
-    const p = people.get(key);
-    if (name && p.name === "-") p.name = String(name).trim();
-    return p;
-  };
-
-  const addSession = (p, from, to, detail = {}) => {
-    const a = Math.max(Number(from) || 0, dayStart);
-    const b = Math.min(Number(to) || 0, nowMs);
-    if (!(b > a)) return;
-    p.sessions += 1;
-    p.spans.push([a, b]);
-    sessionRows.push({ name: p.name, seat: detail.seat || "", from: a, to: b, ms: b - a, reason: detail.reason || "" });
-  };
-
-  // 같은 기록이 살아 있는 Seat 과 보관소(삭제 후 같은 라벨로 다시 만든 Seat)에 둘 다 있을 수 있어 한 번만 센다
-  const seenEntries = new Set();
-  const addHistory = (history, seatName) => {
-    for (const h of history) {
-      if (!h || isEmptyPerson(String(h.person || "").trim())) continue;
-      const leftAt = toMillis(h.leftAt);
-      if (!leftAt || leftAt < dayStart) continue;
-      const seatedAt = toMillis(h.seatedAt) || leftAt;
-      const k = `${String(h.personUid || "").trim() || String(h.person).trim()}|${Math.round(seatedAt / 1000)}|${Math.round(leftAt / 1000)}`;
-      if (seenEntries.has(k)) continue;
-      seenEntries.add(k);
-      const p = touch({ uid: h.personUid, name: h.person });
-      addSession(p, seatedAt, leftAt, { seat: seatName, reason: seatHistoryReasonLabel(h.reason) });
-      p.lastLeftAt = Math.max(p.lastLeftAt, leftAt);
-    }
-  };
-  for (const s of seats) {
-    addHistory(Array.isArray(s?.seatHistory) ? s.seatHistory : [], seatLabel(s));
-  }
-  if (archivedFor === `${GL.tournamentId}|${dayStart}`) {
-    for (const a of archivedSeats) addHistory(a.seatHistory, `${a.label || "-"} (삭제)`);
-  }
-  for (const s of seats) {
-    const person = String(s?.person || "").trim();
-    if (!isEmptyPerson(person)) {
-      const p = touch({ uid: s.personUid, name: person });
-      const seatedAt = getGlobalSeatSeatedAtMs(s) || nowMs;
-      addSession(p, seatedAt, nowMs, { seat: seatLabel(s), reason: "근무 중" });
-      p.status = `${seatLabel(s)} 근무`;
-      p.statusMs = nowMs - seatedAt;
-      p.statusSort = 0;
-    }
-  }
-
-  for (const w of getCurrentTournamentWaiting()) {
-    const p = touch({ uid: w.uid, name: w.name });
-    if (p.statusSort === 0) continue;
-    p.status = "대기";
-    p.statusMs = nowMs - getWaitingDisplayStartMs(w);
-    p.statusSort = 1;
-  }
-
-  // 근무 시간은 구간을 합친 뒤 계산 — 배치 10분 안에 다른 Seat 으로 옮기면 새 Seat 착석 시각이
-  // 처음 시각을 이어받아 두 구간이 겹친다(같은 시간을 두 번 세지 않게). 1분 안쪽 틈은 연속으로 본다.
-  for (const p of people.values()) {
-    const spans = p.spans.sort((x, y) => x[0] - y[0]);
-    let total = 0;
-    let longest = 0;
-    let cur = null;
-    for (const [a, b] of spans) {
-      if (cur && a <= cur[1] + MIN) {
-        if (b > cur[1]) {
-          total += b - Math.max(a, cur[1]);
-          cur[1] = b;
-        }
-      } else {
-        total += b - a;
-        cur = [a, b];
-      }
-      longest = Math.max(longest, cur[1] - cur[0]);
-    }
-    p.totalMs = total;
-    p.longestMs = longest;
-    delete p.spans;
-  }
-
-  const list = [...people.values()];
-  list.sort((a, b) => b.totalMs - a.totalMs || a.name.localeCompare(b.name, "ko"));
-  // 평균은 오늘 한 번이라도 근무한 사람 기준 — 막 출근한 0분 인원이 평균을 끌어내려 "많음"이 남발되지 않게
-  const worked = list.filter((p) => p.totalMs > 0);
-  const avgMs = worked.length ? worked.reduce((acc, p) => acc + p.totalMs, 0) / worked.length : 0;
-  sessionRows.sort((x, y) => x.from - y.from || x.name.localeCompare(y.name, "ko"));
-  return { list, dayStart, avgMs, sessionRows };
 }
 
 let summarySort = "total";
@@ -654,109 +356,5 @@ function onModalChange(e) {
     rotFilter = { ...rotFilter, [kind]: el.checked };
     saveRotFilter();
     if (modalKind === "rotation") setModalBody(rotationBodyHtml(), rotationFootHtml());
-  }
-}
-
-/* ---------------- 리포트 내보내기 (엑셀) ---------------- */
-
-const XLSX_CDN = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
-let xlsxPromise = null;
-
-function loadXlsx() {
-  if (window.XLSX) return Promise.resolve(window.XLSX);
-  if (!xlsxPromise) {
-    xlsxPromise = new Promise((resolve, reject) => {
-      const el = document.createElement("script");
-      el.src = XLSX_CDN;
-      el.async = true;
-      el.onload = () => (window.XLSX ? resolve(window.XLSX) : reject(new Error("XLSX missing")));
-      el.onerror = () => {
-        xlsxPromise = null;
-        reject(new Error("XLSX load failed"));
-      };
-      document.head.appendChild(el);
-    });
-  }
-  return xlsxPromise;
-}
-
-function fmtKst(ms, withDate = false) {
-  if (!ms) return "";
-  return new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    ...(withDate ? { month: "2-digit", day: "2-digit" } : {}),
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23"
-  }).format(new Date(ms));
-}
-
-function fmtHm(ms) {
-  const totalMin = Math.round(Math.max(0, ms) / MIN);
-  return `${Math.floor(totalMin / 60)}:${String(totalMin % 60).padStart(2, "0")}`;
-}
-
-function dayKeyKst(ms) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
-}
-
-function csvCell(v) {
-  const t = String(v ?? "");
-  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-}
-
-function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-}
-
-/** 오늘 근무 리포트 — 엑셀(요약/배치 상세). 라이브러리를 못 불러오면 CSV(상세)로 대신 받는다. */
-export async function exportWorkReport() {
-  const nowMs = Date.now();
-  await refreshArchivedSeats(nowMs);
-  const { list, dayStart, sessionRows } = computeWorkSummary(nowMs);
-  const day = dayKeyKst(dayStart);
-  const base = `HanPit_근무리포트_${day}`;
-
-  const summaryAoa = [
-    [`운영일 ${day} 06:00 ~ ${fmtKst(nowMs, true)} 기준 · 좌석 이력 기준(삭제된 Seat 포함) 대략치`],
-    [],
-    ["이름", "오늘 근무 (h:mm)", "오늘 근무 (분)", "배치 횟수", "최장 연속 (분)", "지금 상태"],
-    ...list.map((p) => [
-      p.name,
-      fmtHm(p.totalMs),
-      Math.round(p.totalMs / MIN),
-      p.sessions,
-      Math.round(p.longestMs / MIN),
-      p.status ? `${p.status} (${fmtShort(p.statusMs)})` : ""
-    ])
-  ];
-  const detailAoa = [
-    ["이름", "SEAT", "시작", "종료", "근무 (분)", "구분"],
-    ...sessionRows.map((r) => [r.name, r.seat, fmtKst(r.from, true), fmtKst(r.to, true), Math.round(r.ms / MIN), r.reason])
-  ];
-
-  try {
-    const XLSX = await loadXlsx();
-    const wb = XLSX.utils.book_new();
-    const ws1 = XLSX.utils.aoa_to_sheet(summaryAoa);
-    ws1["!cols"] = [{ wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 10 }, { wch: 14 }, { wch: 26 }];
-    const ws2 = XLSX.utils.aoa_to_sheet(detailAoa);
-    ws2["!cols"] = [{ wch: 14 }, { wch: 10 }, { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 10 }];
-    XLSX.utils.book_append_sheet(wb, ws1, "요약");
-    XLSX.utils.book_append_sheet(wb, ws2, "배치 상세");
-    XLSX.writeFile(wb, `${base}.xlsx`);
-    showToast("엑셀 파일을 내려받았습니다.");
-  } catch (err) {
-    console.warn("xlsx unavailable, falling back to CSV:", err?.message || err);
-    const csv = "\ufeff" + [...summaryAoa.slice(2), [], ...detailAoa].map((row) => row.map(csvCell).join(",")).join("\r\n");
-    downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), `${base}.csv`);
-    showToast("엑셀 라이브러리를 불러오지 못해 CSV로 내려받았습니다.", { tone: "warn" });
   }
 }
