@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 로컬 테스트 환경 동작 점검 — 관리자로 통합 배치도를 열고 실제 버튼을 눌러
- * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 교대 추천·근무 요약(엑셀) 창 → 좌석 추가·삭제 → 밀어내기 → 대기 자동 복구·정리 → Seat 번호·카드 바꾸기
+ * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 교대 추천·근무 요약(엑셀) 창 → 좌석 추가·삭제 → 밀어내기 → 대기 자동 복구·정리 → Seat 번호·카드 바꾸기 → TV 모드
  * index: 딜러 출근·근무 합계·퇴근, 관리자 근무 합계·인건비 저장 / hub: 시스템 관리자 코드·허용 주고 빼기
  * 결과가 에뮬레이터 DB 에 맞게 저장됐는지 확인한다.
  * (에뮬레이터 + emu:serve 가 켜져 있어야 함, 시작 전에 샘플 데이터를 다시 넣는다)
@@ -365,6 +365,18 @@ await step("Seat 여러 개 카드 바꾸기 (13·14 SIDE → MAIN)", async () =
     const all = await list("global_seats");
     throw new Error(e.message + " · " + all.filter((s) => s.seatId === "seat_t13" || s.seatId === "seat_t14").map((s) => `${s._id}:${s.currentEventId}`).join(", "));
   });
+});
+await step("TV 모드 열기 · 시계·대기 순서 표시 · Esc 로 닫기", async () => {
+  await click("#openTvModeBtn");
+  await waitFor("TV 화면", () => has(".gl-tv .gl-tv__clock"));
+  await waitFor("시계·대기 순서", () => evaluate(`document.querySelector(".gl-tv__clock").textContent.trim().length>0 && document.querySelectorAll(".gl-tv__waiting li").length>0`)).catch(async (e) => {
+    throw new Error(e.message + " · " + (await evaluate(`document.querySelector(".gl-tv")?.innerText.slice(0,200).replace(/\\s+/g," ")`)));
+  });
+  const shown = await evaluate(`document.querySelectorAll(".gl-tv__waiting li").length`);
+  const inDb = (await list("global_waiting")).filter((w) => !w.blockChecked && !w.preShift).length;
+  if (shown !== inDb) throw new Error(`대기 순서 ${shown}명 · DB 대기 ${inDb}명`);
+  await evaluate(`document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))`);
+  await waitFor("TV 닫힘", async () => !(await has(".gl-tv")));
 });
 
 // ---------- 시나리오: index (딜러) ----------
