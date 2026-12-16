@@ -2,7 +2,7 @@
 /**
  * 로컬 테스트 환경 동작 점검 — 관리자로 통합 배치도를 열고 실제 버튼을 눌러
  * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 교대 추천·근무 요약(엑셀) 창 → 좌석 추가·삭제 → 밀어내기 → 대기 자동 복구·정리 → Seat 번호·카드 바꾸기
- * index: 딜러 출근·근무 합계·퇴근, 관리자 근무 합계 / hub: 시스템 관리자 코드·허용 주고 빼기
+ * index: 딜러 출근·근무 합계·퇴근, 관리자 근무 합계·인건비 저장 / hub: 시스템 관리자 코드·허용 주고 빼기
  * 결과가 에뮬레이터 DB 에 맞게 저장됐는지 확인한다.
  * (에뮬레이터 + emu:serve 가 켜져 있어야 함, 시작 전에 샘플 데이터를 다시 넣는다)
  *
@@ -395,6 +395,26 @@ await step("관리자 — 딜러 운영 칸 펼치고 딜러 근무 합계 열�
   await waitFor("근무 합계 버튼", () => has("[data-admin-work-summary]"));
   await click("[data-admin-work-summary]");
   await waitFor("창 열림", async () => (await isShown("#workSummaryModal")) && (await evaluate(`document.getElementById("workSummaryBody").textContent.length>0`)));
+  await click("#closeWorkSummaryBtn");
+});
+await step("관리자 — 근무 합계에서 인건비 저장 (시급 + 추가 항목)", async () => {
+  const uid = await evaluate(`document.querySelector("[data-admin-work-summary]")?.getAttribute("data-admin-uid")||""`);
+  if (!uid) throw new Error("근무 합계 버튼의 딜러를 못 찾음");
+  await click("[data-admin-work-summary]");
+  await waitFor("인건비 칸", () => has("#workSummaryBody [data-pay-hourly]"), 15000);
+  const setVal = (sel, v) => evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(sel)});el.value=${JSON.stringify(String(v))};el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))})()`);
+  await setVal("#workSummaryBody [data-pay-hourly]", 15000);
+  await click("#workSummaryBody [data-pay-extra-add]");
+  await waitFor("추가 항목 줄", () => has("#workSummaryBody [data-pay-extra-row] [data-extra-label]"));
+  await setVal("#workSummaryBody [data-pay-extra-row]:last-child [data-extra-label]", "교통비");
+  await setVal("#workSummaryBody [data-pay-extra-row]:last-child [data-extra-amount]", 5000);
+  await click("#workSummaryBody [data-pay-save]");
+  await waitFor("DB 반영", async () => {
+    const p = await getDoc(`tournaments/${TID}/dealer_pay_profiles/${uid}`);
+    return p?.hourlyRate === 15000 && (p.extras || []).some((x) => x.label === "교통비" && x.amount === 5000);
+  }).catch(async (e) => {
+    throw new Error(e.message + " · DB " + JSON.stringify(await getDoc(`tournaments/${TID}/dealer_pay_profiles/${uid}`)));
+  });
   await click("#closeWorkSummaryBtn");
 });
 
