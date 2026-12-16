@@ -67,6 +67,8 @@ export async function recoverRemovedSeatPeopleToWaiting(removedSeats = [], curre
     if (!key || seen.has(key)) continue;
     seen.add(key);
     if (isPersonStillSeated(currentSeats, person)) continue;
+    // 600ms 기다리는 사이 다른 Seat 에 앉았거나 저장이 끝났을 수 있다 — 지금 화면 기준으로 한 번 더
+    if (isPersonStillSeated(GL.globalSeats, person)) continue;
     // 이미 퇴근한 사람은 대기로 되살리지 않는다(2026-12-12)
     if (person.uid && String(GL.attendanceByUid?.get?.(person.uid)?.status || "").trim() === "checked_out") continue;
     people.push(person);

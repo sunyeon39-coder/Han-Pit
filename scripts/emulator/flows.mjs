@@ -597,6 +597,36 @@ await step("허브 — 직접 허용 · 허용 해제", async () => {
   await waitFor("해제됨", async () => !(await getDoc(U14))?.allowedEvents?.[TID]);
 });
 
+// ---------- 시나리오: 교대 추천 일괄 배치 (새 데이터) ----------
+// 여러 명을 한꺼번에 배치하는 동안 늦게 온 스냅샷 때문에 방금 앉힌 사람이 대기로 되살아나
+// Seat·대기에 중복으로 남던 문제(2026-12-16) — 즉시확인 후 20초 동안 중복이 없어야 한다
+execFileSync(process.execPath, [join(here, "seed.mjs")], { stdio: "ignore" });
+await loginAs("admin@hanpit.test");
+await send("Page.navigate", { url: `${BASE}/global-layout.html?tournamentId=${TID}` });
+await step("교대 추천 → 전체 임시 배치 → 즉시확인 → Seat·대기 중복 없음 (20초)", async () => {
+  await waitFor("대기 목록", () => has("[data-wid]"), 20000);
+  await sleep(1500);
+  await click("#openRotationSuggestBtn");
+  await waitFor("추천 목록", () => has(".gl-insight-modal .gl-rot-row"));
+  const n = await evaluate(`document.querySelectorAll(".gl-insight-modal .gl-rot-row").length`);
+  if (n < 3) throw new Error(`추천이 ${n}건뿐 (여러 명 일괄 배치가 안 됨)`);
+  await evaluate(`(()=>{const a=document.querySelector("input[data-rot-all]");if(a&&!a.checked)a.click()})()`);
+  await click("#glRotApplyBtn");
+  await waitFor("즉시확인 버튼", () => has("#waitConfirmAssignNowBtn"));
+  await click("#waitConfirmAssignNowBtn");
+  const dups = async () => {
+    const seated = new Set();
+    for (const st of await list("global_seats")) for (const k of ["person", "incomingPerson"]) if (!isEmpty(st[k]) && st[k] !== "-") seated.add(st[k]);
+    return (await waitingNames()).filter((x) => seated.has(x));
+  };
+  await waitFor(`${n}명 앉음`, async () => (await list("global_seats")).filter((x) => !isEmpty(x.person)).length >= 6 + n, 20000);
+  for (let t = 0; t < 10; t++) {
+    const d = await dups();
+    if (d.length) throw new Error(`${(t + 1) * 2}초째 중복: ${d.join(", ")}`);
+    await sleep(2000);
+  }
+});
+
 console.log(`\n동작 점검: ${passed}/${results.length} 통과`);
 ws.close();
 chrome.kill();

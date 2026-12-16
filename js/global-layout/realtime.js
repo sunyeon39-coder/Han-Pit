@@ -170,10 +170,17 @@ function applyGlobalSeatsFromSnapshot(snap, prevSeatsRef = { value: [] }) {
   const nextBySeatId = new Map(
     nextSeats.map((s) => [String(s?.seatId || "").trim(), s])
   );
+  const mergedBySeatId = new Map(
+    mergedSeats.map((s) => [String(s?.seatId || "").trim(), s])
+  );
+  // "사라진 사람" 판단은 합친 결과(mergedSeats) 기준 — 서버 스냅샷(nextSeats)만 보면, 여러 명을 한꺼번에
+  // 배치(교대 추천·배치확인)하는 동안 아직 저장 안 된 Seat 이 늦게 온 스냅샷에서 비어 보여, 방금 앉힌
+  // 사람을 "Seat 에서 사라졌다"며 대기로 되살려 Seat·대기에 중복으로 남았다 (2026-12-16).
+  // 합칠 때 방금 앉힌 로컬 Seat 을 지켰다면 사라진 게 아니다.
   const removedOccupiedSeats = prevSeatsRef.value.filter((s) => {
     const sid = String(s?.seatId || "").trim();
     if (!sid || !nextSeatIds.has(sid)) return false;
-    const next = nextBySeatId.get(sid);
+    const next = mergedBySeatId.get(sid);
     if (!next) return false;
     const prevName = String(s?.person || "").trim();
     const nextName = String(next?.person || "").trim();
@@ -479,7 +486,7 @@ export function bindRealtime() {
         return;
       }
     }
-    const { removedOccupiedSeats, nextSeats, historyGaps } = applyGlobalSeatsFromSnapshot(
+    const { removedOccupiedSeats, historyGaps } = applyGlobalSeatsFromSnapshot(
       snap,
       prevSeatsRef
     );
@@ -505,7 +512,7 @@ export function bindRealtime() {
       !snap.metadata?.fromCache &&
       !snap.metadata?.hasPendingWrites
     ) {
-      scheduleRecoverRemovedSeatPeople(removedOccupiedSeats, nextSeats);
+      scheduleRecoverRemovedSeatPeople(removedOccupiedSeats, GL.globalSeats);
     }
   }
 
