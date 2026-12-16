@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 로컬 테스트 환경 동작 점검 — 관리자로 통합 배치도를 열고 실제 버튼을 눌러
- * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 교대 추천·근무 요약(엑셀) 창 → 좌석 추가·삭제 → 밀어내기 → 대기 자동 복구·정리
+ * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 교대 추천·근무 요약(엑셀) 창 → 좌석 추가·삭제 → 밀어내기 → 대기 자동 복구·정리 → Seat 번호·카드 바꾸기
  * index: 딜러 출근·근무 합계·퇴근, 관리자 근무 합계 / hub: 시스템 관리자 코드·허용 주고 빼기
  * 결과가 에뮬레이터 DB 에 맞게 저장됐는지 확인한다.
  * (에뮬레이터 + emu:serve 가 켜져 있어야 함, 시작 전에 샘플 데이터를 다시 넣는다)
@@ -332,6 +332,39 @@ await step("자동 정리 — 퇴근 처리된 사람은 대기에서 빠짐 (�
   await waitFor("대기에서 빠짐", async () => !(await waitingNames()).includes("딜러11"), 20000);
   await sleep(2500); // 복구 쪽이 퇴근한 사람을 되살리지 않는지
   if ((await waitingNames()).includes("딜러11")) throw new Error("퇴근했는데 대기로 되살아남");
+});
+await step("Seat 번호 바꾸기 (10 → 10A → 10)", async () => {
+  const rename = async (to) => {
+    await waitFor("이름 바꾸기 버튼", () => has('[data-rename-seat="seat_t10"]'));
+    await click('[data-rename-seat="seat_t10"]');
+    await waitFor("Seat 수정 창", () => evaluate(`document.getElementById("globalSeatEditLabel")?.value === "${to === "10A" ? "10" : "10A"}"`));
+    await evaluate(`(()=>{const el=document.getElementById("globalSeatEditLabel");el.value=${JSON.stringify(to)};el.dispatchEvent(new Event("input",{bubbles:true}))})()`);
+    await click("#globalSeatEditSave");
+    await waitFor(`DB 라벨 ${to}`, async () => (await seatBy("seat_t10"))?.label === to);
+    await sleep(800);
+  };
+  await rename("10A");
+  await rename("10");
+});
+await step("Seat 여러 개 카드 바꾸기 (13·14 SIDE → MAIN)", async () => {
+  if ((await seatBy("seat_t13"))?.currentEventId !== "ev-side") throw new Error("시작 상태가 SIDE 가 아님");
+  // 13 은 그냥 클릭(다른 선택 지움), 14 는 Ctrl+클릭으로 더한다
+  for (const [sid, ctrl] of [["seat_t13", false], ["seat_t14", true]]) {
+    await evaluate(`document.querySelector('.seat-box[data-seat-id="${sid}"]').dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:${ctrl}}))`);
+    await sleep(400);
+  }
+  await click("[data-bulk-card]");
+  await waitFor("카드 목록", () => has('.gl-bulk-card-modal [data-bc-pick="ev-main"]'));
+  if (!(await evaluate(`/Seat 2개/.test(document.querySelector(".gl-bulk-card-modal .gl-insight-modal__title").textContent)`))) throw new Error("선택한 Seat 수가 2개가 아님: " + (await evaluate(`document.querySelector(".gl-bulk-card-modal .gl-insight-modal__title").textContent`)));
+  await click('.gl-bulk-card-modal [data-bc-pick="ev-main"]');
+  await waitFor("DB 반영", async () => {
+    const all = await list("global_seats");
+    const of = (sid) => all.filter((s) => s.seatId === sid);
+    return ["seat_t13", "seat_t14"].every((sid) => of(sid).length === 1 && of(sid)[0].currentEventId === "ev-main");
+  }, 20000).catch(async (e) => {
+    const all = await list("global_seats");
+    throw new Error(e.message + " · " + all.filter((s) => s.seatId === "seat_t13" || s.seatId === "seat_t14").map((s) => `${s._id}:${s.currentEventId}`).join(", "));
+  });
 });
 
 // ---------- 시나리오: index (딜러) ----------
