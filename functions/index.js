@@ -19,10 +19,10 @@ const {setGlobalOptions} = require("firebase-functions/v2");
 const {onDocumentWritten} = require("firebase-functions/v2/firestore");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {initializeApp} = require("firebase-admin/app");
-const {getFirestore, FieldValue, FieldPath} = require("firebase-admin/firestore");
+const {getFirestore, FieldValue} = require("firebase-admin/firestore");
 const {getMessaging} = require("firebase-admin/messaging");
-const {getAuth} = require("firebase-admin/auth");
 const {seatNotifyDocPath, seatNotifySkipReason} = require("./seat-notify-guard");
+const {buildSeatAlertNotifier, normAlertKind} = require("./seat-alert");
 
 setGlobalOptions({region: "asia-northeast3"});
 
@@ -31,127 +31,18 @@ initializeApp();
 const db = getFirestore();
 const messaging = getMessaging();
 
-function toMillis(v) {
-  if (v == null) return 0;
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  if (typeof v === "object" && typeof v.toMillis === "function") return v.toMillis();
-  return 0;
-}
-
-function buildDedupKey(uid, after) {
-  const createdMs = toMillis(after.createdAt);
-  const seatId = String(after.seatId || "").trim();
-  return `${uid}|${createdMs}|${seatId}`;
-}
-
-function buildSeatNotifyTag(uid) {
-  const u = String(uid || "").trim();
-  return u ? `hanpit-seat-${u}` : "hanpit-seat";
-}
-
-const STALE_SEAT_NOTIFY_MAX_AGE_MS = 30 * 60 * 1000;
-
-const PUSH_APP_TITLE = "Han Pit";
-
-/* 푸시 문구 — users/{uid}.lang (화면에서 고른 언어: ko · en · ja) 에 맞춰 보낸다 */
-function pushLangOf(userSnap) {
-  const l = userSnap && userSnap.exists ? String(userSnap.get("lang") || "").trim() : "";
-  return l === "en" || l === "ja" ? l : "ko";
-}
-const PUSH_TEXT = {
-  ko: {
-    assigned: "좌석이 배치되었습니다.",
-    changed: (b) => `[배치 변경] ${b}`,
-    cancelled: (b) => `[배치 취소] ${b} 배치가 취소되었습니다. 대기로 돌아가세요.`,
-    emergency: "비상",
-    breakKind: "Break",
-    seat: "좌석",
-    alertBody: (d, k) => `${d} — ${k} 표시`,
-    operator: "운영자",
-    call: (who) => `[호출] ${who} 님이 호출했습니다. 운영석으로 와 주세요.`,
-    queueTurn: (n) => `[대기 ${n}번째] 곧 배치될 수 있어요. 가까이에서 기다려 주세요.`
-  },
-  en: {
-    assigned: "You have been assigned a seat.",
-    changed: (b) => `[Seat changed] ${b}`,
-    cancelled: (b) => `[Cancelled] Your assignment to ${b} was cancelled. Please return to the waiting list.`,
-    emergency: "Emergency",
-    breakKind: "Break",
-    seat: "Seat",
-    alertBody: (d, k) => `${d} — ${k} flagged`,
-    operator: "Operator",
-    call: (who) => `[Call] ${who} is calling you. Please come to the operations desk.`,
-    queueTurn: (n) => `[Queue #${n}] You may be seated soon. Please stay nearby.`
-  },
-  ja: {
-    assigned: "席が配置されました。",
-    changed: (b) => `[配置変更] ${b}`,
-    cancelled: (b) => `[配置取消] ${b} の配置は取り消されました。待機に戻ってください。`,
-    emergency: "緊急",
-    breakKind: "Break",
-    seat: "席",
-    alertBody: (d, k) => `${d} — ${k}表示`,
-    operator: "運営者",
-    call: (who) => `[呼び出し] ${who}さんが呼んでいます。運営席へ来てください。`,
-    queueTurn: (n) => `[待機 ${n}番目] まもなく配置される可能性があります。近くでお待ちください。`
-  }
-};
-
-function cardIdFromEventInstanceId(value = "") {
-  const id = String(value || "").trim();
-  if (!id) return "";
-  const parts = id.split("~");
-  if (parts.length !== 3) return "";
-  const cardId = String(parts[1] || "").trim();
-  return cardId || "";
-}
-
-function resolveSeatPushCardLabel(after = {}) {
-  const eventId = String(after.eventId || "").trim();
-  let label = String(after.eventTitle || "").trim();
-  if (label.includes("~")) {
-    const fromTitle = cardIdFromEventInstanceId(label);
-    if (fromTitle) return fromTitle;
-  }
-  const fromEventId = cardIdFromEventInstanceId(eventId);
-  if (fromEventId) return fromEventId;
-  if (label && label !== eventId) return label;
-  return eventId;
-}
-
-function buildSeatAssignedPushBody(after = {}, lang = "ko") {
-  const eventTitle = resolveSeatPushCardLabel(after);
-  const seatLabel = String(after.seatLabel || after.seatId || "").trim();
-  if (eventTitle && seatLabel) {
-    return `${eventTitle} / Seat ${seatLabel}`;
-  }
-  if (eventTitle) return `${eventTitle} / Seat`;
-  if (seatLabel) return `Seat ${seatLabel}`;
-
-  const msg = String(after.message || "").trim();
-  if (msg) {
-    const stripped = msg
-      .replace(/\s*에 배치되었습니다\.?\s*$/u, "")
-      .replace(/^배치\s*알림\s*[:：]?\s*/u, "")
-      .trim();
-    if (stripped && !/^Seat에 배치되었습니다\.?$/i.test(stripped)) {
-      return stripped;
-    }
-  }
-  return (PUSH_TEXT[lang] || PUSH_TEXT.ko).assigned;
-}
-
-function resolveTargetUrlForPush(raw) {
-  const u = String(raw || "").trim() || "./global-layout.html";
-  const origin = String(process.env.APP_ORIGIN || "").trim();
-  if (!origin) return u;
-  try {
-    const base = origin.endsWith("/") ? origin.slice(0, -1) : origin;
-    return new URL(u, `${base}/`).href;
-  } catch (_) {
-    return u;
-  }
-}
+const {
+  toMillis,
+  buildDedupKey,
+  buildSeatNotifyTag,
+  STALE_SEAT_NOTIFY_MAX_AGE_MS,
+  PUSH_APP_TITLE,
+  pushLangOf,
+  PUSH_TEXT,
+  buildSeatAssignedPushBody,
+  resolveTargetUrlForPush,
+  deadTokenWrite
+} = require("./push-common");
 
 /**
  * layout_notifications/{uid} 문서 하나에 대해 dedup 체크 후 실제로 FCM을 보낸다.
@@ -365,15 +256,6 @@ async function sendSeatCancelledNotificationIfNeeded(uid, notifyRef, before, aft
       await db.doc(`users/${uid}`).set(deadTokenWrite(token), {merge: true});
     }
   }
-}
-
-/**
- * FCM 이 "등록 안 된 토큰"이라고 하면 토큰을 비우고, 죽은 토큰을 따로 적어 둔다.
- * 앱은 다음에 켤 때 휴대폰에 남은 토큰이 이것과 같으면 버리고 새로 받는다
- * (안 그러면 같은 죽은 토큰을 다시 저장해 알림이 영영 안 간다).
- */
-function deadTokenWrite(token) {
-  return {fcmToken: "", fcmTokenDead: String(token || ""), fcmTokenDeadAt: Date.now()};
 }
 
 exports.notifyLayoutSeatAssigned = onDocumentWritten(
@@ -934,280 +816,15 @@ exports.finalizeIncomingSeatSwaps = onSchedule(
 );
 
 /* =====================================================================
- * 좌석 상태 표시(비상 / Break) — global_seats.alertKind 가 켜지면
- * 그 대회를 관리하는 admin/운영자 전원에게 백그라운드 FCM 전송.
- * (foreground 깜박임/소리는 클라이언트가 이미 처리 — 여기는 잠금화면·앱 종료 대비)
+ * 좌석 상태 표시(비상 / Break) → 운영자 전원 FCM — functions/seat-alert.js
  * ===================================================================== */
-const SEAT_ALERT_MAX_AGE_MS = 5 * 60 * 1000;
-
-function normAlertKind(data = {}) {
-  const k = String(data && data.alertKind || "").trim();
-  if (k === "emergency" || k === "break") return k;
-  return data && data.alertActive === true ? "emergency" : "";
-}
-
 // app_config.js ADMIN_EMAILS 와 동기화 — 시스템 admin 은 모든 대회 알림을 받는다
 const SYSTEM_ADMIN_EMAILS = ["sunyeon9501@gmail.com"];
+exports.notifyGlobalSeatAlert = buildSeatAlertNotifier({db, messaging, SYSTEM_ADMIN_EMAILS}).notifyGlobalSeatAlert;
 
-/**
- * 이 대회를 운영하는 사용자 uid 집합 — 이 대회 직접 허용 운영자 + 시스템 admin.
- * 예전엔 role=="admin" 전체를 넣어, 다른 대회만 맡은 운영자까지 이 대회 비상 알림을 받았다
- * (role 은 어느 대회든 직접 허용이 하나라도 있으면 admin 이 된다).
- */
-let systemAdminUidsCache = null;
-let systemAdminUidsCachedAt = 0;
-async function resolveSystemAdminUids() {
-  if (systemAdminUidsCache && Date.now() - systemAdminUidsCachedAt < 10 * 60 * 1000) return systemAdminUidsCache;
-  const uids = [];
-  for (const email of SYSTEM_ADMIN_EMAILS) {
-    try {
-      const rec = await getAuth().getUserByEmail(email);
-      if (rec && rec.uid && rec.emailVerified !== false) uids.push(rec.uid);
-    } catch (e) {
-      console.warn("[notifyGlobalSeatAlert] system admin lookup failed", e && e.code);
-    }
-  }
-  systemAdminUidsCache = uids;
-  systemAdminUidsCachedAt = Date.now();
-  return uids;
-}
-
-async function collectTournamentAdminUids(tournamentId) {
-  const tid = String(tournamentId || "").trim();
-  const uids = new Set();
-  if (!tid) return uids;
-  const queries = [
-    db.collection("users").where("opsTournamentIds", "array-contains", tid),
-    db.collection("users").where(new FieldPath("allowedEvents", tid), "==", true)
-  ];
-  // 시스템 admin 은 users 문서의 email 필드(본인이 고칠 수 있음)가 아니라 Firebase Auth 의
-  // 실제 로그인 이메일로 찾는다 — 예전엔 아무나 email 필드를 바꿔 모든 대회 알림을 받을 수 있었다.
-  for (const uid of await resolveSystemAdminUids()) uids.add(uid);
-  const results = await Promise.allSettled(queries.map((q) => q.get()));
-  results.forEach((r, i) => {
-    if (r.status !== "fulfilled") {
-      console.warn("[notifyGlobalSeatAlert] admin query failed", i, r.reason && r.reason.message);
-      return;
-    }
-    r.value.forEach((d) => uids.add(d.id));
-  });
-  return uids;
-}
-
-exports.notifyGlobalSeatAlert = onDocumentWritten(
-  {
-    document: "tournaments/{tournamentId}/global_seats/{seatDocId}",
-    region: "asia-northeast3"
-  },
-  async (event) => {
-    const change = event.data;
-    if (!change || !change.after || !change.after.exists) return;
-
-    const after = change.after.data() || {};
-    const before = change.before && change.before.exists ? change.before.data() || {} : {};
-
-    const kind = normAlertKind(after);
-    if (!kind) return;                       // 꺼짐 / 원래 안 켜짐
-    if (kind === normAlertKind(before)) return; // 좌표·타이머 등 무관한 쓰기
-
-    const alertAtMs = toMillis(after.alertAt);
-    if (alertAtMs && Date.now() - alertAtMs > SEAT_ALERT_MAX_AGE_MS) return; // 늦은 트리거·재시도
-
-    const pushKey = `${kind}|${alertAtMs}`;
-    if (String(after.alertPushKey || "") === pushKey) return;
-
-    // 중복 전송 방지 — 이 pushKey 를 먼저 문서에 claim
-    let claimed = false;
-    try {
-      claimed = await db.runTransaction(async (tx) => {
-        const snap = await tx.get(change.after.ref);
-        if (!snap.exists) return false;
-        const cur = snap.data() || {};
-        if (normAlertKind(cur) !== kind) return false;
-        if (String(cur.alertPushKey || "") === pushKey) return false;
-        tx.set(change.after.ref, {alertPushKey: pushKey}, {merge: true});
-        return true;
-      });
-    } catch (e) {
-      console.error("[notifyGlobalSeatAlert] claim tx failed", e);
-      return;
-    }
-    if (!claimed) return;
-
-    const tid = String(event.params.tournamentId || "").trim();
-    const byUid = String(after.alertBy || "").trim();
-
-    const adminUids = await collectTournamentAdminUids(tid);
-    const targets = [...adminUids].filter((u) => u && u !== byUid);
-    if (!targets.length) return;
-
-    const seatLabel = String(after.label || after.no || after.seatId || change.after.id || "").trim();
-    const person = String(after.person || "").trim();
-    const detail = [seatLabel ? `Seat ${seatLabel}` : "", person && person !== "비어있음" ? person : ""]
-      .filter(Boolean)
-      .join(" · ");
-    const alertText = (lang) => {
-      const T = PUSH_TEXT[lang];
-      const k = kind === "emergency" ? T.emergency : T.breakKind;
-      return {title: `Han Pit · ${k}`, body: T.alertBody(detail || T.seat, k)};
-    };
-    const targetUrl = resolveTargetUrlForPush(
-      `./global-layout.html?tournamentId=${encodeURIComponent(tid)}`
-    );
-    const notifyTag = `hanpit-seatalert-${tid}-${String(after.seatId || change.after.id || "").trim()}`;
-
-    const userSnaps = await db.getAll(...targets.map((u) => db.doc(`users/${u}`)));
-    const sends = [];
-    for (const snap of userSnaps) {
-      if (!snap.exists) continue;
-      const uid = snap.id;
-      const token = String(snap.get("fcmToken") || "").trim();
-      if (!token) continue;
-      const {title, body} = alertText(pushLangOf(snap));
-
-      void db
-        .doc(`users/${uid}`)
-        .set({appBadgeCount: FieldValue.increment(1)}, {merge: true})
-        .catch(() => {});
-
-      sends.push(
-        messaging
-          .send({
-            token,
-            data: {
-              title,
-              body,
-              targetUrl,
-              appBadgeCount: "1",
-              notifyTag,
-              uid,
-              seatAlert: "1",
-              alertKind: kind
-            },
-            android: {priority: "high"},
-            apns: {
-              headers: {"apns-priority": "10"},
-              payload: {aps: {contentAvailable: true}}
-            },
-            webpush: {
-              fcmOptions: {link: targetUrl},
-              headers: {Urgency: "high", TTL: "3600"}
-            }
-          })
-          .catch((err) => {
-            const code = String(err && err.code || "");
-            void db
-              .doc(`users/${uid}`)
-              .set({appBadgeCount: FieldValue.increment(-1)}, {merge: true})
-              .catch(() => {});
-            if (
-              code === "messaging/invalid-registration-token" ||
-              code === "messaging/registration-token-not-registered"
-            ) {
-              return db.doc(`users/${uid}`).set(deadTokenWrite(token), {merge: true}).catch(() => {});
-            }
-            console.error("[notifyGlobalSeatAlert] send failed", uid, code, err && err.message);
-          })
-      );
-    }
-    await Promise.allSettled(sends);
-    console.info("[notifyGlobalSeatAlert]", tid, kind, "targets", targets.length, "sent", sends.length);
-  }
-);
-
-const ATTENDANCE_LOGS = "dealer_attendance_logs";
-const LOG_RETENTION_DAYS = 45;
-const LOG_MAX_TOTAL = 80000;
-const LOG_MAX_PER_TOURNAMENT = 30000;
-const LOG_DELETE_BATCH = 400;
-
-async function deleteLogQuery(queryRef, batchSize = LOG_DELETE_BATCH) {
-  const snap = await queryRef.limit(batchSize).get();
-  if (snap.empty) return 0;
-  const batch = db.batch();
-  snap.docs.forEach((d) => batch.delete(d.ref));
-  await batch.commit();
-  return snap.size;
-}
-
-async function pruneLogsOlderThan(cutoffMs) {
-  let deleted = 0;
-  for (let round = 0; round < 30; round++) {
-    const n = await deleteLogQuery(
-      db.collection(ATTENDANCE_LOGS).where("createdAt", "<", cutoffMs)
-    );
-    if (!n) break;
-    deleted += n;
-  }
-  return deleted;
-}
-
-/** query 결과 중 createdAt 오래된 순으로 excess 건을 삭제 — 예전처럼 상한+1건을 통째로 읽지 않는다 */
-async function deleteOldestExcess(baseQuery, excess, maxRounds = 30) {
-  let deleted = 0;
-  for (let round = 0; round < maxRounds && deleted < excess; round++) {
-    const n = await deleteLogQuery(
-      baseQuery.orderBy("createdAt", "asc"),
-      Math.min(LOG_DELETE_BATCH, excess - deleted)
-    );
-    if (!n) break;
-    deleted += n;
-  }
-  return deleted;
-}
-
-async function pruneGlobalExcess() {
-  // 예전엔 최신 80001건을 매일 읽어 개수를 셌다 — count() 집계 쿼리로 대체
-  const total = (await db.collection(ATTENDANCE_LOGS).count().get()).data().count;
-  const excess = total - LOG_MAX_TOTAL;
-  if (excess <= 0) return 0;
-  return deleteOldestExcess(db.collection(ATTENDANCE_LOGS), excess);
-}
-
-async function prunePerTournamentExcess() {
-  const seed = await db
-    .collection(ATTENDANCE_LOGS)
-    .orderBy("createdAt", "desc")
-    .limit(400)
-    .get();
-  const tids = new Set();
-  seed.docs.forEach((d) => {
-    const tid = String(d.data()?.tournamentId || "").trim();
-    if (tid) tids.add(tid);
-  });
-
-  let deleted = 0;
-  for (const tid of tids) {
-    const base = db.collection(ATTENDANCE_LOGS).where("tournamentId", "==", tid);
-    const count = (await base.count().get()).data().count;
-    const excess = count - LOG_MAX_PER_TOURNAMENT;
-    if (excess <= 0) continue;
-    deleted += await deleteOldestExcess(base, excess, 15);
-  }
-  return deleted;
-}
-
-/** 매일 새벽 — 45일 초과·대회당 30000건·전체 80000건 초과 로그 정리 */
-exports.pruneDealerAttendanceLogs = onSchedule(
-  {
-    schedule: "0 4 * * *",
-    timeZone: "Asia/Seoul",
-    region: "asia-northeast3"
-  },
-  async () => {
-    const cutoff = Date.now() - LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000;
-    const byAge = await pruneLogsOlderThan(cutoff);
-    const byTournament = await prunePerTournamentExcess();
-    const byTotal = await pruneGlobalExcess();
-    let opsAudit = 0;
-    try {
-      opsAudit = await pruneOpsAudit(db);
-    } catch (e) {
-      console.error("[pruneDealerAttendanceLogs] ops_audit prune failed", e?.message || e);
-    }
-    console.info("[pruneDealerAttendanceLogs]", {byAge, byTournament, byTotal, opsAudit});
-  }
-);
+/** 매일 새벽 출퇴근 로그 정리 — functions/attendance-log-prune.js */
+const {buildAttendanceLogPrune} = require("./attendance-log-prune");
+exports.pruneDealerAttendanceLogs = buildAttendanceLogPrune({db}).pruneDealerAttendanceLogs;
 
 /* =====================================================================
  * 출퇴근 시각 서버 검증 — 근무자 본인이 쓴 출근 문서·로그·대기 행의 시각을 서버 시각 기준으로
@@ -1219,156 +836,13 @@ exports.guardDealerAttendance = attendanceGuards.guardDealerAttendance;
 exports.guardGlobalWaitingTimes = attendanceGuards.guardGlobalWaitingTimes;
 exports.guardAttendanceLogCreate = attendanceGuards.guardAttendanceLogCreate;
 
-/* =====================================================================
- * 운영자 → 딜러 호출 푸시 (js/shared/dealer-call.js) — 배치 알림과 같은 data-only FCM.
- * layout_calls/{uid}.calledAt 이 바뀔 때마다 한 번. 호출 키(fcmCallKey)로 중복 발송 방지.
- * ===================================================================== */
-const DEALER_CALL_MAX_AGE_MS = 10 * 60 * 1000;
+/** 운영자 → 딜러 호출 푸시 — functions/dealer-call.js */
+const {buildDealerCallNotifier} = require("./dealer-call");
+exports.notifyDealerCall = buildDealerCallNotifier({db, messaging}).notifyDealerCall;
 
-exports.notifyDealerCall = onDocumentWritten(
-  {document: "layout_calls/{uid}", region: "asia-northeast3"},
-  async (event) => {
-    const change = event.data;
-    if (!change || !change.after || !change.after.exists) return;
-    const after = change.after.data() || {};
-    const before = change.before && change.before.exists ? change.before.data() || {} : {};
-    const uid = String(event.params.uid || "").trim();
-    const calledAt = toMillis(after.calledAt);
-    if (!uid || !calledAt || after.acknowledged === true) return;
-    if (calledAt === toMillis(before.calledAt)) return; // 확인 처리 등 다른 변경
-    if (Date.now() - calledAt > DEALER_CALL_MAX_AGE_MS) return;
-
-    const callKey = `call|${uid}|${calledAt}`;
-    let claimed = false;
-    try {
-      claimed = await db.runTransaction(async (tx) => {
-        const snap = await tx.get(change.after.ref);
-        if (!snap.exists) return false;
-        const cur = snap.data() || {};
-        if (toMillis(cur.calledAt) !== calledAt) return false; // 그 사이 다시 호출됨 → 그 이벤트가 보냄
-        if (String(cur.fcmCallKey || "") === callKey) return false;
-        tx.set(change.after.ref, {fcmCallKey: callKey}, {merge: true});
-        return true;
-      });
-    } catch (e) {
-      console.error("[notifyDealerCall] claim failed", uid, e);
-      return;
-    }
-    if (!claimed) return;
-
-    const userRef = db.doc(`users/${uid}`);
-    const userSnap = await userRef.get();
-    const token = userSnap.exists ? String(userSnap.get("fcmToken") || "").trim() : "";
-    if (!token) {
-      console.info("[notifyDealerCall] no fcm token", uid);
-      return;
-    }
-    const callLang = pushLangOf(userSnap);
-    const who = String(after.calledByName || "").trim() || PUSH_TEXT[callLang].operator;
-    const tid = String(after.tournamentId || "").trim();
-    const targetUrl = resolveTargetUrlForPush(
-      tid ? `./global-layout.html?tournamentId=${encodeURIComponent(tid)}` : "./global-layout.html"
-    );
-    try {
-      await messaging.send({
-        token,
-        data: {
-          title: PUSH_APP_TITLE,
-          body: PUSH_TEXT[callLang].call(who),
-          targetUrl,
-          appBadgeCount: "",
-          dedupKey: callKey,
-          notifyTag: `hanpit-call-${uid}`,
-          uid
-        },
-        android: {priority: "high"},
-        apns: {
-          headers: {"apns-priority": "10"},
-          payload: {aps: {contentAvailable: true}}
-        },
-        webpush: {
-          fcmOptions: {link: targetUrl},
-          headers: {Urgency: "high", TTL: "600"}
-        }
-      });
-    } catch (err) {
-      const code = String(err?.code || "");
-      console.error("[notifyDealerCall] FCM send failed", uid, code, err?.message || err);
-      if (code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered") {
-        await userRef.set(deadTokenWrite(token), {merge: true});
-      }
-    }
-  }
-);
-
-/* ---------------- TOPIC 공지 번역 (한국어 · English · 日本語) ----------------
- * 관리자가 tournaments/{tid}.topicText 를 어느 언어로 쓰든 세 언어로 번역해
- * topicI18n = { src, ko, en, ja, from, at } 에 저장한다. 화면은 고른 언어로 보여준다(js/shared/topic-i18n.js).
- * Google Cloud Translation API(v2) — 프로젝트에서 translate.googleapis.com 을 켜야 한다.
- * 실패하면 topicI18n 을 안 바꾼다(화면은 원문 그대로).
- */
-const TOPIC_LANGS = ["ko", "en", "ja"];
-
-async function getMetadataAccessToken() {
-  const res = await fetch(
-    "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
-    {headers: {"Metadata-Flavor": "Google"}}
-  );
-  if (!res.ok) throw new Error(`metadata token ${res.status}`);
-  const data = await res.json();
-  return data.access_token;
-}
-
-async function translateText(text, target, token) {
-  const res = await fetch("https://translation.googleapis.com/language/translate/v2", {
-    method: "POST",
-    headers: {"Authorization": `Bearer ${token}`, "Content-Type": "application/json"},
-    body: JSON.stringify({q: text, target, format: "text"})
-  });
-  if (!res.ok) throw new Error(`translate ${target} ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  const data = await res.json();
-  const t = data?.data?.translations?.[0] || {};
-  return {text: String(t.translatedText || ""), from: String(t.detectedSourceLanguage || "")};
-}
-
-exports.translateTournamentTopic = onDocumentWritten(
-  {
-    document: "tournaments/{tid}",
-    region: "asia-northeast3"
-  },
-  async (event) => {
-    const after = event.data?.after;
-    if (!after?.exists) return;
-    const data = after.data() || {};
-    const src = String(data.topicText || "").trim();
-    const cur = data.topicI18n && typeof data.topicI18n === "object" ? data.topicI18n : null;
-    if (cur && String(cur.src || "").trim() === src) return; // 이미 이 글로 번역됨(자기 쓰기 포함)
-    if (!src) {
-      if (cur) await after.ref.update({topicI18n: FieldValue.delete()});
-      return;
-    }
-    try {
-      const token = await getMetadataAccessToken();
-      const results = await Promise.all(TOPIC_LANGS.map((lang) => translateText(src, lang, token)));
-      const out = {src, at: Date.now()};
-      let from = "";
-      TOPIC_LANGS.forEach((lang, i) => {
-        from = from || results[i].from;
-        out[lang] = results[i].text || src;
-      });
-      out.from = from;
-      // 원문 언어는 번역 대신 원문 그대로
-      const fromBase = from.split("-")[0];
-      if (TOPIC_LANGS.includes(fromBase)) out[fromBase] = src;
-      // 그 사이 글이 또 바뀌었으면 쓰지 않는다(다음 트리거가 처리)
-      const fresh = await after.ref.get();
-      if (String(fresh.data()?.topicText || "").trim() !== src) return;
-      await after.ref.update({topicI18n: out});
-    } catch (err) {
-      console.error("translateTournamentTopic:", event.params.tid, err?.message || err);
-    }
-  }
-);
+/** TOPIC 공지 번역 — functions/topic-translate.js */
+const {buildTopicTranslator} = require("./topic-translate");
+exports.translateTournamentTopic = buildTopicTranslator({}).translateTournamentTopic;
 
 /* =====================================================================
  * 대기 순번 임박 알림 — 대기 2번째 안에 들면 근무자에게 한 번 푸시 (functions/queue-turn.js)
@@ -1387,7 +861,7 @@ exports.notifyWaitingQueueTurn = buildQueueTurnNotifier({
 /* =====================================================================
  * 변경 기록 (누가 · 언제 · 무엇을) — functions/ops-audit.js, 화면은 통합 배치도「기록」
  * ===================================================================== */
-const {buildOpsAuditTriggers, pruneOpsAudit} = require("./ops-audit");
+const {buildOpsAuditTriggers} = require("./ops-audit");
 const opsAuditTriggers = buildOpsAuditTriggers({region: "asia-northeast3"});
 exports.auditGlobalSeats = opsAuditTriggers.auditGlobalSeats;
 exports.auditGlobalWaiting = opsAuditTriggers.auditGlobalWaiting;
