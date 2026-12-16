@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 로컬 테스트 환경 동작 점검 — 관리자로 통합 배치도를 열고 실제 버튼을 눌러
- * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 교대 추천·근무 요약(엑셀) 창 → 좌석 추가·삭제 → 밀어내기 → 대기 자동 복구·정리 → Seat 번호·카드 바꾸기 → TV 모드
+ * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 교대 추천·근무 요약(엑셀) 창 → 좌석 추가·삭제 → 밀어내기 → 대기 자동 복구·정리 → Seat 번호·카드 바꾸기 → TV 모드 → 배치확인(예약)·교대 취소 → 끌어다 놓기 → 호출 → 근무 전→근무 시작 → 비상/Break → Seat 기록 복원 → 메모·TOPIC
  * index: 딜러 출근·근무 합계·퇴근, 관리자 근무 합계·인건비 저장·전체 배치도 편집·인건비 페이지 / hub: 딜러 닉네임 → 대기 명단 반영, 시스템 관리자 코드·허용 주고 빼기
  * 결과가 에뮬레이터 DB 에 맞게 저장됐는지 확인한다.
  * (에뮬레이터 + emu:serve 가 켜져 있어야 함, 시작 전에 샘플 데이터를 다시 넣는다)
@@ -379,6 +379,100 @@ await step("TV 모드 열기 · 시계·대기 순서 표시 · Esc 로 닫기",
   await waitFor("TV 닫힘", async () => !(await has(".gl-tv")));
 });
 
+// 지금 대기 중(BLOCK·근무 전 아님)이고 계정이 있는 사람 — 앞 단계 결과에 기대지 않게 DB 에서 고른다
+const freeWaiting = async (skip = []) =>
+  (await list("global_waiting")).filter((w) => !w.blockChecked && !w.preShift && w.uid && !skip.includes(w.name)).map((w) => w.name);
+const seatBox = (sid) => `.pc-canvas .seat-box[data-seat-id="${sid}"]`;
+await step("배치확인(예약) — 근무 중 Seat 4 에 교대 예정 → Seat 두 번 눌러 교대 취소", async () => {
+  if (await has("#waitTabNormalBtn:not(.active)")) await click("#waitTabNormalBtn");
+  const [B] = await freeWaiting();
+  if (!B) throw new Error("대기자 없음");
+  const sitting = (await seatBy("seat_t04"))?.person;
+  await click(`[data-wid="${await widOf(B)}"]`);
+  await sleep(300);
+  await click(`[data-assign-seat="seat_t04"]`);
+  await sleep(300);
+  await click("#waitConfirmAssignBtn");
+  await waitFor("교대 예정 저장", async () => (await seatBy("seat_t04"))?.incomingPerson === B && (await seatBy("seat_t04"))?.person === sitting);
+  await sleep(800);
+  await evaluate(`(()=>{const b=document.querySelector(${JSON.stringify(seatBox("seat_t04"))});b.scrollIntoView({block:"center"});b.click();b.click();})()`);
+  await waitFor("교대 취소 · 대기로 복귀", async () => isEmpty((await seatBy("seat_t04"))?.incomingPerson) && (await seatBy("seat_t04"))?.person === sitting && (await waitingNames()).includes(B));
+});
+await step("대기 줄을 빈 Seat 8 로 끌어다 놓기 → 배치확인", async () => {
+  const [B] = await freeWaiting();
+  const wid = await widOf(B);
+  const ok = await evaluate(`(()=>{const row=document.querySelector('.wait-panel-row[data-wid="${wid}"][draggable="true"]');const box=document.querySelector(${JSON.stringify(seatBox("seat_t08"))});
+    if(!row||!box)return "row:"+!!row+" box:"+!!box;box.scrollIntoView({block:"center"});const dt=new DataTransfer();const r=box.getBoundingClientRect();const at={bubbles:true,cancelable:true,dataTransfer:dt,clientX:r.x+r.width/2,clientY:r.y+r.height/2};
+    row.dispatchEvent(new DragEvent("dragstart",at));box.dispatchEvent(new DragEvent("dragenter",at));box.dispatchEvent(new DragEvent("dragover",at));box.dispatchEvent(new DragEvent("drop",at));row.dispatchEvent(new DragEvent("dragend",at));return "ok"})()`);
+  if (ok !== "ok") throw new Error("끌기 대상 없음 · " + ok);
+  await waitFor("임시 배치 표시", () => has("#waitConfirmAssignBtn"));
+  await click("#waitConfirmAssignBtn");
+  await waitFor("DB 반영 (Seat 8 에 앉음 또는 교대 예정)", async () => {
+    const s = await seatBy("seat_t08");
+    return s?.person === B || s?.incomingPerson === B;
+  });
+});
+await step("대기 딜러 호출 → 호출 기록 저장", async () => {
+  const [B] = await freeWaiting();
+  const w = await waitingBy(B);
+  const wid = await widOf(B);
+  await click(`[data-call-wid="${wid}"]`);
+  await waitFor("layout_calls 저장", async () => !!(await getDoc(`layout_calls/${w.uid}`)));
+  await waitFor("버튼 '호출됨'", () => evaluate(`/호출됨/.test(document.querySelector('[data-call-wid="${wid}"]')?.textContent||"")`));
+});
+await step("근무 전 → 근무 시작 (딜러12)", async () => {
+  await click("#waitTabPreShiftBtn");
+  const wid = (await waitingBy("딜러12"))?._id;
+  await waitFor("근무 시작 버튼", () => has(`[data-preshift-start="${wid}"]`));
+  await click(`[data-preshift-start="${wid}"]`);
+  await waitFor("DB 반영 (근무 전 해제)", async () => (await waitingBy("딜러12"))?.preShift !== true);
+  await click("#waitTabNormalBtn");
+  await waitFor("대기 탭에 표시", async () => !!(await widOf("딜러12")));
+});
+// 진짜 마우스 입력(CDP)으로 누르고 있기 — 가짜 PointerEvent 는 setPointerCapture 가 거부한다
+async function longPress(sel) {
+  const at = await evaluate(`(()=>{const b=document.querySelector(${JSON.stringify(sel)});b.scrollIntoView({block:"center"});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
+  await send("Input.dispatchMouseEvent", { type: "mousePressed", x: at.x, y: at.y, button: "left", clickCount: 1 });
+  await sleep(800);
+  await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: at.x, y: at.y, button: "left", clickCount: 1 });
+}
+await step("Seat 5 길게 누르기 → 비상 → Break 로 바꾸기 → 해제", async () => {
+  for (const [kind, want] of [["emergency", "emergency"], ["break", "break"], ["break", ""]]) {
+    await longPress(seatBox("seat_t05"));
+    await waitFor("비상/Break 창", () => has(`[data-kind="${kind}"]`));
+    await click(`[data-kind="${kind}"]`);
+    await waitFor(`alertKind=${want || "없음"}`, async () => String((await seatBy("seat_t05"))?.alertKind || "") === want);
+    await waitFor("창 닫힘", async () => !(await has(`[data-kind]`)));
+    await sleep(900);
+  }
+});
+await step("Seat 기록 창 → 예전 딜러로 복원 (Seat 7)", async () => {
+  if (!isEmpty((await seatBy("seat_t07"))?.person)) await click(`[data-clear-seat="seat_t07"]`);
+  await waitFor("Seat 7 비어 있음", async () => isEmpty((await seatBy("seat_t07"))?.person));
+  await sleep(800);
+  await evaluate(`document.querySelector('${seatBox("seat_t07")} [data-seat-history]')?.scrollIntoView({block:"center"})`);
+  await click(`${seatBox("seat_t07")} [data-seat-history]`);
+  await waitFor("복원 버튼", () => has("[data-restore-history-idx]"));
+  const who = await evaluate(`document.querySelector("[data-restore-history-idx]").closest("li").querySelector(".global-seat-history-name").textContent.trim()`);
+  await click("[data-restore-history-idx]");
+  await waitFor(`Seat 7 = ${who}`, async () => (await seatBy("seat_t07"))?.person === who);
+});
+await step("인수인계 메모 저장", async () => {
+  await click("#opsNoteBtn");
+  await waitFor("메모 창", () => evaluate(`!!document.querySelector("textarea")&&[...document.querySelectorAll("textarea")].some(t=>t.offsetParent)`));
+  await evaluate(`(()=>{const t=[...document.querySelectorAll("textarea")].find(t=>t.offsetParent);t.value="테스트 메모";t.dispatchEvent(new Event("input",{bubbles:true}))})()`);
+  await evaluate(`[...document.querySelectorAll("button")].find(b=>b.offsetParent&&b.textContent.trim()==="저장").click()`);
+  await waitFor("DB 반영", async () => JSON.stringify(await getDoc(`tournaments/${TID}/ops_private/handoff`) || {}).includes("테스트 메모"));
+});
+await step("TOPIC 공지 저장 → 비우기", async () => {
+  for (const text of ["테스트 공지", ""]) {
+    await evaluate(`window.prompt=()=>${JSON.stringify(text)}`);
+    await click("#topicEditBtn");
+    await waitFor(`topicText="${text}"`, async () => String((await getDoc(`tournaments/${TID}`))?.topicText || "") === text);
+  }
+});
+
 // ---------- 시나리오: index (딜러) ----------
 const D13 = `dealer_attendance/${TID}__test-dealer-13`;
 await loginAs("dealer13@hanpit.test");
@@ -399,8 +493,10 @@ await step("딜러 퇴근하기", async () => {
 });
 
 // ---------- 시나리오: 허브 프로필 (대기 중 딜러) ----------
-await loginAs("dealer07@hanpit.test");
-await step("닉네임 바꾸면 대기 명단 이름도 바뀜 (딜러07)", async () => {
+// 앞 단계에서 누가 대기에 남았는지 달라지므로, 지금 대기 중인 딜러 계정으로 들어간다 (uid test-dealer-NN → dealerNN@)
+const nickUid = (await list("global_waiting")).find((w) => /^test-dealer-\d+$/.test(String(w.uid || "")) && !w.preShift)?.uid || "test-dealer-07";
+await loginAs(`dealer${nickUid.split("-").pop()}@hanpit.test`);
+await step("닉네임 바꾸면 대기 명단 이름도 바뀜 (대기 중 딜러)", async () => {
   await waitFor("Profile 버튼", () => has("#profileBtn"), 15000);
   await click("#profileBtn");
   await waitFor("프로필 창", () => evaluate(`!!document.getElementById("profileNickname")&&document.getElementById("profileNickname").offsetParent!==null`));
