@@ -229,6 +229,7 @@ export function bindPanelActionEvents() {
             if (msg === "same_person_noop") return `${waiting.name || waiting.uid}: 이미 그 Seat에 있습니다.`;
             if (msg === "waiting_blocked") return `${waiting.name || waiting.uid}: BLOCK 상태라 배치할 수 없습니다.`;
             if (msg === "waiting_not_found") return `${waiting.name || waiting.uid}: 대기자가 이미 처리되었습니다.`;
+            if (msg === "assignee_checked_out") return `${waiting.name || waiting.uid}: 방금 퇴근 처리되어 배치하지 않았습니다.`;
             if (msg === "seat_not_found") return `${waiting.name || waiting.uid}: Seat 정보를 찾을 수 없습니다.`;
             if (msg === "seat_mutation_busy" || msg === "write_timeout") {
               return `${waiting.name || waiting.uid}: ${seatWriteFailureMessage(err, "배치 실패")}`;

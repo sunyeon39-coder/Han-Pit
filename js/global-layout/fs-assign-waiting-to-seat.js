@@ -75,6 +75,28 @@ function uniqueDocRefs(refs = []) {
   return out;
 }
 
+/**
+ * 트랜잭션 안에서 "이 사람이 아직 대기 중인가" 확인 — 다른 관리자가 같은 순간 이 사람을 다른 Seat 에
+ * 배정했으면 대기 줄이 이미 지워져 있다. 예전엔 확인하지 않아 한 사람이 두 Seat 에 동시에 앉았다
+ * (관리자 2명이 같은 대기자를 동시에 즉시확인, 2026-12-17).
+ * 대기 줄 문서가 하나도 없을 때만 출석 문서를 본다 — 출석이 아직 대기/출근이면 화면에만 보이는
+ * (출석으로 채운) 대기자라 그대로 진행한다. 반드시 쓰기 전에 불러야 한다(트랜잭션 규칙).
+ */
+async function assertAssigneeStillWaitingInTx(tx, assigneeWaitingSnaps = [], waitingUid = "") {
+  const uid = String(waitingUid || "").trim();
+  const hasWaitingDoc = assigneeWaitingSnaps.some((snap) => snap?.exists?.());
+  let status = "";
+  if (uid) {
+    const attSnap = await tx.get(getAttendanceRef(db, GL.tournamentId, uid));
+    status = attSnap.exists() ? String(attSnap.data()?.status || "").trim() : "";
+  }
+  // 같은 순간 본인이 퇴근을 눌렀으면 배치하지 않는다 — 퇴근한 사람이 Seat 에 남던 문제 (2026-12-17)
+  if (status === "checked_out") throw new Error("assignee_checked_out");
+  if (hasWaitingDoc) return;
+  if (uid && (status === "waiting" || status === "checked_in")) return;
+  throw new Error("waiting_not_found");
+}
+
 function personMatchesSeatData(data = {}, person = {}) {
   return personIdentityMatches(person, data);
 }
@@ -436,6 +458,14 @@ export async function assignSelectedWaitingToSeat(seatId = "", waitingOverride =
           immediate && prevUid ? await tx.get(getAttendanceRef(db, GL.tournamentId, prevUid)) : null;
         const prevCheckedOut =
           Boolean(prevAttSnap?.exists?.()) && String(prevAttSnap.data()?.status || "").trim() === "checked_out";
+        await assertAssigneeStillWaitingInTx(
+          tx,
+          readSnaps.slice(
+            (eventRef ? 2 : 1) + waitingDupRefs.length,
+            (eventRef ? 2 : 1) + waitingDupRefs.length + assigneeWaitingRefs.length
+          ),
+          waitingUid
+        );
 
         const opPicksSnap = readSnaps[0];
         const eventSnap = eventRef ? readSnaps[1] : null;
@@ -843,6 +873,7 @@ export async function assignSelectedWaitingToSeat(seatId = "", waitingOverride =
         staleSnapOffset,
         staleSnapOffset + staleSeatedWaitingRefs.length
       );
+      await assertAssigneeStillWaitingInTx(tx, assigneeWaitingSnaps, waitingUid);
 
       let eventCardLabel =
         getEventCardIdFromRecord({ id: canonicalSeatEventId }) || canonicalSeatEventId || "이벤트";

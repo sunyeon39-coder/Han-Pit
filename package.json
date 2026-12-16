@@ -14,6 +14,7 @@
     "emu:serve": "npm run build && node scripts/emulator/serve.mjs",
     "emu:flows": "node scripts/emulator/flows.mjs",
     "emu:buttons": "node scripts/emulator/buttons.mjs",
+    "emu:multi": "node scripts/emulator/multi-admin.mjs",
     "emu:smoke": "node scripts/emulator/smoke.mjs"
   },
   "devDependencies": {

@@ -288,6 +288,7 @@ export function bindLayoutSeatSummaryRealtime(tournamentId = "") {
 
   const tid = String(tournamentId || getTournamentId() || "").trim();
   if (tid) {
+    IX.dealerGlobalSeatsServerSynced = false;
     IX.stopLayoutEventsWatch = onSnapshot(
       collection(db, "tournaments", tid, "global_seats"),
       (snap) => {

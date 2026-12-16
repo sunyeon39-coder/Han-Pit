@@ -86,6 +86,8 @@ export const IX = {
   globalWaiting: [],
   /** bindIndexGlobalWaitingRealtime 이 서버 스냅샷을 한 번이라도 받았는지 */
   globalWaitingServerSynced: false,
+  /** 통합배치도 좌석(global_seats)을 서버에서 한 번이라도 받았는지 — 받기 전엔 "내 Seat 없음"으로 판단하지 않는다 */
+  dealerGlobalSeatsServerSynced: false,
   stopGlobalWaitingWatch: null,
 
   dealerAdminUi: {

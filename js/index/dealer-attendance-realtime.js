@@ -209,6 +209,7 @@ export function applyIndexGlobalSeatsSnapshot(snap) {
   IX.dealerSeatMap.clear();
   IX.dealerIncomingSeatMap = new Map();
   IX.dealerGlobalSeats = [];
+  if (!snap.metadata?.fromCache) IX.dealerGlobalSeatsServerSynced = true;
 
   snap.docs.forEach((d) => {
     const data = d.data() || {};

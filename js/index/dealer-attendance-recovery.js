@@ -100,7 +100,6 @@ async function ensureMeRecoveredOnce(user) {
   if (!user || !tournamentId) return;
 
   const raw = getBaseAttendance(user);
-  const seatInfo = getMySeatInfo(user.uid);
 
   // 대기 목록 실시간 구독이 서버 값을 받았으면 그걸 쓴다 — 예전엔 좌석 스냅샷이 올 때마다
   // global_waiting 전체를 다시 읽어(근무자 수 × 좌석 변경 횟수) 읽기 비용이 컸다.
@@ -156,6 +155,16 @@ async function ensureMeRecoveredOnce(user) {
   }
 
   if (isStaleOperationalDayAttendance(raw)) return;
+
+  // 좌석 목록을 서버에서 받기 전엔 "내 Seat 이 없다"고 판단하지 않는다 — 예전엔 페이지를 열자마자
+  // (좌석 스냅샷 도착 전) 이 검사가 먼저 돌아, 앉아 있는 딜러를 대기로 되돌리고 대기 줄을 만들어
+  // Seat·대기에 중복으로 남겼다 (2026-12-17). 좌석 스냅샷이 오면 다시 불린다.
+  if (!IX.dealerGlobalSeatsServerSynced) return;
+  // 교대 예정(incomingPerson)으로 잡힌 사람도 "Seat 있음"으로 본다 — 대기로 되돌리면 안 된다
+  if (IX.dealerIncomingSeatMap?.has?.(String(user.uid || "").trim())) return;
+  // 내 Seat 은 위의 await(대기 목록 읽기 등)가 끝난 "지금" 기준으로 본다 — 함수 처음에 읽어 두면
+  // 그 사이 도착한 좌석 스냅샷이 반영되지 않아, 앉아 있는데도 "Seat 없음"으로 판단했다.
+  const seatInfo = getMySeatInfo(user.uid);
 
   const me = getDerivedAttendance(user);
 
