@@ -2,7 +2,7 @@
 /**
  * 로컬 테스트 환경 동작 점검 — 관리자로 통합 배치도를 열고 실제 버튼을 눌러
  * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 교대 추천·근무 요약(엑셀) 창 → 좌석 추가·삭제 → 밀어내기 → 대기 자동 복구·정리 → Seat 번호·카드 바꾸기 → TV 모드
- * index: 딜러 출근·근무 합계·퇴근, 관리자 근무 합계·인건비 저장 / hub: 시스템 관리자 코드·허용 주고 빼기
+ * index: 딜러 출근·근무 합계·퇴근, 관리자 근무 합계·인건비 저장·전체 배치도 편집 / hub: 시스템 관리자 코드·허용 주고 빼기
  * 결과가 에뮬레이터 DB 에 맞게 저장됐는지 확인한다.
  * (에뮬레이터 + emu:serve 가 켜져 있어야 함, 시작 전에 샘플 데이터를 다시 넣는다)
  *
@@ -428,6 +428,21 @@ await step("관리자 — 근무 합계에서 인건비 저장 (시급 + 추가 
     throw new Error(e.message + " · DB " + JSON.stringify(await getDoc(`tournaments/${TID}/dealer_pay_profiles/${uid}`)));
   });
   await click("#closeWorkSummaryBtn");
+});
+await step("관리자 — 전체 배치도 열기 · 맵 편집 Seat 추가 · 저장", async () => {
+  await putDoc("layout_shared/floor_map", { seats: [{ id: "1", label: "1", x: 60, y: 60 }, { id: "2", label: "2", x: 124, y: 60 }, { id: "3", label: "3", x: 188, y: 60 }] });
+  await click("#seatMapBtn");
+  await waitFor("배치도 3석", () => evaluate(`document.getElementById("seatMapModal").classList.contains("show") && document.querySelectorAll("#seatMapCanvas .map-seat").length===3`));
+  await click("#seatMapOpenEditorBtn");
+  await waitFor("편집 칸", () => evaluate(`document.querySelectorAll("#seatMapCanvas .map-seat[data-seat-id]").length===3`));
+  await click("#addSeatBtn");
+  await waitFor("4석", () => evaluate(`document.querySelectorAll("#seatMapCanvas .map-seat[data-seat-id]").length===4`));
+  await click("#saveMapBtn");
+  await waitFor("DB 반영", async () => ((await getDoc("layout_shared/floor_map"))?.seats || []).length === 4).catch(async (e) => {
+    throw new Error(e.message + " · DB " + ((await getDoc("layout_shared/floor_map"))?.seats || []).length + "석");
+  });
+  await waitFor("보기 화면 4석", () => evaluate(`document.querySelectorAll("#seatMapCanvas .map-seat").length===4 && !document.querySelector("#seatMapCanvas .map-seat[data-seat-id]")`));
+  await click("#seatMapCloseBtn");
 });
 
 // ---------- 시나리오: hub (시스템 관리자) ----------
