@@ -255,6 +255,56 @@ await step("좌석 삭제 (방금 만든 99)", async () => {
   await waitFor("DB 반영", async () => !(await list("global_seats")).some((x) => x.label === "99"));
 });
 
+// 밀어내기 교대 — Seat 1 ▶ 2 ▶ 3 체인 (딜러01·02·03 근무 중)
+const ROT = `tournaments/${TID}/global_waiting_meta/rotationChains`;
+const fsValue = (v) =>
+  v === null ? { nullValue: null }
+  : typeof v === "boolean" ? { booleanValue: v }
+  : typeof v === "number" ? (Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v })
+  : typeof v === "string" ? { stringValue: v }
+  : Array.isArray(v) ? { arrayValue: { values: v.map(fsValue) } }
+  : { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fsValue(x)])) } };
+async function putDoc(path, data) {
+  const r = await fetch(`${FS}/${path}`, { method: "PATCH", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" }, body: JSON.stringify({ fields: fsValue(data).mapValue.fields }) });
+  if (!r.ok) throw new Error(`쓰기 실패 ${path}: ${r.status}`);
+}
+await step("밀어내기 설정 창 · 체인 BLOCK 켜기·끄기", async () => {
+  await putDoc(ROT, { enabled: true, chains: { A: { name: "체인 A", seatIds: ["seat_t01", "seat_t02", "seat_t03"], enabled: true, updatedAt: Date.now() } }, blockedSeats: {}, updatedAt: Date.now() });
+  await sleep(1500); // 앱이 새 설정을 받아 올 시간
+  await click("#openRotationSettingsBtn");
+  await waitFor("체인 A 표시", () => has('[data-chips="A"] [data-chip="A|seat_t01"]')).catch(async (e) => {
+    throw new Error(e.message + " · 화면 " + (await evaluate(`[...document.querySelectorAll("[role=dialog]")].map(d=>d.className+": "+d.innerText.slice(0,160).replace(/\\s+/g," ")).join(" | ")||"창 없음"`)));
+  });
+  await click('[data-rc-block="A"]');
+  await waitFor("BLOCK 켜짐", async () => (await getDoc(ROT))?.chains?.A?.blocked === true);
+  await waitFor("버튼 다시 그려짐", () => has('[data-rc-block="A"].is-on'));
+  await click('[data-rc-block="A"]');
+  await waitFor("BLOCK 꺼짐", async () => (await getDoc(ROT))?.chains?.A?.blocked === false);
+  await waitFor("체인 없는 Seat", () => has('[data-rc-seat-block="seat_t09"]'));
+  await click('[data-rc-seat-block="seat_t09"]');
+  await waitFor("Seat 9 BLOCK", async () => (await getDoc(ROT))?.blockedSeats?.seat_t09 === true);
+  await waitFor("버튼 다시 그려짐", () => has('[data-rc-seat-block="seat_t09"].is-blocked'));
+  await click('[data-rc-seat-block="seat_t09"]');
+  await waitFor("Seat 9 해제", async () => (await getDoc(ROT))?.blockedSeats?.seat_t09 === undefined);
+  await click(".gl-insight-modal [data-rc-close]");
+  await waitFor("창 닫힘", async () => !(await has(".gl-insight-modal")));
+});
+await step("밀어내기 교대 — 대기자 → ▶ Seat 1 즉시확인 → 1·2·3 한 칸씩, 딜러03 대기로", async () => {
+  const W = "딜러09";
+  const wid = await widOf(W);
+  if (!wid) throw new Error("대기 줄 없음");
+  await click(`[data-wid="${wid}"]`);
+  await sleep(300);
+  await click(`[data-assign-seat="seat_t01"]`);
+  await sleep(300);
+  await click("#waitConfirmAssignNowBtn");
+  const state = async () => [await seatBy("seat_t01"), await seatBy("seat_t02"), await seatBy("seat_t03")].map((s) => s?.person).join(",");
+  await waitFor("DB 반영", async () => (await state()) === `${W},딜러01,딜러02` && (await waitingNames()).includes("딜러03") && !(await waitingNames()).includes(W), 30000).catch(async (e) => {
+    throw new Error(`${e.message} · 지금 Seat1~3=${await state()} · 대기=${(await waitingNames()).join(",")}`);
+  });
+  await putDoc(ROT, { enabled: false, chains: {}, blockedSeats: {}, updatedAt: Date.now() });
+});
+
 // ---------- 시나리오: index (딜러) ----------
 const D13 = `dealer_attendance/${TID}__test-dealer-13`;
 await loginAs("dealer13@hanpit.test");
