@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 로컬 테스트 환경 동작 점검 — 관리자로 통합 배치도를 열고 실제 버튼을 눌러
- * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 교대 추천·근무 요약(엑셀) 창 → 좌석 추가·삭제
+ * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 교대 추천·근무 요약(엑셀) 창 → 좌석 추가·삭제 → 밀어내기 → 대기 자동 복구·정리
  * index: 딜러 출근·근무 합계·퇴근, 관리자 근무 합계 / hub: 시스템 관리자 코드·허용 주고 빼기
  * 결과가 에뮬레이터 DB 에 맞게 저장됐는지 확인한다.
  * (에뮬레이터 + emu:serve 가 켜져 있어야 함, 시작 전에 샘플 데이터를 다시 넣는다)
@@ -78,6 +78,8 @@ const errors = [];
 ws.onmessage = (e) => {
   const m = JSON.parse(e.data);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result); pending.delete(m.id); }
+  // FLOWS_LOG=1 이면 브라우저 콘솔을 그대로 보여 준다 (실패 원인 찾을 때)
+  if (process.env.FLOWS_LOG && m.method === "Runtime.consoleAPICalled") console.log("    [console." + m.params.type + "]", m.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 300));
   if (m.method === "Runtime.exceptionThrown") errors.push("예외: " + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).split("\n")[0]);
   // 알림창(alert)은 실패를 알리는 문구일 때만 오류로 센다 ("~되었습니다" 같은 성공 안내는 제외)
   const alertText = String(m.params?.args?.[0]?.value || "") === "ALERT" ? String(m.params.args[1]?.value || "") : "";
@@ -303,6 +305,33 @@ await step("밀어내기 교대 — 대기자 → ▶ Seat 1 즉시확인 → 1�
     throw new Error(`${e.message} · 지금 Seat1~3=${await state()} · 대기=${(await waitingNames()).join(",")}`);
   });
   await putDoc(ROT, { enabled: false, chains: {}, blockedSeats: {}, updatedAt: Date.now() });
+});
+// 대기 자동 정리·복구 (통합 배치도를 연 관리자 화면이 출석 기록을 보고 고친다)
+await step("자동 복구 — 출석은 대기인데 대기 줄이 지워지면 다시 생김 (딜러10)", async () => {
+  const r = await fetch(`${FS}/tournaments/${TID}/global_waiting/w_test-dealer-10`, { method: "DELETE", headers: { Authorization: "Bearer owner" } });
+  if (!r.ok) throw new Error("대기 줄 지우기 실패 " + r.status);
+  // 출석 기록이 바뀔 때 화면이 출석과 대기를 다시 맞춘다. 바로 앞 단계에서 이 화면이 직접 저장했으면
+  // 잠깐(저장 직후 보호 시간) 복구를 미루므로, 출석 기록을 몇 초마다 다시 건드려 본다.
+  const att = await getDoc(`dealer_attendance/${TID}__test-dealer-10`);
+  let lastPoke = 0;
+  await waitFor("대기 줄 다시 생김", async () => {
+    if ((await waitingNames()).includes("딜러10")) return true;
+    if (Date.now() - lastPoke > 4000) {
+      lastPoke = Date.now();
+      await putDoc(`dealer_attendance/${TID}__test-dealer-10`, { ...att, statusChangedAt: Date.now() });
+    }
+    return false;
+  }, 45000).catch(async (e) => {
+    throw new Error(e.message + " · 화면 대기에 딜러10 " + ((await widOf("딜러10")) ? "보임" : "안 보임"));
+  });
+});
+await step("자동 정리 — 퇴근 처리된 사람은 대기에서 빠짐 (딜러11)", async () => {
+  const now = Date.now();
+  const att = await getDoc(`dealer_attendance/${TID}__test-dealer-11`);
+  await putDoc(`dealer_attendance/${TID}__test-dealer-11`, { ...att, status: "checked_out", checkedOutAt: now, statusChangedAt: now });
+  await waitFor("대기에서 빠짐", async () => !(await waitingNames()).includes("딜러11"), 20000);
+  await sleep(2500); // 복구 쪽이 퇴근한 사람을 되살리지 않는지
+  if ((await waitingNames()).includes("딜러11")) throw new Error("퇴근했는데 대기로 되살아남");
 });
 
 // ---------- 시나리오: index (딜러) ----------

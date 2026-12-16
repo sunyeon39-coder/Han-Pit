@@ -6,52 +6,26 @@ import {
   getDocsFromServer,
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
-import {
-  buildAttendanceInactiveUidSet,
-  buildCheckedOutAttendanceUidSet,
-  filterAttendanceRowsForWaitingMerge
-} from "../shared/attendance-waiting-filter.js";
-import {
-  isWaitingBlockSavePending,
-  isGlobalWaitingWriteInFlight,
-  runSerializedGlobalWaitingWrite
-} from "./global-waiting-write-lock.js";
-import {
-  dealerAttendanceQueryForTournament,
-  filterAttendanceDocsForTournament
-} from "../shared/dealer-attendance-query.js";
+import { dealerAttendanceQueryForTournament } from "../shared/dealer-attendance-query.js";
 import { GL } from "./state.js";
 import { updateGlobalLayoutWaitingMeta } from "./meta-ui.js";
 import { applyOperatorPicksFromDoc } from "./waiting-picks.js";
 import { isEmptyPerson, dedupeGlobalSeats, normalizeGlobalSeatFromFirestore } from "./utils.js";
-import { rebuildWaitingAfterSeatToWait } from "./fs-waiting-merge.js";
-import {
-  bumpGlobalLayoutDataRevision,
-  scheduleGlobalLayoutRealtimeUi
-} from "./realtime-ui.js";
-import {
-  shouldIgnoreStaleGlobalLayoutSnapshot,
-  shouldSkipSeatRecoveryNow
-} from "./layout-mutation-guard.js";
+import { bumpGlobalLayoutDataRevision, scheduleGlobalLayoutRealtimeUi } from "./realtime-ui.js";
+import { shouldIgnoreStaleGlobalLayoutSnapshot, shouldSkipSeatRecoveryNow } from "./layout-mutation-guard.js";
 import { layoutIsMobile } from "../layout/layout-main-route-env.js";
 import {
   maybeShowOptimisticSeatAlertFromSeats,
   triggerOptimisticMobileSeatAssignedAlert
 } from "../shared/optimistic-seat-assigned-notify.js";
 import { buildSeatAssignedTargetUrl, SEAT_SWAP_REVEAL_DELAY_MS } from "../shared/seat-notification-push.js";
-import {
-  isFirestoreQuotaCoolingDown,
-  noteFirestoreQuotaExceeded
-} from "../shared/firestore-quota-guard.js";
+import { isFirestoreQuotaCoolingDown, noteFirestoreQuotaExceeded } from "../shared/firestore-quota-guard.js";
 import { runFirestoreReadWithRetry } from "../shared/firestore-read-retry.js";
 import { raceFirestoreTimeout } from "../shared/load-user-profile.js";
 import { showFirestoreStallBanner } from "../shared/firestore-stall-recovery.js";
 import { writeGlobalSeatsCache } from "./global-seats-session-cache.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import {
-  purgeInactiveFromGlobalWaitingRows,
-  buildMissingGlobalWaitingRestoreList,
-  personExistsInGlobalWaiting,
   isPersonSeatedInGlobalSeats,
   globalWaitingCollectionRef,
   operatorPicksDocRef
@@ -63,14 +37,23 @@ import { scheduleChainGroupsRender } from "./chain-groups.js";
 import { watchDealerGames } from "./dealer-games.js";
 import { watchConnectionStatus } from "./connection-status.js";
 import { watchDisplaySettings } from "./display-settings.js";
-import { resolveAttendanceWaitingJoinMs } from "../shared/attendance-operational-day.js";
-import { mergeIncomingGlobalWaiting, replaceGlobalWaitingLocal } from "./waiting.js";
-import { dedupeGlobalWaitingRows } from "../shared/tournament-waiting-queue.js";
+import { mergeIncomingGlobalWaiting } from "./waiting.js";
 import { renderGlobalLayoutTopicBar } from "./topic-bar.js";
 import { writeTopicCache } from "../shared/topic-cache.js";
 import { detectSeatHistoryGaps, persistSeatHistoryGaps } from "./realtime-seat-history-gaps.js";
 import { mergeGlobalSeatsFromSnapshot } from "./realtime-seat-merge.js";
-import { applyGlobalWaitingArrayDiff, recoverRemovedSeatPeopleToWaiting } from "./realtime-waiting-recover.js";
+import { recoverRemovedSeatPeopleToWaiting } from "./realtime-waiting-recover.js";
+import { globalSeatsUiFingerprint, globalWaitingUiFingerprint } from "./realtime-fingerprints.js";
+import {
+  resetAttendanceRealtimeState,
+  clearAttendanceHealTimers,
+  rebuildGlobalLayoutAttendanceInactiveUids,
+  applyDealerAttendanceSnap,
+  scheduleHealMissingWaitingFromAttendance
+} from "./realtime-attendance.js";
+
+// 예전 import 경로 유지
+export { scheduleHealMissingWaitingFromAttendance } from "./realtime-attendance.js";
 
 let seatRecoverDebounceTimer = null;
 /** 좌석 관련 쓰기가 진행 중인지 — 개별 트랜잭션(seatMutationInFlight) 또는 배치확인
@@ -80,13 +63,8 @@ function isSeatMutationBusy() {
   return GL.seatMutationInFlight === true || (GL.batchSeatMutationDepth || 0) > 0;
 }
 
-let purgeInactiveWaitingTimer = null;
-let restoreMissingWaitingTimer = null;
-/** 출석 스냅샷 보관 — global_waiting 도착 후 inactive 재계산용 */
-let attendanceInactiveSourceDocs = [];
 let lastSeatsUiFingerprint = "";
 let lastWaitingUiFingerprint = "";
-let lastAttendanceUiFingerprint = "";
 let seatSnapshotReceived = false;
 /** 서버 기준 좌석 동기화 완료(또는 서버에 좌석 0건 확인) */
 let globalSeatsServerSynced = false;
@@ -100,44 +78,7 @@ export function hasGlobalSeatsServerSynced() {
   return globalSeatsServerSynced;
 }
 
-/**
- * 다른 관리자의 변경을 화면에 다시 그릴지 판단하는 지문 — 예전엔 일부 필드만 골라 비교해서
- * Seat 위치(x·y)·이벤트 카드·즉시확인·근무 전(preShift) 같은 변경이 다른 관리자 화면에 안 보였다
- * (2026-12-12). 이제 문서 전체를 비교한다(키 순서 무관).
- */
-function stableDocFingerprint(value) {
-  if (value === null || typeof value !== "object") return JSON.stringify(value ?? null);
-  if (typeof value.toMillis === "function") return String(value.toMillis());
-  if (Array.isArray(value)) return `[${value.map(stableDocFingerprint).join(",")}]`;
-  return `{${Object.keys(value)
-    .sort()
-    .map((k) => `${k}:${stableDocFingerprint(value[k])}`)
-    .join(",")}}`;
-}
-
-function globalSeatsUiFingerprint(seats = []) {
-  return (seats || []).map(stableDocFingerprint).join("|");
-}
-
-function globalWaitingUiFingerprint(arr = []) {
-  return (arr || []).map(stableDocFingerprint).join("|");
-}
-
-function attendanceWaitingUiFingerprint(rows = []) {
-  return (rows || [])
-    .map((row) =>
-      [
-        String(row?.uid || "").trim(),
-        String(row?.status || "").trim(),
-        Number(row?.statusChangedAt || row?.checkedInAt || 0) || 0,
-        Number(row?.checkedOutAt || 0) || 0
-      ].join(":")
-    )
-    .sort()
-    .join("|");
-}
-
-function disposeGlobalLayoutRealtime() {
+export function disposeGlobalLayoutRealtime() {
   if (GL.stopSeatWatch) {
     GL.stopSeatWatch();
     GL.stopSeatWatch = null;
@@ -178,14 +119,7 @@ function disposeGlobalLayoutRealtime() {
     clearTimeout(seatRecoverDebounceTimer);
     seatRecoverDebounceTimer = null;
   }
-  if (purgeInactiveWaitingTimer) {
-    clearTimeout(purgeInactiveWaitingTimer);
-    purgeInactiveWaitingTimer = null;
-  }
-  if (restoreMissingWaitingTimer) {
-    clearTimeout(restoreMissingWaitingTimer);
-    restoreMissingWaitingTimer = null;
-  }
+  clearAttendanceHealTimers();
 }
 
 function scheduleRecoverRemovedSeatPeople(removedSeats, currentSeats) {
@@ -196,31 +130,6 @@ function scheduleRecoverRemovedSeatPeople(removedSeats, currentSeats) {
       console.error("recoverRemovedSeatPeopleToWaiting error:", err);
     });
   }, 600);
-}
-
-function syncAttendanceByUidFromDocs(docs = []) {
-  const map = new Map();
-  for (const d of docs || []) {
-    const data = typeof d?.data === "function" ? d.data() || {} : d?.data || d || {};
-    const uid = String(data.uid || d?.id || "").trim();
-    if (uid) map.set(uid, data);
-  }
-  GL.attendanceByUid = map;
-}
-
-function rebuildGlobalLayoutAttendanceInactiveUids() {
-  if (!GL.tournamentId) return;
-  GL.attendanceInactiveUids = buildAttendanceInactiveUidSet(
-    attendanceInactiveSourceDocs,
-    GL.tournamentId,
-    GL.globalWaiting
-  );
-  GL.attendanceCheckedOutUids = buildCheckedOutAttendanceUidSet(
-    attendanceInactiveSourceDocs,
-    GL.tournamentId
-  );
-  GL._waitingListCache = null;
-  GL._waitingListCacheRev = -1;
 }
 
 function purgeSeatedPeopleFromGlobalWaitingLocal() {
@@ -239,163 +148,6 @@ function purgeSeatedPeopleFromGlobalWaitingLocal() {
   GL._waitingListCacheRev = -1;
   invalidateWaitingPanelFingerprint();
   return true;
-}
-
-function applyDealerAttendanceSnap(snap) {
-  if (
-    snap.empty &&
-    snap.metadata?.fromCache &&
-    (attendanceInactiveSourceDocs.length > 0 || GL.attendanceWaiting.length > 0)
-  ) {
-    return;
-  }
-
-  const docs = filterAttendanceDocsForTournament(snap.docs, GL.tournamentId);
-  attendanceInactiveSourceDocs = docs;
-  syncAttendanceByUidFromDocs(docs);
-  GL.attendanceFilterReady = true;
-  rebuildGlobalLayoutAttendanceInactiveUids();
-
-  GL.attendanceWaiting = filterAttendanceRowsForWaitingMerge(
-    docs.map((d) => ({ id: d.id, ...(d.data() || {}) }))
-  ).map(({ id: _id, ...rest }) => rest);
-
-  const nextAttFp = attendanceWaitingUiFingerprint(GL.attendanceWaiting);
-  if (nextAttFp === lastAttendanceUiFingerprint) return;
-  lastAttendanceUiFingerprint = nextAttFp;
-
-  bumpGlobalLayoutDataRevision();
-  scheduleGlobalLayoutRealtimeUi({ waiting: true });
-  scheduleHealInactiveOutOfGlobalWaiting();
-  scheduleHealMissingWaitingFromAttendance();
-}
-
-function scheduleHealInactiveOutOfGlobalWaiting() {
-  if (!GL.tournamentId || !GL.attendanceFilterReady) return;
-  if (!canManageGlobalLayoutOps()) return;
-  if (purgeInactiveWaitingTimer) clearTimeout(purgeInactiveWaitingTimer);
-  purgeInactiveWaitingTimer = setTimeout(() => {
-    purgeInactiveWaitingTimer = null;
-    void healInactiveRowsOutOfGlobalWaiting();
-  }, 600);
-}
-
-async function healInactiveRowsOutOfGlobalWaiting() {
-  if (!GL.tournamentId || GL.waitingMutationInFlight || isWaitingBlockSavePending()) return;
-  if (isGlobalWaitingWriteInFlight()) return;
-  const checkedOut = buildCheckedOutAttendanceUidSet(attendanceInactiveSourceDocs, GL.tournamentId);
-  if (!checkedOut.size) return;
-
-  const localNext = purgeInactiveFromGlobalWaitingRows(
-    GL.globalWaiting,
-    checkedOut,
-    GL.tournamentId
-  );
-  if (localNext.length === (GL.globalWaiting || []).length) return;
-
-  try {
-    const snap = await getDocs(globalWaitingCollectionRef(db, GL.tournamentId));
-    const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    const healed = purgeInactiveFromGlobalWaitingRows(list, checkedOut, GL.tournamentId);
-    if (healed.length === list.length) return;
-
-    GL.waitingMutationInFlight = true;
-    await runSerializedGlobalWaitingWrite(() =>
-      applyGlobalWaitingArrayDiff(GL.tournamentId, list, healed)
-    );
-    replaceGlobalWaitingLocal(mergeIncomingGlobalWaiting(healed, GL.globalWaiting));
-    bumpGlobalLayoutDataRevision();
-    scheduleGlobalLayoutRealtimeUi({ waiting: true });
-  } catch (err) {
-    console.warn("healInactiveRowsOutOfGlobalWaiting:", err?.code || err);
-  } finally {
-    GL.waitingMutationInFlight = false;
-  }
-}
-
-function scheduleHealMissingWaitingFromAttendance() {
-  if (!GL.tournamentId || !GL.attendanceFilterReady) return;
-  if (Date.now() < (GL.localMutationUntil || 0)) return;
-  if (restoreMissingWaitingTimer) clearTimeout(restoreMissingWaitingTimer);
-  restoreMissingWaitingTimer = setTimeout(() => {
-    restoreMissingWaitingTimer = null;
-    void healMissingWaitingFromAttendance();
-  }, 1200);
-}
-
-export { scheduleHealMissingWaitingFromAttendance };
-
-/** 출석 문서에 waiting 이 있는데 global_waiting 에 없으면 복구 (운영자·일반 유저 공통) */
-async function healMissingWaitingFromAttendance() {
-  if (!GL.tournamentId || GL.waitingMutationInFlight || !GL.attendanceFilterReady) return;
-  if (Date.now() < (GL.localMutationUntil || 0)) return;
-  if (isWaitingBlockSavePending() || isGlobalWaitingWriteInFlight()) return;
-
-  const checkedOut = buildCheckedOutAttendanceUidSet(attendanceInactiveSourceDocs, GL.tournamentId);
-  const missing = buildMissingGlobalWaitingRestoreList({
-    tournamentId: GL.tournamentId,
-    globalWaiting: GL.globalWaiting,
-    globalSeats: GL.globalSeats,
-    attendanceWaitingRows: GL.attendanceWaiting,
-    terminalUids: checkedOut,
-    resolveJoinedAt: (row) => resolveAttendanceWaitingJoinMs(row, Date.now())
-  });
-
-  if (!missing.length) return;
-
-  try {
-    GL.waitingMutationInFlight = true;
-    let healed = null;
-    await runSerializedGlobalWaitingWrite(async () => {
-      const snap = await getDocs(globalWaitingCollectionRef(db, GL.tournamentId));
-      const startArr = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      let waitingArr = [...startArr];
-      const now = Date.now();
-      let changed = false;
-
-      for (const person of missing) {
-        const uid = String(person?.uid || "").trim();
-        if (uid && checkedOut.has(uid)) continue;
-        if (personExistsInGlobalWaiting(waitingArr, GL.tournamentId, person)) continue;
-        const joinMs = Number(person.joinedAt || 0) || now;
-        // 방금 출근한 사람(출근 저장 → 대기 행 저장 사이)이면 근무 전으로 복구 — 대기에 먼저 끼지 않게
-        const att = uid ? GL.attendanceByUid?.get?.(uid) : null;
-        // 출근 시각만 본다 — 예전엔 없으면 statusChangedAt(Seat 비우기·교대로 방금 바뀜)을 써서
-        // 오래 일한 사람도 "방금 출근"으로 보고 근무 전으로 복구했다.
-        const checkInMs = Number(att?.checkedInAt || 0) || 0;
-        const freshCheckIn = checkInMs > 0 && now - checkInMs < 10 * 60 * 1000;
-        waitingArr = rebuildWaitingAfterSeatToWait(waitingArr, GL.tournamentId, person, joinMs, {
-          source: "attendance_restore",
-          ...(freshCheckIn ? { preShift: true, preShiftAt: now } : {}),
-          ...(person.uid ? { id: `w_${person.uid}` } : {})
-        });
-        changed = true;
-      }
-      if (!changed) return;
-
-      waitingArr = dedupeGlobalWaitingRows(waitingArr, GL.tournamentId);
-      healed = waitingArr;
-      await applyGlobalWaitingArrayDiff(GL.tournamentId, startArr, waitingArr);
-    });
-
-    if (healed) {
-      console.info(
-        "[healMissingWaitingFromAttendance] restored",
-        missing.length,
-        "row(s) for",
-        GL.tournamentId
-      );
-      replaceGlobalWaitingLocal(
-        mergeIncomingGlobalWaiting(healed, GL.globalWaiting)
-      );
-      bumpGlobalLayoutDataRevision();
-      scheduleGlobalLayoutRealtimeUi({ waiting: true });
-    }
-  } catch (err) {
-    console.warn("healMissingWaitingFromAttendance:", err?.code || err);
-  } finally {
-    GL.waitingMutationInFlight = false;
-  }
 }
 
 function logFirestoreWatchError(label, err) {
@@ -567,7 +319,6 @@ function refreshGlobalSeatsFromServer() {
   return seatsServerFetch;
 }
 
-export { disposeGlobalLayoutRealtime };
 
 /**
  * 배치확인(일괄)이 끝난 뒤 서버 기준으로 대기·좌석을 다시 맞춘다.
@@ -598,7 +349,7 @@ export async function refreshGlobalLayoutOpsDataFromServer() {
  * 백그라운드 복귀·네트워크 복구 시 좌석·대기를 바로 서버에서 다시 읽음.
  * 대기 중인 재구독 백오프가 있으면 기다리지 않고 즉시 다시 붙인다.
  */
-let lastResumeResyncAt = 0;
+export let lastResumeResyncAt = 0;
 export function resyncGlobalLayoutOnResume() {
   if (!GL.tournamentId || !auth.currentUser) return;
   if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
@@ -680,10 +431,9 @@ export function bindRealtime() {
   GL.attendanceFilterReady = false;
   GL.attendanceInactiveUids = new Set();
   GL.attendanceWaiting = [];
-  attendanceInactiveSourceDocs = [];
+  resetAttendanceRealtimeState();
   lastSeatsUiFingerprint = "";
   lastWaitingUiFingerprint = "";
-  lastAttendanceUiFingerprint = "";
   seatSnapshotReceived = false;
   globalSeatsServerSynced = false;
 
