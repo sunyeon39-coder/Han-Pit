@@ -2,7 +2,7 @@
 /**
  * 로컬 테스트 환경 동작 점검 — 관리자로 통합 배치도를 열고 실제 버튼을 눌러
  * 통합 배치도: 배정 → 실행취소 → 다시실행 → 비우기 → BLOCK → 대기 추가·삭제 → 교대 추천·근무 요약(엑셀) 창 → 좌석 추가·삭제 → 밀어내기 → 대기 자동 복구·정리 → Seat 번호·카드 바꾸기 → TV 모드
- * index: 딜러 출근·근무 합계·퇴근, 관리자 근무 합계·인건비 저장·전체 배치도 편집 / hub: 시스템 관리자 코드·허용 주고 빼기
+ * index: 딜러 출근·근무 합계·퇴근, 관리자 근무 합계·인건비 저장·전체 배치도 편집·인건비 페이지 / hub: 시스템 관리자 코드·허용 주고 빼기
  * 결과가 에뮬레이터 DB 에 맞게 저장됐는지 확인한다.
  * (에뮬레이터 + emu:serve 가 켜져 있어야 함, 시작 전에 샘플 데이터를 다시 넣는다)
  *
@@ -83,7 +83,7 @@ ws.onmessage = (e) => {
   if (m.method === "Runtime.exceptionThrown") errors.push("예외: " + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).split("\n")[0]);
   // 알림창(alert)은 실패를 알리는 문구일 때만 오류로 센다 ("~되었습니다" 같은 성공 안내는 제외)
   const alertText = String(m.params?.args?.[0]?.value || "") === "ALERT" ? String(m.params.args[1]?.value || "") : "";
-  if (m.method === "Runtime.consoleAPICalled" && (m.params.type === "error" || /실패|권한|없습니다|오류|못/.test(alertText))) {
+  if (m.method === "Runtime.consoleAPICalled" && (m.params.type === "error" || /실패|권한|없습니다|오류|못|문제/.test(alertText))) {
     errors.push(m.params.type + ": " + m.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 200));
   }
 };
@@ -443,6 +443,22 @@ await step("관리자 — 전체 배치도 열기 · 맵 편집 Seat 추가 · �
   });
   await waitFor("보기 화면 4석", () => evaluate(`document.querySelectorAll("#seatMapCanvas .map-seat").length===4 && !document.querySelector("#seatMapCanvas .map-seat[data-seat-id]")`));
   await click("#seatMapCloseBtn");
+});
+await step("관리자 — 인건비 페이지 · 시간 표 · 이름 검색 · 엑셀", async () => {
+  await send("Page.navigate", { url: `${BASE}/payroll.html?tournamentId=${TID}` });
+  const rows = () => evaluate(`document.querySelectorAll("#payrollTableBody tbody tr").length`);
+  await waitFor("인건비 표", async () => (await rows()) > 0, 20000).catch(async (e) => {
+    throw new Error(e.message + " · " + (await evaluate(`document.getElementById("payrollTableBody")?.innerText.slice(0,160).replace(/\\s+/g," ")`)));
+  });
+  await click('[data-payroll-view="hours"]');
+  await waitFor("시간 표", () => evaluate(`!!document.querySelector('[data-payroll-view="hours"].active, [data-payroll-view="hours"][aria-selected="true"]')`));
+  if (!((await rows()) > 0)) throw new Error("시간 표가 비어 있음");
+  await evaluate(`(()=>{const el=document.getElementById("payrollTableSearch");el.value="딜러13";el.dispatchEvent(new Event("input",{bubbles:true}))})()`);
+  await waitFor("검색 결과 1명", async () => (await evaluate(`[...document.querySelectorAll("#payrollTableBody tbody tr")].filter(tr=>/딜러/.test(tr.textContent)).length`)) === 1);
+  const label = await evaluate(`document.getElementById("payrollExportBtn").textContent`);
+  await click("#payrollExportBtn");
+  await sleep(500);
+  await waitFor("내보내기 끝", () => evaluate(`document.getElementById("payrollExportBtn").textContent===${JSON.stringify(label)}`), 20000);
 });
 
 // ---------- 시나리오: hub (시스템 관리자) ----------
