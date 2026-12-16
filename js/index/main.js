@@ -1,34 +1,19 @@
-import { ensureCardGamesWatch, wireFormGameRowOnce, renderFormGameRow } from "./event-card-games.js";
 import { bindMyDealerCallWatch } from "../shared/dealer-call.js";
 import { auth, db } from "../firebase.js";
-
-import "./dealer-attendance-roster.js";
 import { seedIndexTopicBarFromCache } from "./topic-bar.js";
 import { previewDealerOpsShell } from "./dealer-attendance-render.js";
-import {
-  onAuthStateChanged
-} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-
-import {
-  doc,
-  setDoc
-} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
-
-import "../app_config.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { doc, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { resolveStoredUserRole } from "../shared/auth-helpers.js";
 import { canShowTournamentOpsUi } from "../shared/tournament-ops-access.js";
 import { normalizeAndPersistUserRole } from "../login/user-sync.js";
-
-import "../shared/app-debug.js";
 import { isSameAuthSession } from "../shared/auth-session-guard.js";
-import { openModal, closeModal, escapeHtml } from "../shared/dom-utils.js";
-import { openDatetimeScrollPicker } from "../shared/datetime-scroll-picker.js";
+import { escapeHtml } from "../shared/dom-utils.js";
 import { getTournamentId, resolveRelativePage } from "./core-utils.js";
 import { isTournamentActive } from "./time-utils.js";
 import { IX, refreshIndexDomRefs } from "./state.js";
 import { clearAuthLaunchHint } from "../shared/auth-launch-hint.js";
 import { readBootHintUser } from "../shared/boot-hint.js";
-
 import {
   loadEvents,
   bindEventsRealtime,
@@ -36,35 +21,19 @@ import {
   bindIndexGlobalWaitingRealtime,
   render,
   refreshCardStatuses,
-  populateEventSelect,
-  renderEventAdminList,
-  syncSelectedEventForm,
-  resetEventForm,
-  makeNextEventDefaults,
-  saveEventCard,
-  deleteEventCardCurrent,
   bindMySeatAssignment
 } from "./event-cards.js";
 import { refreshIndexEventsNow, seedIndexEventsFromSessionCache } from "./event-cards-loaders.js";
-
 import {
   loadDealerAttendanceOnce,
   bindDealerAttendanceRealtime,
   bindDealerSeatRealtime,
   ensureMeRecovered,
   renderDealerOps,
-  updateDealerAdminList,
   scheduleRenderDealerOps,
   setupAttendanceLogEvents,
-  setupWorkSummaryEvents,
-  adjustMyCheckedInAt,
-  adjustMyCheckedOutAt
+  setupWorkSummaryEvents
 } from "./dealer-attendance.js";
-import { getDerivedAttendance } from "./dealer-attendance-derived.js";
-import { getNowMs } from "./dealer-attendance-format.js";
-
-const ATTENDANCE_LOG_RETENTION_MS = 45 * 24 * 60 * 60 * 1000;
-
 import { initTournamentPeriodWatch, blockIfOutOfPeriod, setPeriodBypassCheck } from "./tournament-period.js";
 import {
   seedIndexOpsFromSessionCache,
@@ -79,25 +48,14 @@ import {
   getIndexHadOps
 } from "./index-ops-chrome.js";
 import { setupPayrollPageNav } from "./dealer-payroll-table.js";
-
-import { wireSeatMapListeners } from "./seat-map.js";
-import {
-  alertFcmRegistrationResult,
-  bootstrapAppPush,
-  ensureForegroundFcmBadgeListener,
-  registerFcmWebPushAndSave,
-  syncPushOfferButton
-} from "../shared/fcm-web-push.js";
+import { bootstrapAppPush, ensureForegroundFcmBadgeListener, syncPushOfferButton } from "../shared/fcm-web-push.js";
 import { bindAppBadgeClearOnForeground } from "../shared/app-badge-sync.js";
 import {
   ensureDocumentShellBackground,
   instantDismissAllBootLoaders,
   markPageBootLoaded
 } from "../shared/page-boot-shell.js";
-import {
-  bindMyUserProfileRealtime,
-  seedMyUserProfileCache
-} from "../shared/bind-my-user-profile-realtime.js";
+import { bindMyUserProfileRealtime, seedMyUserProfileCache } from "../shared/bind-my-user-profile-realtime.js";
 import { disposeIndexRealtimeWatches } from "./index-realtime-dispose.js";
 import {
   loadUserProfileForTournamentOps,
@@ -111,8 +69,10 @@ import {
   writeLoginProfileCache
 } from "../shared/login-profile-cache.js";
 import { indexTournamentMeta } from "./index-page-helpers.js";
-import { bindDealerOpsActionEvents } from "./index-dealer-ops-actions.js";
-import { bindIndexGlobalLayoutNav } from "./index-global-layout-nav.js";
+import "./dealer-attendance-roster.js";
+import "../app_config.js";
+import "../shared/app-debug.js";
+import { wireIndexPageControls } from "./index-page-controls.js";
 
 const flushAppBadgeIfVisible = bindAppBadgeClearOnForeground(db, auth);
 void ensureForegroundFcmBadgeListener();
@@ -351,184 +311,12 @@ async function init() {
   IX.indexBootComplete = true;
 }
 
-function wireIndexPageControls() {
-  refreshIndexDomRefs();
-
-  // 모달 닫기/이벤트 바인딩은 boot의 await(loadEvents 등)에 의존하지 않도록
-  // 동기 와이어링 시점에 먼저 걸어 둔다. (Firestore 정체로 boot가 멈춰도 닫기 동작 보장)
-  setupAttendanceLogEvents();
-  setupWorkSummaryEvents();
-  setupPayrollPageNav();
-
-  IX.dealerOpsMount?.addEventListener("click", async (e) => {
-    const checkInBtn = e.target.closest("[data-edit-check-in]");
-    const checkOutBtn = e.target.closest("[data-edit-check-out]");
-    if (!checkInBtn && !checkOutBtn) return;
-
-    const user = auth.currentUser;
-    if (!user) return;
-
-    const tid = getTournamentId();
-    const t = IX.currentTournament;
-    const tournamentMeta = t ? { id: t.id, name: t.name, logoText: t.logoText } : null;
-    if (
-      !canShowTournamentOpsUi(
-        user.email,
-        IX.currentUserProfile,
-        tid,
-        tournamentMeta,
-        user.uid
-      )
-    ) {
-      return;
-    }
-
-    const me = getDerivedAttendance(user);
-    const now = getNowMs();
-    const isCheckIn = !!checkInBtn;
-    const initialMs = isCheckIn ? Number(me?.checkedInAt || 0) : Number(me?.checkedOutAt || 0);
-    if (!initialMs) return;
-
-    try {
-      const pickedMs = await openDatetimeScrollPicker({
-        initialMs: initialMs > 0 ? initialMs : now,
-        minMs: now - ATTENDANCE_LOG_RETENTION_MS,
-        maxMs: now,
-        title: isCheckIn ? "출근 시각" : "퇴근 시각"
-      });
-      if (pickedMs == null) return;
-
-      const ok = isCheckIn
-        ? await adjustMyCheckedInAt(pickedMs)
-        : await adjustMyCheckedOutAt(pickedMs);
-      if (ok) {
-        await loadDealerAttendanceOnce();
-        renderDealerOps();
-      }
-    } catch (err) {
-      console.error("adjust attendance time picker error:", err);
-    }
-  });
-
-  IX.backBtn?.addEventListener("click", () => {
-    sessionStorage.removeItem("boxId");
-    location.href = resolveRelativePage("hub.html");
-  });
-
-  bindIndexGlobalLayoutNav();
-
-  IX.eventAdminBtn?.addEventListener("click", () => {
-    wireFormGameRowOnce();
-    ensureCardGamesWatch(onCardGamesChangedInAdmin);
-    populateEventSelect();
-    renderEventAdminList();
-    openModal(IX.eventAdminModal);
-    void loadEvents().then(() => {
-      populateEventSelect();
-      renderEventAdminList();
-    });
-  });
-
-  IX.closeEventAdminBtn?.addEventListener("click", () => {
-    closeModal(IX.eventAdminModal);
-  });
-
-  IX.eventAdminModal?.addEventListener("click", (e) => {
-    if (e.target === IX.eventAdminModal) {
-      closeModal(IX.eventAdminModal);
-    }
-  });
-
-  IX.eventCardSelect?.addEventListener("change", syncSelectedEventForm);
-
-  IX.newEventCardBtn?.addEventListener("click", () => {
-    resetEventForm();
-    makeNextEventDefaults();
-  });
-
-  IX.saveEventCardBtn?.addEventListener("click", saveEventCard);
-  IX.deleteEventCardBtn?.addEventListener("click", deleteEventCardCurrent);
-
-  IX.eventCardList?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-pick-id]");
-    if (!btn) return;
-
-    IX.eventCardSelect.value = btn.dataset.pickId;
-    syncSelectedEventForm();
-  });
-
-  IX.dealerOpsMount?.addEventListener("compositionstart", (e) => {
-    if (e.target.closest("[data-dealer-search]")) {
-      IX.dealerSearchComposing = true;
-    }
-  });
-
-  IX.dealerOpsMount?.addEventListener("compositionend", (e) => {
-    const searchEl = e.target.closest("[data-dealer-search]");
-    if (!searchEl) return;
-
-    IX.dealerSearchComposing = false;
-    IX.dealerAdminUi.search = String(searchEl.value || "");
-    updateDealerAdminList();
-  });
-
-  IX.dealerOpsMount?.addEventListener("input", (e) => {
-    const searchEl = e.target.closest("[data-dealer-search]");
-    if (!searchEl) return;
-    if (IX.dealerSearchComposing) return;
-
-    IX.dealerAdminUi.search = String(searchEl.value || "");
-    updateDealerAdminList();
-  });
-
-  IX.dealerOpsMount?.addEventListener("change", (e) => {
-    const filterEl = e.target.closest("[data-dealer-filter]");
-    if (filterEl) {
-      IX.dealerAdminUi.status = String(filterEl.value || "all");
-      updateDealerAdminList();
-      return;
-    }
-
-    const sortEl = e.target.closest("[data-dealer-sort]");
-    if (sortEl) {
-      IX.dealerAdminUi.sort = String(sortEl.value || "name");
-      updateDealerAdminList();
-    }
-  });
-
-  bindDealerOpsActionEvents();
-
-  try {
-    wireSeatMapListeners();
-  } catch (err) {
-    console.error("wireSeatMapListeners (index) error:", err);
-  }
-
-  bindIndexPushUiOnce();
-}
-
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", wireIndexPageControls, { once: true });
   document.addEventListener("DOMContentLoaded", tryEarlyIndexChromePaint, { once: true });
 } else {
   wireIndexPageControls();
   tryEarlyIndexChromePaint();
-}
-
-function bindIndexPushUiOnce() {
-  const btn = IX.enablePushBtn;
-  if (!btn || btn.dataset.indexPushBound === "1") return;
-  btn.dataset.indexPushBound = "1";
-  btn.addEventListener("click", async () => {
-    const u = auth.currentUser;
-    if (!u?.uid) {
-      alert("로그인을 확인하는 중입니다. 잠시 후 다시 눌러 주세요.");
-      return;
-    }
-    const r = await registerFcmWebPushAndSave(u.uid);
-    alertFcmRegistrationResult(r);
-    syncPushOfferButton(btn, u.uid);
-  });
 }
 
 onAuthStateChanged(auth, async (user) => {
@@ -696,9 +484,3 @@ setInterval(() => {
 window.addEventListener("beforeunload", () => {
   disposeIndexRealtimeWatches();
 });
-
-/** 게임 설정이 바뀌면(다른 관리자 · 게임 추가) 카드 관리 폼 · 목록 칩 다시 */
-function onCardGamesChangedInAdmin() {
-  renderFormGameRow();
-  renderEventAdminList();
-}
