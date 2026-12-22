@@ -181,7 +181,7 @@ async function stage(b, name, seatId) {
   await sleep(250);
 }
 // 동시에 같은 대상을 건드리면 늦은 쪽이 "이미 처리됨"으로 거절되는 건 정상 — 오류로 세지 않는다
-const EXPECTED_LOSER = /waiting_not_found|이미 처리|same_person_noop|이미 그 Seat|seat_mutation_busy|0건 확정|1건 실패/;
+const EXPECTED_LOSER = /waiting_not_found|assignee_checked_out|방금 퇴근|이미 처리|same_person_noop|이미 그 Seat|seat_mutation_busy|0건 확정|1건 실패/;
 async function watch(label, ms = 30000) {
   const seen = new Set();
   const t0 = Date.now();

@@ -37,7 +37,7 @@ async function runCheckedOutCleanup(target, { clearGlobalSeats = false } = {}) {
     // 통합배치도 좌석 비우기 — global_seats 쓰기는 관리자만 가능해서 관리자 퇴근 처리에서만.
     clearGlobalSeats ? clearUserFromGlobalSeats(tournamentId, target.uid) : Promise.resolve(0),
     // 아래 두 쓰기(개별 배치도·알림 문서 type 변경)는 관리자만 가능 — 근무자 본인 퇴근에선
-    // 항상 거부되니 시도하지 않는다. 좌석 자체는 관리자가 비울 때 함께 정리된다.
+    // 항상 거부되니 시도하지 않는다. 통합배치도 좌석은 서버가 비운다(functions/checkout-seat-clear.js).
     clearGlobalSeats ? removeUserFromAllSeatsGlobal({ uid: target.uid }) : Promise.resolve(0),
     removeFromSharedWaitingOnCheckOut(
       {

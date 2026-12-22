@@ -549,3 +549,9 @@ const opsAuditTriggers = buildOpsAuditTriggers({region: "asia-northeast3"});
 exports.auditGlobalSeats = opsAuditTriggers.auditGlobalSeats;
 exports.auditGlobalWaiting = opsAuditTriggers.auditGlobalWaiting;
 exports.auditDealerAttendance = opsAuditTriggers.auditDealerAttendance;
+
+/* =====================================================================
+ * 퇴근하면 Seat 비우기 — 근무자 본인 퇴근도 좌석에서 빠지게 (functions/checkout-seat-clear.js)
+ * ===================================================================== */
+const {buildCheckoutSeatClear} = require("./checkout-seat-clear");
+exports.clearCheckedOutSeats = buildCheckoutSeatClear({db, region: "asia-northeast3"}).clearCheckedOutSeats;
