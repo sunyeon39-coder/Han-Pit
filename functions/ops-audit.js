@@ -186,6 +186,12 @@ async function resolveActor(db, event) {
 
 async function writeEntries(db, event, tid, entries, actor, extra = {}) {
   if (!entries.length || !tid) return;
+  // 지우는 이벤트면 대회가 삭제 중(purging)이거나 이미 없는지 본다 — 브라우저로 대회를 지울 때 Seat·대기
+  // 하나하나가 「삭제」 기록으로 남아, 지운 대회 아래에 ops_audit 가 다시 생기던 것 막음
+  if (event.data?.before?.exists && !event.data?.after?.exists) {
+    const tSnap = await db.doc(`tournaments/${tid}`).get();
+    if (!tSnap.exists || tSnap.get("purging") === true) return;
+  }
   const at = Date.parse(event.time) || Date.now();
   const batch = db.batch();
   entries.forEach((e, i) => {

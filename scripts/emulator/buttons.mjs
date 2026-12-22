@@ -80,7 +80,20 @@ ws.onmessage = (e) => {
     else if (m.params.type === "error") events.push({ kind: "console.error", text: args.join(" ").slice(0, 240) });
   }
 };
-const send = (method, params = {}) => new Promise((r) => { pending.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+// 브라우저가 답하지 않으면(멈춘 페이지·끝나지 않는 await) 크롤러 전체가 영원히 멈췄다 — 20초 뒤 빈 결과로 넘어간다
+let cdpTimeouts = 0;
+const send = (method, params = {}) =>
+  new Promise((r) => {
+    const myId = ++id;
+    const t = setTimeout(() => {
+      pending.delete(myId);
+      cdpTimeouts++;
+      events.push({ kind: "응답 없음", text: `브라우저가 20초간 답하지 않음 (${method})` });
+      r(undefined);
+    }, 20000);
+    pending.set(myId, (v) => { clearTimeout(t); r(v); });
+    ws.send(JSON.stringify({ id: myId, method, params }));
+  });
 const evaluate = async (expr) => (await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true }))?.result?.value;
 await send("Runtime.enable");
 await send("Page.enable");
