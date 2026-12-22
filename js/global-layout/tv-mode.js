@@ -230,7 +230,10 @@ export function openTvMode() {
   root.innerHTML = `
     <!-- 2026-12-12: 바로 보이기·전체화면·✕ 버튼 없음 — 휴대폰은 근무자·관리자 모두 항상 TV -->
     <header class="gl-tv__head">
-      <div class="gl-tv__clock"></div>
+      <div class="gl-tv__head-left">
+        <button type="button" class="gl-tv__back" data-tv-back>Back</button>
+        <div class="gl-tv__clock"></div>
+      </div>
       <div class="gl-tv__stats"></div>
     </header>
     <div class="gl-tv__topic" hidden>
@@ -249,6 +252,12 @@ export function openTvMode() {
     </main>`;
   root.addEventListener("click", (e) => {
     const el = e.target instanceof Element ? e.target : null;
+    // Back — 대회 index 로 (근무자·관리자 모두)
+    if (el?.closest("[data-tv-back]")) {
+      const tid = String(GL.tournamentId || "").trim();
+      location.href = tid ? `./index.html?tournamentId=${encodeURIComponent(tid)}` : "./hub.html";
+      return;
+    }
     const tg = el?.closest("[data-tv-setting]");
     if (tg) {
       const key = tg.getAttribute("data-tv-setting");

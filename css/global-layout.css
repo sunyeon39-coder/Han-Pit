@@ -2918,6 +2918,30 @@ body.gl-tv-open {
   flex-wrap: wrap;
 }
 
+.gl-tv__head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* TV Back — 대회 index 로. 시계 옆에 작고 차분하게 */
+.gl-tv__back {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cfd6e4;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  flex: none;
+}
+
+.gl-tv__back:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
 .gl-tv__clock {
   font-size: 3.2em;
   font-weight: 800;
