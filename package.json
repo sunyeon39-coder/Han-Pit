@@ -15,6 +15,7 @@
     "emu:flows": "node scripts/emulator/flows.mjs",
     "emu:buttons": "node scripts/emulator/buttons.mjs",
     "emu:multi": "node scripts/emulator/multi-admin.mjs",
+    "emu:perf": "node scripts/emulator/perf.mjs",
     "emu:smoke": "node scripts/emulator/smoke.mjs"
   },
   "devDependencies": {

@@ -29,7 +29,8 @@ http
       const file = normalize(join(dist, p));
       if (!file.startsWith(dist)) throw new Error("bad path");
       const body = await readFile(file);
-      res.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+      // /assets 는 파일 이름에 해시가 붙어 배포 서버(firebase.json)처럼 오래 캐시 — 속도 측정이 현장과 비슷하게
+      res.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream", "cache-control": p.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-store" });
       res.end(body);
     } catch {
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });

@@ -58,22 +58,35 @@ export function buildCheckInWaitingRow({
   return row;
 }
 
-/** Firestore global_waiting 에 출근 대기 행을 트랜잭션으로 추가·갱신 */
+/** 이 사람의 기존 대기 줄 조회 — 출근 버튼을 누르자마자 미리 시작해 upsert 에 넘길 수 있다 */
+export function queryExistingCheckInWaitingRows(tournamentId = "", uid = "") {
+  const tid = String(tournamentId || "").trim();
+  const safeUid = String(uid || "").trim();
+  if (!tid || !safeUid) return Promise.resolve(null);
+  return getDocs(query(globalWaitingCollectionRef(db, tid), where("uid", "==", safeUid)));
+}
+
+/**
+ * Firestore global_waiting 에 출근 대기 행을 트랜잭션으로 추가·갱신
+ * existingRowsPromise: queryExistingCheckInWaitingRows 를 미리 돌려 둔 것(없으면 여기서 조회)
+ */
 export async function upsertCheckInIntoGlobalWaiting({
   uid = "",
   email = "",
   nickname = "",
-  tournamentId = ""
+  tournamentId = "",
+  existingRowsPromise = null
 } = {}) {
   const safeUid = String(uid || "").trim();
   const tid = String(tournamentId || "").trim();
   if (!safeUid || !tid) return { ok: false, row: null };
 
-  const collRef = globalWaitingCollectionRef(db, tid);
   const now = Date.now();
   let savedRow = null;
 
-  const existingSnap = await getDocs(query(collRef, where("uid", "==", safeUid)));
+  const existingSnap =
+    (existingRowsPromise && (await existingRowsPromise.catch(() => null))) ||
+    (await queryExistingCheckInWaitingRows(tid, safeUid));
   const candidateRefs = existingSnap.docs.map((d) => d.ref);
   const canonicalRef = globalWaitingDocRef(db, tid, `w_${safeUid}`);
   if (!candidateRefs.some((r) => r.path === canonicalRef.path)) candidateRefs.push(canonicalRef);

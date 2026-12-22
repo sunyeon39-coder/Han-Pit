@@ -80,16 +80,13 @@ function uniqueDocRefs(refs = []) {
  * 배정했으면 대기 줄이 이미 지워져 있다. 예전엔 확인하지 않아 한 사람이 두 Seat 에 동시에 앉았다
  * (관리자 2명이 같은 대기자를 동시에 즉시확인, 2026-12-17).
  * 대기 줄 문서가 하나도 없을 때만 출석 문서를 본다 — 출석이 아직 대기/출근이면 화면에만 보이는
- * (출석으로 채운) 대기자라 그대로 진행한다. 반드시 쓰기 전에 불러야 한다(트랜잭션 규칙).
+ * (출석으로 채운) 대기자라 그대로 진행한다. 출석 문서는 다른 읽기와 함께(동시에) 읽어 넘긴다 —
+ * 따로 읽으면 서버 왕복이 한 번 더 늘어 배정 저장이 그만큼 늦어진다.
  */
-async function assertAssigneeStillWaitingInTx(tx, assigneeWaitingSnaps = [], waitingUid = "") {
+function assertAssigneeStillWaiting(assigneeWaitingSnaps = [], waitingUid = "", attSnap = null) {
   const uid = String(waitingUid || "").trim();
   const hasWaitingDoc = assigneeWaitingSnaps.some((snap) => snap?.exists?.());
-  let status = "";
-  if (uid) {
-    const attSnap = await tx.get(getAttendanceRef(db, GL.tournamentId, uid));
-    status = attSnap.exists() ? String(attSnap.data()?.status || "").trim() : "";
-  }
+  const status = uid && attSnap?.exists?.() ? String(attSnap.data()?.status || "").trim() : "";
   // 같은 순간 본인이 퇴근을 눌렀으면 배치하지 않는다 — 퇴근한 사람이 Seat 에 남던 문제 (2026-12-17)
   if (status === "checked_out") throw new Error("assignee_checked_out");
   if (hasWaitingDoc) return;
@@ -452,19 +449,22 @@ export async function assignSelectedWaitingToSeat(seatId = "", waitingOverride =
           ...prevWaitingRefs,
           ...staleSeatedWaitingRefs
         ];
-        const readSnaps = await Promise.all(readRefs.map((r) => tx.get(r)));
-        // 즉시 교체로 나가는 사람이 이미 퇴근했으면 대기·출석을 되살리지 않는다(2026-12-12)
-        const prevAttSnap =
-          immediate && prevUid ? await tx.get(getAttendanceRef(db, GL.tournamentId, prevUid)) : null;
+        // 출석 문서(나가는 사람·들어오는 사람)도 같이 — 하나씩 읽으면 서버 왕복이 늘어난다
+        const [readSnaps, prevAttSnap, assigneeAttSnap] = await Promise.all([
+          Promise.all(readRefs.map((r) => tx.get(r))),
+          // 즉시 교체로 나가는 사람이 이미 퇴근했으면 대기·출석을 되살리지 않는다(2026-12-12)
+          immediate && prevUid ? tx.get(getAttendanceRef(db, GL.tournamentId, prevUid)) : null,
+          waitingUid ? tx.get(getAttendanceRef(db, GL.tournamentId, waitingUid)) : null
+        ]);
         const prevCheckedOut =
           Boolean(prevAttSnap?.exists?.()) && String(prevAttSnap.data()?.status || "").trim() === "checked_out";
-        await assertAssigneeStillWaitingInTx(
-          tx,
+        assertAssigneeStillWaiting(
           readSnaps.slice(
             (eventRef ? 2 : 1) + waitingDupRefs.length,
             (eventRef ? 2 : 1) + waitingDupRefs.length + assigneeWaitingRefs.length
           ),
-          waitingUid
+          waitingUid,
+          assigneeAttSnap
         );
 
         const opPicksSnap = readSnaps[0];
@@ -857,7 +857,10 @@ export async function assignSelectedWaitingToSeat(seatId = "", waitingOverride =
         ...assigneeWaitingRefs,
         ...staleSeatedWaitingRefs
       ];
-      const readSnaps = await Promise.all(readRefs.map((r) => tx.get(r)));
+      const [readSnaps, assigneeAttSnap] = await Promise.all([
+        Promise.all(readRefs.map((r) => tx.get(r))),
+        waitingUid ? tx.get(getAttendanceRef(db, GL.tournamentId, waitingUid)) : null
+      ]);
 
       const opPicksSnap = readSnaps[0];
       const eventSnap = eventRef ? readSnaps[1] : null;
@@ -873,7 +876,7 @@ export async function assignSelectedWaitingToSeat(seatId = "", waitingOverride =
         staleSnapOffset,
         staleSnapOffset + staleSeatedWaitingRefs.length
       );
-      await assertAssigneeStillWaitingInTx(tx, assigneeWaitingSnaps, waitingUid);
+      assertAssigneeStillWaiting(assigneeWaitingSnaps, waitingUid, assigneeAttSnap);
 
       let eventCardLabel =
         getEventCardIdFromRecord({ id: canonicalSeatEventId }) || canonicalSeatEventId || "이벤트";

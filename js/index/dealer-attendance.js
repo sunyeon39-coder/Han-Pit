@@ -15,6 +15,7 @@ export {
 export { computeMyTournamentWorkSummary } from "./dealer-attendance-work-summary.js";
 export {
   joinSharedWaitingOnCheckIn,
+  prefetchCheckInContext,
   removeFromSharedWaitingOnCheckOut
 } from "./dealer-attendance-waiting.js";
 

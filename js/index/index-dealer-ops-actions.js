@@ -11,6 +11,7 @@ import {
   joinSharedWaitingOnCheckIn,
   loadDealerAttendanceOnce,
   openAdminWorkSummaryModal,
+  prefetchCheckInContext,
   renderDealerOps,
   updateMyAttendanceStatus
 } from "./dealer-attendance.js";
@@ -45,6 +46,7 @@ export function bindDealerOpsActionEvents() {
         try {
 
         if (action === "waiting") {
+          const checkInPrefetch = prefetchCheckInContext(user);
           if (typeof window.hanPitEnsureFreshBuild === "function") {
             const fresh = await window.hanPitEnsureFreshBuild().catch(() => true);
             if (!fresh) return;
@@ -63,7 +65,7 @@ export function bindDealerOpsActionEvents() {
             return;
           }
 
-          const joinResult = await joinSharedWaitingOnCheckIn(user);
+          const joinResult = await joinSharedWaitingOnCheckIn(user, checkInPrefetch);
           const ok = joinResult === true || joinResult?.ok === true;
           if (!ok) {
             restoreAttendanceSnapshot(tid, user.uid, prevSnap);

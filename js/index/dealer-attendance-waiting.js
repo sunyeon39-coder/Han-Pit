@@ -16,6 +16,7 @@ import { mergeOpsProfile, normalizeUserProfile } from "../shared/auth-helpers.js
 import { canShowTournamentOpsUi } from "../shared/tournament-ops-access.js";
 import {
   mergeCheckInRowIntoLocalWaiting,
+  queryExistingCheckInWaitingRows,
   upsertCheckInIntoGlobalWaiting
 } from "../shared/global-waiting-checkin.js";
 import { globalWaitingCollectionRef } from "../shared/tournament-waiting-queue.js";
@@ -71,7 +72,7 @@ function applyOptimisticIndexGlobalWaitingRow(row, tournamentId) {
   scheduleRenderDealerOps();
 }
 
-async function appendSelfToGlobalWaiting(user, tournamentId, nickname, email) {
+async function appendSelfToGlobalWaiting(user, tournamentId, nickname, email, existingRowsPromise = null) {
   const uid = String(user?.uid || "").trim();
   const tid = String(tournamentId || "").trim();
   if (!uid || !tid) return false;
@@ -81,7 +82,8 @@ async function appendSelfToGlobalWaiting(user, tournamentId, nickname, email) {
       uid,
       email,
       nickname,
-      tournamentId: tid
+      tournamentId: tid,
+      existingRowsPromise
     });
     if (ok && row) applyOptimisticIndexGlobalWaitingRow(row, tid);
     return ok;
@@ -92,9 +94,26 @@ async function appendSelfToGlobalWaiting(user, tournamentId, nickname, email) {
 }
 
 /**
+ * 출근 버튼을 누르자마자 미리 읽기 시작 — 프로필·"이미 앉아 있나" 확인을 출근 저장과 동시에 돌려
+ * 서버 왕복을 줄인다(예전엔 저장 → 프로필 → 착석 확인을 차례로 기다려 대기 줄이 늦게 생겼다).
+ * 결과는 joinSharedWaitingOnCheckIn(user, prefetch) 로 넘긴다.
+ */
+export function prefetchCheckInContext(user) {
+  const uid = String(user?.uid || "").trim();
+  if (!uid) return null;
+  const userSnap = getDoc(doc(db, "users", uid));
+  const seated = isUserAlreadySeated(uid);
+  const existingWaiting = queryExistingCheckInWaitingRows(getTournamentId(), uid);
+  // 쓰지 않고 끝나도 처리 안 된 거부 경고가 뜨지 않게
+  userSnap.catch(() => {});
+  existingWaiting.catch(() => {});
+  return { uid, userSnap, seated, existingWaiting };
+}
+
+/**
  * @returns {Promise<boolean|{ ok: boolean, skipWaiting?: boolean }>}
  */
-export async function joinSharedWaitingOnCheckIn(user) {
+export async function joinSharedWaitingOnCheckIn(user, prefetch = null) {
   const tournamentId = getTournamentId();
   if (!user || !tournamentId) return false;
 
@@ -108,8 +127,8 @@ export async function joinSharedWaitingOnCheckIn(user) {
       user?.uid
     );
 
-    const userRef = doc(db, "users", user.uid);
-    const userSnap = await getDoc(userRef);
+    const pre = prefetch && prefetch.uid === user.uid ? prefetch : prefetchCheckInContext(user);
+    const userSnap = await pre.userSnap;
     if (!userSnap.exists()) {
       alert("유저 프로필을 찾을 수 없습니다. 허브에서 프로필을 먼저 저장해 주세요.");
       return false;
@@ -135,10 +154,10 @@ export async function joinSharedWaitingOnCheckIn(user) {
       return { ok: true, skipWaiting: true };
     }
 
-    const alreadySeated = await isUserAlreadySeated(user.uid);
+    const alreadySeated = await pre.seated;
     if (alreadySeated) return true;
 
-    const appended = await appendSelfToGlobalWaiting(user, tournamentId, nickname, email);
+    const appended = await appendSelfToGlobalWaiting(user, tournamentId, nickname, email, pre.existingWaiting);
     if (!appended) {
       alert("대기열 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.");
       return false;
