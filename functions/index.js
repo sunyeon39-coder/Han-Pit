@@ -555,3 +555,9 @@ exports.auditDealerAttendance = opsAuditTriggers.auditDealerAttendance;
  * ===================================================================== */
 const {buildCheckoutSeatClear} = require("./checkout-seat-clear");
 exports.clearCheckedOutSeats = buildCheckoutSeatClear({db, region: "asia-northeast3"}).clearCheckedOutSeats;
+
+/* =====================================================================
+ * 대회 삭제 (서버에서 한 번에) — 허브「대회 삭제」가 부른다 (functions/tournament-purge.js)
+ * ===================================================================== */
+const {buildTournamentPurge} = require("./tournament-purge");
+exports.purgeTournament = buildTournamentPurge({region: "asia-northeast3", systemAdminEmails: SYSTEM_ADMIN_EMAILS}).purgeTournament;

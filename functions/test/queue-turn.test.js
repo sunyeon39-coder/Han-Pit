@@ -108,3 +108,25 @@ test("트리거: 근무 전·BLOCK 인 사람은 순번에 안 들어가고 알�
   await fns.notifyWaitingQueueTurn.run(event("w_ua", null, db.get(`tournaments/${TID}/global_waiting/w_ua`)));
   assert.equal(messaging.sent.length, 0);
 });
+
+test("트리거: 대회 삭제 중(purging)·이미 지워진 대회에서 대기 줄이 지워질 땐 알림 없음", async () => {
+  const now = Date.now();
+  for (const tournamentDoc of [{name: "X", purging: true}, null]) {
+    db.docs.clear();
+    messaging.sent.length = 0;
+    if (tournamentDoc) db.seed(`tournaments/${TID}`, tournamentDoc);
+    db.seed(`tournaments/${TID}/global_waiting/w_ub`, {uid: "ub", name: "B", tournamentId: TID, joinedAt: now - 20 * MIN});
+    db.seed("users/ub", {fcmToken: "tokB"});
+    // 앞사람 A 의 줄이 지워짐 → 평소라면 B 가 1번째로 당겨져 알림
+    await fns.notifyWaitingQueueTurn.run(event("w_ua", {uid: "ua", name: "A", tournamentId: TID, joinedAt: now - 30 * MIN}, null));
+    assert.equal(messaging.sent.length, 0);
+  }
+  // 대회가 정상이면 같은 상황에서 알림이 간다(위 검사가 의미 있는지 확인)
+  db.docs.clear();
+  messaging.sent.length = 0;
+  db.seed(`tournaments/${TID}`, {name: "X"});
+  db.seed(`tournaments/${TID}/global_waiting/w_ub`, {uid: "ub", name: "B", tournamentId: TID, joinedAt: now - 20 * MIN});
+  db.seed("users/ub", {fcmToken: "tokB"});
+  await fns.notifyWaitingQueueTurn.run(event("w_ua", {uid: "ua", name: "A", tournamentId: TID, joinedAt: now - 30 * MIN}, null));
+  assert.equal(messaging.sent.length, 1);
+});

@@ -9,7 +9,7 @@ import {
 import { db } from "../firebase.js";
 import { resolveDirectOpsRole, sanitizeAllowedEvents } from "../shared/auth-helpers.js";
 import { getIsAdminUser, isValidDocId } from "./hub-helpers.js";
-import { hasLeftoverTournamentData, purgeTournamentData } from "./tournament-purge.js";
+import { hasLeftoverTournamentData, purgeTournamentData, purgeTournamentOnServer } from "./tournament-purge.js";
 import { hubState } from "./hub-state.js";
 import { hubRefs } from "./hub-dom-refs.js";
 import { upsertHubTournamentInCache, removeHubTournamentFromCache } from "./hub-loaders-realtime.js";
@@ -131,16 +131,25 @@ export async function deleteTournamentCurrent() {
   }
 
   try {
-    // 하위 데이터를 먼저 지운다 — 대회 문서부터 지우면 중간 실패 시 목록에선 사라졌는데 데이터는 남는다
-    const purge = await purgeTournamentData(id);
-    if (purge.failed.length) {
-      alert(
-        `일부 데이터를 지우지 못해 대회 삭제를 중단했습니다: ${purge.failed.join(", ")}\n` +
-          "잠시 후 다시 시도해 주세요. (이미 지운 데이터는 복구되지 않습니다)"
-      );
+    // 서버가 대회 문서와 모든 데이터를 한 번에 지운다(빠르고 탭을 닫아도 계속됨). 서버 호출이 안 되면
+    // 예전처럼 브라우저가 지운다 — 하위 데이터를 먼저, 대회 문서는 마지막에(중간 실패 시 목록에서만 사라지지 않게).
+    const server = await purgeTournamentOnServer(id);
+    if (server.denied) {
+      alert("시스템 관리자만 대회를 삭제할 수 있습니다.");
       return;
     }
-    await deleteDoc(doc(db, "tournaments", id));
+    let purge = { deleted: server.deleted || 0, failed: [] };
+    if (!server.ok) {
+      purge = await purgeTournamentData(id);
+      if (purge.failed.length) {
+        alert(
+          `일부 데이터를 지우지 못해 대회 삭제를 중단했습니다: ${purge.failed.join(", ")}\n` +
+            "잠시 후 다시 시도해 주세요. (이미 지운 데이터는 복구되지 않습니다)"
+        );
+        return;
+      }
+      await deleteDoc(doc(db, "tournaments", id));
+    }
     const revoked = await stripDeletedTournamentFromUsers(id);
 
     removeHubTournamentFromCache(id);

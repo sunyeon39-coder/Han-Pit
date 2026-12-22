@@ -118,6 +118,11 @@ function buildQueueTurnNotifier({db, messaging, region, pushText, pushLangOf, re
       if (!orderMayHaveChanged(before, after)) return;
       const tid = norm(event.params.tid);
       const now = Date.now();
+      // 대회 삭제 중(또는 이미 지워짐) — 대기 줄이 하나씩 지워지며 순번이 당겨져도 "곧 배치" 푸시를 보내지 않는다
+      if (!after) {
+        const tSnap = await db.doc(`tournaments/${tid}`).get();
+        if (!tSnap.exists || tSnap.get("purging") === true) return;
+      }
 
       const [waitSnap, seatSnap] = await Promise.all([
         db.collection(`tournaments/${tid}/global_waiting`).get(),
