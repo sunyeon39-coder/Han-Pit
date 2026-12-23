@@ -124,7 +124,7 @@ export async function prefetchIndexOpsFromFirestoreCache() {
     const nextWaiting = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     if (!nextWaiting.length && IX.globalWaiting.length) return;
     IX.globalWaiting = nextWaiting;
-    writeIndexGlobalWaitingCache(tournamentId, nextWaiting);
+    if (!snap.metadata?.fromCache) writeIndexGlobalWaitingCache(tournamentId, nextWaiting);
     scheduleRenderDealerOps();
   } catch (err) {
     console.warn("prefetchIndexOps waiting:", err?.code || err);

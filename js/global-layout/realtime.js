@@ -234,6 +234,7 @@ async function refreshGlobalWaitingFromServerOnce() {
     const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const nextWaiting = mergeIncomingGlobalWaiting(rows, GL.globalWaiting);
     GL.globalWaiting = nextWaiting;
+    GL.globalWaitingServerSynced = true;
     purgeSeatedPeopleFromGlobalWaitingLocal();
     bumpGlobalLayoutDataRevision();
     lastWaitingUiFingerprint = globalWaitingUiFingerprint(nextWaiting);
@@ -309,6 +310,16 @@ async function refreshGlobalSeatsFromServerOnce() {
 // 세션 시작·재구독·포그라운드 복귀가 겹치면 같은 컬렉션을 동시에 여러 번 서버에서 읽었다 — 진행 중인 조회에 합류
 let waitingServerFetch = null;
 let seatsServerFetch = null;
+let waitingConfirmTimer = 0;
+function ensureGlobalWaitingServerConfirmed() {
+  if (GL.globalWaitingServerSynced || waitingConfirmTimer) return;
+  void refreshGlobalWaitingFromServer();
+  waitingConfirmTimer = setTimeout(() => {
+    waitingConfirmTimer = 0;
+    ensureGlobalWaitingServerConfirmed();
+  }, 5000);
+}
+
 function refreshGlobalWaitingFromServer() {
   if (!waitingServerFetch) {
     waitingServerFetch = refreshGlobalWaitingFromServerOnce().finally(() => {
@@ -588,6 +599,11 @@ export function bindRealtime() {
 
   function applyWaitingSnapshot(snap) {
       const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      if (snap.metadata?.fromCache !== true) GL.globalWaitingServerSynced = true;
+      // 서버 확인 전 기기 캐시 결과 — 이 기기 캐시엔 본인 대기 행만 있는 경우가 있다(출근 때 본인 행만 조회).
+      // 서버 내용이 캐시와 같으면 Firestore 가 새 스냅샷을 안 주므로, 확인될 때까지 직접 서버에서 읽는다.
+      // (TV 는 확인 전 "나 혼자"인 목록을 보여 주지 않는다 — tv-mode.js)
+      else ensureGlobalWaitingServerConfirmed();
       const nextWaiting = mergeIncomingGlobalWaiting(rows, GL.globalWaiting);
       const nextFp = globalWaitingUiFingerprint(nextWaiting);
 

@@ -40,6 +40,8 @@ export const GL = {
   topicI18n: null,
   globalSeats: [],
   globalWaiting: [],
+  /** global_waiting 을 서버에서 한 번이라도 받았는지 — 받기 전 기기 캐시(본인 행만 있을 수 있음)는 믿지 않는다 */
+  globalWaitingServerSynced: false,
   /** realtime 스냅샷마다 증가 — getCurrentTournamentWaiting 캐시 무효화 */
   dataRevision: 0,
   /** 배치·비우기 동시 클릭 방지 */

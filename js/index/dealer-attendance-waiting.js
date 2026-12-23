@@ -68,7 +68,8 @@ async function isUserAlreadySeated(userUid) {
 function applyOptimisticIndexGlobalWaitingRow(row, tournamentId) {
   if (!row) return;
   IX.globalWaiting = mergeCheckInRowIntoLocalWaiting(IX.globalWaiting, row, tournamentId);
-  writeIndexGlobalWaitingCache(tournamentId, IX.globalWaiting);
+  // 명단을 서버에서 받기 전이면 저장하지 않는다 — 본인 한 줄만 저장돼 TV 대기에 본인만 보였다
+  if (IX.globalWaitingServerSynced) writeIndexGlobalWaitingCache(tournamentId, IX.globalWaiting);
   scheduleRenderDealerOps();
 }
 

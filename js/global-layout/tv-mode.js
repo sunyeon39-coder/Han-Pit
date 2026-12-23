@@ -121,7 +121,11 @@ function render() {
   root.querySelector(".gl-tv__clock").textContent = clockText(now);
   // 첫 데이터 전 — "교대 없음/대기자 없음/0 근무"가 잠깐 보였다 바뀌는 깜빡임 방지
   const tvSeatsReady = GL.globalSeatsSnapshotSeen === true || seats.length > 0;
-  const tvWaitingReady = GL.globalWaitingSnapshotSeen === true || waiting.length > 0;
+  // 서버 확인 전 목록이 나 하나뿐이면(기기 캐시에 본인 행만 있던 경우) 보여 주지 않는다 — 대기에 본인만 보였다
+  const waitingUnconfirmedSelfOnly =
+    GL.globalWaitingServerSynced !== true && waiting.length > 0 && waiting.every((w) => isMeUid(w.uid));
+  if (waitingUnconfirmedSelfOnly) waiting.length = 0;
+  const tvWaitingReady = GL.globalWaitingServerSynced === true || waiting.length > 0;
   renderTopic();
   root.querySelector(".gl-tv__stats").innerHTML = !tvSeatsReady ? "" : `
     <span><b>${occupied}</b> 근무</span>

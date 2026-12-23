@@ -43,8 +43,11 @@ export function bindIndexGlobalWaitingRealtime() {
         return;
       }
       IX.globalWaiting = nextWaiting;
-      if (!snap.metadata?.fromCache) IX.globalWaitingServerSynced = true;
-      writeIndexGlobalWaitingCache(tournamentId, nextWaiting);
+      if (!snap.metadata?.fromCache) {
+        IX.globalWaitingServerSynced = true;
+        // 서버로 확인된 목록만 저장 — TV 가 처음 그리는 값. 기기 캐시 결과엔 본인 행만 있을 수 있다 (2026-12-23)
+        writeIndexGlobalWaitingCache(tournamentId, nextWaiting);
+      }
       scheduleRenderDealerOps();
 
       if (shouldRefreshWaitingFromServer(snap, nextWaiting)) {
