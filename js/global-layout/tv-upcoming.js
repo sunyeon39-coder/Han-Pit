@@ -1,9 +1,8 @@
 /** TV 모드 — 곧 바뀔 Seat(교대 예정·즉시확인·체인) 목록 계산과 시간·Seat 글자 (tv-mode.js 에서 분리) */
 import { GL } from "./state.js";
 import { isEmptyPerson, seatCanvasDigitsOnly, getGlobalSeatSeatedAtMs, toMillis } from "./utils.js";
-import { SEAT_SWAP_REVEAL_DELAY_MS, SEAT_SWAP_SETTLE_MS } from "../shared/seat-notification-push.js";
+import { SEAT_SWAP_SETTLE_MS } from "../shared/seat-notification-push.js";
 import { chainLetters, getRotationConfig, listChainPreviews } from "./rotation-chain.js";
-import { getDisplaySettings } from "./display-settings.js";
 import { resolveTournamentEventTitle } from "./fs-layout-projection.js";
 
 /** 즉시확인한 교대를 "다음 교대" 맨 위에 "지금"으로 남겨 두는 시간 (평소 교대가 끝난 건 계속 숨김) */
@@ -60,9 +59,9 @@ export function clockText(now) {
 /** 공개된(REVEAL 지난) 교대/새 배치 — 교대 완료까지 남은 시간 순 */
 export function computeUpcoming(seats, now) {
   const out = [];
-  // 관리자가 "바로 보이기"를 켜면 공개 5분을 기다리지 않는다
-  const { tvInstant } = getDisplaySettings();
-  const revealMs = tvInstant ? 0 : SEAT_SWAP_REVEAL_DELAY_MS;
+  // 배치확인 즉시 보여준다(공개 5분을 기다리지 않음) — 관리자가 바꾸면 바뀐 대로, 빼면 바로 사라진다
+  // 관리자 기기 시계가 TV보다 조금 빨라도(배치확인 시각이 미래로 보여도) 숨기지 않도록 여유를 둔다
+  const revealMs = -2 * MIN;
   // 밀어내기 교대 — 체인 구간 하나를 한 줄로: "시작 이름 ▶ 99 › 88 › 100 › ☕ 휴식 딜러"
   const chainPreviews = listChainPreviews({ includePending: false });
   const chainHeads = new Set(chainPreviews.map((p) => p.headSeatId));

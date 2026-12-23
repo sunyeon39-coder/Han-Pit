@@ -185,11 +185,8 @@ function renderAdminToggles() {
     box.innerHTML = "";
     return;
   }
-  const st = getDisplaySettings();
-  const btn = (key, label, title) =>
-    `<button type="button" class="gl-tv__toggle ${st[key] ? "is-on" : ""}" data-tv-setting="${key}" title="${title}"><i></i>${label}</button>`;
-  box.innerHTML =
-    btn("tvInstant", "바로 보이기", "배치확인 즉시 다음 교대에 표시");
+  // 다음 교대는 항상 배치확인 즉시 표시 — "바로 보이기" 토글은 없앰
+  box.innerHTML = "";
 }
 
 function showChrome() {
