@@ -1,7 +1,7 @@
 import { bindMyDealerCallWatch } from "../shared/dealer-call.js";
 import { auth, db } from "../firebase.js";
 import { seedIndexTopicBarFromCache } from "./topic-bar.js";
-import { previewDealerOpsShell } from "./dealer-attendance-render.js";
+import { previewDealerOpsShell, previewDealerSelfCard } from "./dealer-attendance-render.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { doc, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { resolveStoredUserRole } from "../shared/auth-helpers.js";
@@ -203,8 +203,11 @@ function tryEarlyIndexChromePaint() {
       if (canShowTournamentOpsUi(cached.email || "", cached, tid, indexTournamentMeta(), hintUid)) {
         previewIndexOpsToolbar();
         previewDealerOpsShell();
+        return;
       }
     }
+    // 근무자 — 인증 확인(느린 와이파이에서 수십 초)이 끝날 때까지 카드가 비어 있지 않게
+    if (hintUid && tid && document.documentElement.dataset.hanpitOpsHint !== "1") previewDealerSelfCard(hintUid);
     return;
   }
   refreshIndexDomRefs();

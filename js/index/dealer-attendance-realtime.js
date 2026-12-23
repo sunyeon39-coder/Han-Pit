@@ -209,7 +209,11 @@ export function applyIndexGlobalSeatsSnapshot(snap) {
   IX.dealerSeatMap.clear();
   IX.dealerIncomingSeatMap = new Map();
   IX.dealerGlobalSeats = [];
-  if (!snap.metadata?.fromCache) IX.dealerGlobalSeatsServerSynced = true;
+  if (!snap.metadata?.fromCache && !IX.dealerGlobalSeatsServerSynced) {
+    IX.dealerGlobalSeatsServerSynced = true;
+    // 좌석 내용이 캐시와 같아도 한 번은 다시 그린다 — 근무자 카드가 "서버 확인됨"으로 바뀌고 상태를 저장 (worker-status-cache.js)
+    scheduleRenderDealerOps();
+  }
 
   snap.docs.forEach((d) => {
     const data = d.data() || {};

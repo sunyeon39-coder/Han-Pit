@@ -1239,6 +1239,17 @@ html[data-hanpit-worker-hint="1"] .dealer-ops-mount:empty{
   min-height:108px;
 }
 
+/* 인증·서버 확인 전 미리 보기 (worker-status-cache.js) — 마지막 확인 값을 흐리게 */
+.dealer-self-pending{
+  margin-left:6px;
+  font-size:11px;
+  font-weight:600;
+  color:rgba(255,255,255,.45);
+}
+.dealer-self-card--pending .dealer-status-pill{
+  opacity:.6;
+}
+
 .dealer-self-card,
 .dealer-admin-card{
   border-radius:18px;

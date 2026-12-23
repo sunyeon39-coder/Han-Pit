@@ -9,13 +9,13 @@ import { escapeHtml } from "../shared/dom-utils.js";
 import { IX, refreshIndexDomRefs } from "./state.js";
 import {
   getAttendanceStatusLabel,
-  formatClockOrDash,
   formatDuration,
   formatDatetimeKorean
 } from "./dealer-attendance-format.js";
 import { isActiveAttendanceStatus } from "../shared/attendance-operational-day.js";
 import { getDerivedAttendance, getWorkingMs } from "./dealer-attendance-derived.js";
 import { syncIndexOpsToolbar } from "./index-ops-chrome.js";
+import { readWorkerStatusCache, saveWorkerStatusCache } from "./worker-status-cache.js";
 import { bootstrapIndexDealerOps } from "./index-ops-bootstrap.js";
 import {
   adminDisplayStatus,
@@ -279,6 +279,60 @@ export function previewDealerOpsShell() {
   `;
 }
 
+/**
+ * 근무자 "내 근무 상태" 카드.
+ * pending: 인증·서버 확인 전 — 이 기기에 저장된 마지막 상태를 보여 주고 버튼은 서버 확인 뒤에 켠다.
+ */
+function renderDealerSelfCardHtml({ statusKey = "off", checkedInAt = null, checkedOutAt = null, pending = false } = {}) {
+  const key = String(statusKey || "off");
+  const label = key === "pre_shift" ? "근무 전" : key === "unknown" ? "확인 중…" : getAttendanceStatusLabel(key);
+  const base = key === "pre_shift" ? "waiting" : key;
+  const canCheckIn = !pending && (base === "off" || base === "checked_out");
+  const canCheckOut = !pending && isActiveAttendanceStatus(base);
+  return `
+  <section class="dealer-self-card${pending ? " dealer-self-card--pending" : ""}">
+    <div class="dealer-ops-head">
+      <div>
+        <div class="dealer-ops-title">내 근무 상태${pending && key !== "unknown" ? ` <span class="dealer-self-pending">확인 중…</span>` : ""}</div>
+      </div>
+      <span class="dealer-status-pill ${escapeHtml(key)}">${escapeHtml(label)}</span>
+    </div>
+
+    <div class="dealer-self-compact">
+      <div class="dealer-self-times">
+        <div class="dealer-time-chip">
+          <span class="dealer-time-chip-label">출근</span>
+          <span class="dealer-time-chip-value">${escapeHtml(formatDatetimeKorean(checkedInAt))}</span>
+        </div>
+        <div class="dealer-time-chip">
+          <span class="dealer-time-chip-label">퇴근</span>
+          <span class="dealer-time-chip-value">${escapeHtml(formatDatetimeKorean(checkedOutAt))}</span>
+        </div>
+      </div>
+
+      <div class="dealer-action-row">
+        <button class="dealer-action-btn primary" data-self-action="waiting" ${canCheckIn ? "" : "disabled"}>출근하기</button>
+        <button class="dealer-action-btn danger" data-self-action="checked_out" ${canCheckOut ? "" : "disabled"}>퇴근하기</button>
+        <button class="dealer-action-btn ghost" type="button" data-show-work-summary ${pending ? "disabled" : ""}>근무 합계</button>
+      </div>
+    </div>
+  </section>
+`;
+}
+
+/**
+ * 인증 복원 전(근무자 기기) — 마지막으로 확인된 내 근무 상태를 먼저 그린다.
+ * 느린 와이파이에서 인증 확인이 끝날 때까지 카드 자리가 비어 있던 문제 (2026-12-23).
+ */
+export function previewDealerSelfCard(uid) {
+  refreshIndexDomRefs();
+  if (!IX.dealerOpsMount || IX.dealerOpsMount.childElementCount) return;
+  const cached = readWorkerStatusCache(uid, getTournamentId());
+  IX.dealerOpsMount.innerHTML = renderDealerSelfCardHtml(
+    cached ? { ...cached, statusKey: cached.status, pending: true } : { statusKey: "unknown", pending: true }
+  );
+}
+
 export function renderDealerOps() {
   refreshIndexDomRefs();
   if (!IX.dealerOpsMount) {
@@ -311,14 +365,7 @@ export function renderDealerOps() {
   const myStatus = me?.status || "off";
   // 출근했지만 관리자가 아직 "근무 시작"을 누르지 않음 — 상태를 "근무 전"으로 보여준다
   const myPreShift = (myStatus === "waiting" || myStatus === "checked_in") && isPreShiftUid(user?.uid);
-  const canCheckIn = myStatus === "off" || myStatus === "checked_out";
-  const canCheckOut = isActiveAttendanceStatus(myStatus);
 
-  const myCheckInText = formatClockOrDash(me?.checkedInAt);
-  const myCheckOutText = formatClockOrDash(me?.checkedOutAt);
-  const canEditSelfCheckTimes = false;
-  const canEditCheckIn = canEditSelfCheckTimes && Boolean(me?.checkedInAt) && myStatus !== "off";
-  const canEditCheckOut = canEditSelfCheckTimes && Boolean(me?.checkedOutAt) && myStatus === "checked_out";
 
   let adminHtml = "";
 
@@ -390,66 +437,21 @@ export function renderDealerOps() {
     `;
   }
 
-  const selfHtml = !isAdmin ? `
-  <section class="dealer-self-card">
-    <div class="dealer-ops-head">
-      <div>
-        <div class="dealer-ops-title">내 근무 상태</div>
-      </div>
-      <span class="dealer-status-pill ${escapeHtml(myPreShift ? "pre_shift" : myStatus)}">
-        ${escapeHtml(myPreShift ? "근무 전" : getAttendanceStatusLabel(myStatus))}
-      </span>
-    </div>
-
-    <div class="dealer-self-compact">
-      <div class="dealer-self-times">
-        ${
-          canEditCheckIn
-            ? `<button
-                type="button"
-                class="dealer-time-chip dealer-time-chip--editable"
-                data-edit-check-in
-                title="탭하여 출근 시각 수정"
-                aria-label="출근 시각 수정"
-              >
-                <span class="dealer-time-chip-label">출근</span>
-                <span class="dealer-time-chip-value">${escapeHtml(formatDatetimeKorean(me.checkedInAt))}</span>
-                <span class="dealer-time-chip-caret" aria-hidden="true"></span>
-              </button>`
-            : `<div class="dealer-time-chip">
-                <span class="dealer-time-chip-label">출근</span>
-                <span class="dealer-time-chip-value">${escapeHtml(me?.checkedInAt ? formatDatetimeKorean(me.checkedInAt) : myCheckInText)}</span>
-              </div>`
-        }
-
-        ${
-          canEditCheckOut
-            ? `<button
-                type="button"
-                class="dealer-time-chip dealer-time-chip--editable"
-                data-edit-check-out
-                title="탭하여 퇴근 시각 수정"
-                aria-label="퇴근 시각 수정"
-              >
-                <span class="dealer-time-chip-label">퇴근</span>
-                <span class="dealer-time-chip-value">${escapeHtml(formatDatetimeKorean(me.checkedOutAt))}</span>
-                <span class="dealer-time-chip-caret" aria-hidden="true"></span>
-              </button>`
-            : `<div class="dealer-time-chip">
-                <span class="dealer-time-chip-label">퇴근</span>
-                <span class="dealer-time-chip-value">${escapeHtml(me?.checkedOutAt ? formatDatetimeKorean(me.checkedOutAt) : myCheckOutText)}</span>
-              </div>`
-        }
-      </div>
-
-      <div class="dealer-action-row">
-        <button class="dealer-action-btn primary" data-self-action="waiting" ${canCheckIn ? "" : "disabled"}>출근하기</button>
-        <button class="dealer-action-btn danger" data-self-action="checked_out" ${canCheckOut ? "" : "disabled"}>퇴근하기</button>
-        <button class="dealer-action-btn ghost" type="button" data-show-work-summary>근무 합계</button>
-      </div>
-    </div>
-  </section>
-` : "";
+  let selfHtml = "";
+  if (!isAdmin) {
+    const synced = Boolean(IX.globalWaitingServerSynced && IX.dealerGlobalSeatsServerSynced);
+    const selfKey = myPreShift ? "pre_shift" : myStatus;
+    let view = { statusKey: selfKey, checkedInAt: me?.checkedInAt, checkedOutAt: me?.checkedOutAt, pending: false };
+    if (user && tid && synced) {
+      // 서버 기준으로 확인된 값만 저장 — 다음에 앱을 열 때 인증 확인 전 미리 보기용
+      saveWorkerStatusCache(user.uid, tid, { status: selfKey, checkedInAt: view.checkedInAt, checkedOutAt: view.checkedOutAt });
+    } else if (user && tid && myStatus === "off") {
+      // 좌석·대기 서버 확인 전에 "출근 전"으로 보이지 않게 마지막 확인 값을 보여 준다
+      const cached = readWorkerStatusCache(user.uid, tid);
+      if (cached && cached.status !== "off") view = { ...cached, statusKey: cached.status, pending: true };
+    }
+    selfHtml = renderDealerSelfCardHtml(view);
+  }
 
   IX.dealerOpsMount.innerHTML = `
     ${selfHtml}
