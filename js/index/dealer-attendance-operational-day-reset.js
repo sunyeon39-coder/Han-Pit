@@ -1,4 +1,11 @@
-import { setDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import {
+  collection,
+  getDocs,
+  getDocsFromServer,
+  query,
+  setDoc,
+  where
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 import { db } from "../firebase.js";
 import { getTournamentId } from "./core-utils.js";
@@ -30,6 +37,31 @@ async function loadGlobalWaitingRows(tournamentId = "") {
   } catch (err) {
     console.warn("loadGlobalWaitingRows:", err?.code || err);
     return IX.globalWaiting || [];
+  }
+}
+
+/**
+ * 지금 Seat 에 앉아 있거나 교대 예정으로 잡혀 있나 — 서버에서 직접 본다(화면의 좌석 정보는 아직 안 왔을 수 있다).
+ * 읽지 못하면 true(안전하게 "앉아 있음"으로 보고 초기화하지 않는다).
+ */
+async function isUidSeatedOnServer(tournamentId = "", uid = "") {
+  const tid = String(tournamentId || "").trim();
+  const safeUid = String(uid || "").trim();
+  if (!tid || !safeUid) return false;
+  const seats = collection(db, "tournaments", tid, "global_seats");
+  try {
+    const [sat, incoming] = await Promise.all([
+      getDocsFromServer(query(seats, where("personUid", "==", safeUid))),
+      getDocsFromServer(query(seats, where("incomingPersonUid", "==", safeUid)))
+    ]);
+    const occupied = sat.docs.some((d) => {
+      const person = String(d.data()?.person || "").trim();
+      return person && person !== "비어있음";
+    });
+    return occupied || !incoming.empty;
+  } catch (err) {
+    console.warn("isUidSeatedOnServer:", err?.code || err);
+    return true;
   }
 }
 
@@ -91,6 +123,10 @@ export async function persistOperationalDayResetForUid(uid = "", prevRow = null)
   if (!current) return false;
   if (String(current.status || "").trim() === "checked_out") return false;
   if (!isStaleOperationalDayAttendance(current)) return false;
+
+  // 06:00 전에 출근해 지금도 Seat 에서 근무 중(밤샘)이면 초기화하지 않는다 — 예전엔 앉아 있는 사람의
+  // 출석을 "출근 전(off)"으로 덮어써, TV 에선 근무 중인데 index 는 "출근 전"이었다 (2026-12-23)
+  if (await isUidSeatedOnServer(tournamentId, safeUid)) return false;
 
   const globalWaiting = await loadGlobalWaitingRows(tournamentId);
   if (hasFreshGlobalWaitingForUid(globalWaiting, tournamentId, safeUid)) {
