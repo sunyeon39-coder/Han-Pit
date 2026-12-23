@@ -107,7 +107,7 @@ export function buildInlineAppUpdateSnippet(v) {
   var IS_PWA=isPwaStandalone();
   var IS_FAST_UPDATE=IS_PWA||isMobileDevice();
   var MIN_CHECK_MS=IS_FAST_UPDATE?500:15000;
-  var POLL_MS=IS_FAST_UPDATE?60000:120000; // 복귀(visibility/focus/pageshow) 때는 즉시 확인하므로 주기 폴링은 느슨하게
+  var POLL_MS=IS_PWA?20000:(IS_FAST_UPDATE?60000:120000); // 복귀(visibility/focus/pageshow) 때는 즉시 확인하므로 주기 폴링은 느슨하게
   var BOOT_CHECK_MS=100;
 
   function swScope(){
