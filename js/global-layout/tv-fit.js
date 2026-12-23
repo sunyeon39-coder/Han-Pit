@@ -30,7 +30,7 @@ const fitCache = new WeakMap();
 export function fitList(list) {
   if (!list) return;
   const n = list.children.length;
-  const key = `${list.clientWidth}x${list.clientHeight}|${[...list.querySelectorAll(".gl-tv-up__seat, .gl-tv-up__next, .gl-tv-up__prev, .gl-tv-w__name, .gl-tv-chain__flow, .gl-tv-empty")]
+  const key = `${list.clientWidth}x${list.clientHeight}|${[...list.querySelectorAll(".gl-tv-up__event, .gl-tv-up__seat, .gl-tv-up__next, .gl-tv-up__prev, .gl-tv-w__name, .gl-tv-chain__flow, .gl-tv-empty")]
     .map((x) => x.textContent)
     .join("\u0001")}|${[...list.querySelectorAll(".gl-tv-up__time, .gl-tv-w__time")].map((x) => x.textContent.length).join(",")}`;
   const cached = fitCache.get(list);

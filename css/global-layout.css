@@ -3041,7 +3041,32 @@ body.gl-tv-open {
 
 /* SEAT | 지금 근무(나감) | → | 교대 들어감 | 남은 시간 — 칸 폭 고정으로 모든 줄이 세로 정렬 */
 .gl-tv-up {
-  grid-template-columns: 4.7em minmax(0, 4.4em) 1em minmax(max-content, 1fr) auto;
+  grid-template-columns: 5.6em minmax(0, 4.4em) 1em minmax(max-content, 1fr) auto;
+}
+
+/* 맨 앞 칸: 이벤트 이름(작게) 위, SEAT 번호 아래 */
+.gl-tv-up__where {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.gl-tv-up__event {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #aab4c8;
+  font-size: 0.7em;
+  font-weight: 700;
+}
+
+/* 체인 줄은 한 줄 흐름 맨 앞에 */
+.gl-tv-chain__event {
+  flex: 0 1 auto;
+  max-width: 8em;
+  margin-right: 0.2em;
 }
 
 .gl-tv-up__seat {
@@ -5241,6 +5266,9 @@ body.page-global-layout .layout-canvas-zoom-bar .layout-canvas-zoom-btn.layout-c
     gap: 6px;
   }
   .gl-tv-up { grid-template-columns: 4.4em minmax(0, 1fr) 0.9em minmax(0, 1.3fr) auto; padding: 0.55em 0.65em; }
+  /* 휴대폰: 이벤트 이름은 줄 맨 위 한 줄로 — 칸 폭을 뺏지 않게 */
+  .gl-tv-up__where { display: contents; }
+  .gl-tv-up > .gl-tv-up__where > .gl-tv-up__event { grid-column: 1 / -1; margin-bottom: 0.1em; }
   .gl-tv-w { padding: 0.55em 0.65em; }
   /* 체인 줄: 길면 다음 줄로 넘김(잘리지 않게) */
   .gl-tv-up.gl-tv-up--chain { align-items: start; }

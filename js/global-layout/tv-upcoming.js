@@ -4,6 +4,7 @@ import { isEmptyPerson, seatCanvasDigitsOnly, getGlobalSeatSeatedAtMs, toMillis 
 import { SEAT_SWAP_REVEAL_DELAY_MS, SEAT_SWAP_SETTLE_MS } from "../shared/seat-notification-push.js";
 import { chainLetters, getRotationConfig, listChainPreviews } from "./rotation-chain.js";
 import { getDisplaySettings } from "./display-settings.js";
+import { resolveTournamentEventTitle } from "./fs-layout-projection.js";
 
 /** 즉시확인한 교대를 "다음 교대" 맨 위에 "지금"으로 남겨 두는 시간 (평소 교대가 끝난 건 계속 숨김) */
 const INSTANT_SHOW_MS = 5 * 60 * 1000;
@@ -17,6 +18,19 @@ export function myUid() {
 export function isMeUid(uid) {
   const me = myUid();
   return Boolean(me) && String(uid || "").trim() === me;
+}
+
+/** Seat 의 이벤트 이름 — 이벤트 문서 제목을 한 번 읽어 기억해 두고, 오기 전엔 빈 칸(다음 1초 그리기에 채워짐) */
+const eventTitles = new Map();
+function seatEventTitle(s) {
+  const eid = String(s?.currentEventId || s?.mappedEventId || "").trim();
+  if (!eid) return "";
+  if (eventTitles.has(eid)) return eventTitles.get(eid);
+  eventTitles.set(eid, "");
+  void resolveTournamentEventTitle(eid)
+    .then((t) => eventTitles.set(eid, t && t !== eid ? String(t) : ""))
+    .catch(() => {});
+  return "";
 }
 
 function seatLabel(s) {
@@ -61,6 +75,7 @@ export function computeUpcoming(seats, now) {
     out.push({
       isChain: true,
       letter: letters[String(head.rotationChain?.chainId || "")] || "",
+      event: seatEventTitle(head),
       start: String(head.incomingPerson || "").trim(),
       mine: isMeUid(head.incomingPersonUid) || p.moves.some((m) => isMeUid(m.uid)),
       seatNos: [head, ...p.moves.map((m) => m.seat)].map((x) => seatCanvasDigitsOnly(x?.label, x?.no)),
@@ -82,6 +97,7 @@ export function computeUpcoming(seats, now) {
       instant: true,
       key: `chain|${String(s.seatId || "")}|${ic.at}`,
       letter: letters[ic.chainId] || "",
+      event: seatEventTitle(s),
       start: ic.start,
       mine: isMeUid(s.personUid) || ic.seatIds.some((sid) => isMeUid(seats.find((x) => String(x?.seatId || "") === sid)?.personUid)),
       seatNos,
@@ -100,6 +116,7 @@ export function computeUpcoming(seats, now) {
       const prev = last && Math.abs(toMillis(last.leftAt) - at) < 5000 ? String(last.person || "").trim() : "";
       out.push({
         seat: seatLabel(s),
+        event: seatEventTitle(s),
         next: person,
         prev,
         instant: true,
@@ -118,6 +135,7 @@ export function computeUpcoming(seats, now) {
       if (!at || elapsed < revealMs || elapsed >= SEAT_SWAP_SETTLE_MS) continue;
       out.push({
         seat: seatLabel(s),
+        event: seatEventTitle(s),
         next: incoming,
         mine: isMeUid(s.incomingPersonUid),
         prev: String(s.person || "").trim(),
@@ -131,7 +149,7 @@ export function computeUpcoming(seats, now) {
     const seatedAt = getGlobalSeatSeatedAtMs(s);
     const elapsed = now - seatedAt;
     if (!seatedAt || elapsed < revealMs || elapsed >= SEAT_SWAP_SETTLE_MS) continue;
-    out.push({ seat: seatLabel(s), next: person, prev: "", mine: isMeUid(s.personUid), remainMs: seatedAt + SEAT_SWAP_SETTLE_MS - now });
+    out.push({ seat: seatLabel(s), event: seatEventTitle(s), next: person, prev: "", mine: isMeUid(s.personUid), remainMs: seatedAt + SEAT_SWAP_SETTLE_MS - now });
   }
   return out.sort((a, b) => a.remainMs - b.remainMs);
 }

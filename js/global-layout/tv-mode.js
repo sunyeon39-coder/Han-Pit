@@ -70,7 +70,7 @@ function chainRowHtml(u) {
         <li class="gl-tv-up gl-tv-up--chain ${u.instant ? "is-now" : ""} ${u.mine ? "is-me" : ""}">
           ${u.letter ? `<span class="gl-tv-chain__letter">${escapeHtml(u.letter)}</span>` : ""}
           <span class="gl-tv-chain__flow">
-            <b class="gl-tv-chain__start">${escapeHtml(u.start)}</b><i class="gl-tv-chain__go">▶</i>${flow}${u.rest ? `<i class="gl-tv-chain__sep">›</i><span class="gl-tv-chain__rest">☕ ${escapeHtml(u.rest)}</span>` : ""}
+            ${u.event ? `<span class="gl-tv-up__event gl-tv-chain__event">${escapeHtml(u.event)}</span>` : ""}<b class="gl-tv-chain__start">${escapeHtml(u.start)}</b><i class="gl-tv-chain__go">▶</i>${flow}${u.rest ? `<i class="gl-tv-chain__sep">›</i><span class="gl-tv-chain__rest">☕ ${escapeHtml(u.rest)}</span>` : ""}
           </span>
           <span class="gl-tv-up__time">${u.instant ? "지금" : escapeHtml(fmtMinSec(u.remainMs))}</span>
         </li>`;
@@ -135,7 +135,7 @@ function render() {
         .map(
           (u) => u.isChain ? chainRowHtml(u) : `
         <li class="gl-tv-up ${u.instant ? "is-now" : ""} ${u.mine ? "is-me" : ""}">
-          <span class="gl-tv-up__seat">${escapeHtml(u.seat)}</span>
+          <span class="gl-tv-up__where">${u.event ? `<span class="gl-tv-up__event">${escapeHtml(u.event)}</span>` : ""}<span class="gl-tv-up__seat">${escapeHtml(u.seat)}</span></span>
           <span class="gl-tv-up__prev ${u.prev ? "" : "is-empty"}">${u.prev ? escapeHtml(u.prev) : "빈 자리"}</span>
           <span class="gl-tv-up__arrow" aria-hidden="true">←</span>
           <b class="gl-tv-up__next">${escapeHtml(u.next)}</b>
