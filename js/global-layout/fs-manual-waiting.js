@@ -7,7 +7,7 @@ import {
   setDoc
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { GL } from "./state.js";
-import { makeUid } from "./utils.js";
+import { makeUid, getAttendanceRef } from "./utils.js";
 import { resolveCanonicalWaitingDocId } from "./fs-waiting-merge.js";
 import { runFirestoreTransactionWithRetry } from "../shared/firestore-transaction-retry.js";
 import {
@@ -277,7 +277,11 @@ async function setWaitingBlockedOnce(waitingId = "", checked = false, seedTarget
       runFirestoreTransactionWithRetry(
         db,
         async (tx) => {
-          const snaps = await Promise.all(refs.map((r) => tx.get(r)));
+          const targetUid = String(target?.uid || "").trim();
+          const [snaps, attSnap] = await Promise.all([
+            Promise.all(refs.map((r) => tx.get(r))),
+            nextChecked && targetUid ? tx.get(getAttendanceRef(db, GL.tournamentId, targetUid)) : null
+          ]);
           const arr = snaps
             .map((s, i) => (s.exists() ? { id: refs[i].id, ...s.data() } : null))
             .filter(Boolean);
@@ -288,6 +292,12 @@ async function setWaitingBlockedOnce(waitingId = "", checked = false, seedTarget
             nextChecked,
             now
           );
+          // 서버에 대기 행이 없어 BLOCK 행을 새로 만들려는데 그 사이 퇴근했거나 Seat 에 배치됐으면 만들지 않는다 —
+          // 예전엔 퇴근·배치(대기 행 삭제)와 BLOCK 저장이 엇갈리면 그 사람이 BLOCK 대기로 되살아났다.
+          if (nextChecked && blockedNext.length > arr.length && attSnap?.exists?.() &&
+            ["checked_out", "assigned"].includes(String(attSnap.data()?.status || "").trim())) {
+            return;
+          }
           if (!nextChecked) {
             blockedNext = blockedNext.map((row) => {
               if (row?.blockChecked !== true || !looseSameWaitingPerson(row, target, GL.tournamentId)) return row;

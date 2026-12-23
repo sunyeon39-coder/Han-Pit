@@ -161,6 +161,7 @@ export function bindDealerAttendanceRealtime() {
           return;
         }
 
+        IX.dealerAttendanceRealtimeRev += 1;
         IX.dealerAttendanceMap.clear();
         filterAttendanceDocsForTournament(snap.docs, tournamentId).forEach((d) => {
           const raw = d.data() || {};
@@ -185,7 +186,8 @@ export function bindDealerAttendanceRealtime() {
   IX.stopDealerAttendanceWatch = onSnapshot(
     getAttendanceRef(tournamentId, user.uid),
     (snap) => {
-        IX.dealerAttendanceMap.delete(getAttendanceDocId(tournamentId, user.uid));
+      IX.dealerAttendanceRealtimeRev += 1;
+      IX.dealerAttendanceMap.delete(getAttendanceDocId(tournamentId, user.uid));
 
       if (snap.exists()) {
         const data = normalizeAttendanceDoc(snap.data() || {});

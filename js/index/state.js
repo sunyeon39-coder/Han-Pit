@@ -74,6 +74,8 @@ export const IX = {
   attendanceLogs: [],
 
   dealerAttendanceMap: new Map(),
+  /** 출석 실시간 스냅샷이 올 때마다 +1 — 한 번 읽기(loadDealerAttendanceOnce)가 그보다 늦게 도착해 최신 값을 덮지 않게 */
+  dealerAttendanceRealtimeRev: 0,
   /** 대회 accessCode 와 일치하는 등록 근무자(uid → { nickname, email }) */
   tournamentRosterMap: new Map(),
   tournamentRosterLoadKey: "",

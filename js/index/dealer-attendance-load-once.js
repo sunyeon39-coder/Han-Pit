@@ -24,6 +24,7 @@ import {
 } from "../shared/firestore-quota-guard.js";
 
 let loadDealerAttendanceInflight = null;
+let loadDealerAttendanceRerun = null;
 
 function applyAttendanceDocs(docs = [], tournamentId = "") {
   const tid = String(tournamentId || "").trim();
@@ -45,12 +46,26 @@ function applyAttendanceDocs(docs = [], tournamentId = "") {
 
 export async function loadDealerAttendanceOnce(options = {}) {
   const forceServer = options.forceServer === true;
-  if (loadDealerAttendanceInflight) return loadDealerAttendanceInflight;
+  // 이미 읽는 중이면 그 결과는 이번 요청(예: 퇴근 저장 직후) 전에 시작된 것 — 끝나면 한 번 더 읽는다.
+  // 예전엔 진행 중인 예전 읽기를 그대로 돌려줘, 방금 바꾼 상태를 끝내 다시 읽지 않았다.
+  if (loadDealerAttendanceInflight) {
+    if (!loadDealerAttendanceRerun) {
+      loadDealerAttendanceRerun = loadDealerAttendanceInflight.then(() => {
+        loadDealerAttendanceRerun = null;
+        return loadDealerAttendanceOnce(options);
+      });
+    }
+    return loadDealerAttendanceRerun;
+  }
 
   loadDealerAttendanceInflight = (async () => {
     const tournamentId = getTournamentId();
     const user = auth.currentUser;
     if (!tournamentId || !user) return;
+    // 읽는 사이 실시간 스냅샷이 왔으면 그게 더 최신 — 늦게 도착한 이 결과로 덮지 않는다.
+    // (느린 와이파이에서 퇴근 처리 전에 시작된 읽기가 나중에 도착해, 퇴근한 사람이 블락·대기로 되돌아 보였다)
+    const realtimeRevAtStart = IX.dealerAttendanceRealtimeRev;
+    const realtimeMovedOn = () => IX.dealerAttendanceRealtimeRev !== realtimeRevAtStart;
 
     try {
       if (indexCanUseTournamentOps(user)) {
@@ -76,7 +91,7 @@ export async function loadDealerAttendanceOnce(options = {}) {
           }
         }
 
-        applyAttendanceDocs(snap.docs, adminTournamentId);
+        if (!realtimeMovedOn()) applyAttendanceDocs(snap.docs, adminTournamentId);
         void loadTournamentDealerRosterOnce();
       } else {
         const ref = getAttendanceRef(tournamentId, user.uid);
@@ -92,9 +107,11 @@ export async function loadDealerAttendanceOnce(options = {}) {
           }
         }
 
-        IX.dealerAttendanceMap.clear();
-        if (snap.exists()) {
-          IX.dealerAttendanceMap.set(snap.id, normalizeAttendanceDoc(snap.data() || {}));
+        if (!realtimeMovedOn()) {
+          IX.dealerAttendanceMap.clear();
+          if (snap.exists()) {
+            IX.dealerAttendanceMap.set(snap.id, normalizeAttendanceDoc(snap.data() || {}));
+          }
         }
       }
 
