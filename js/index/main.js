@@ -14,6 +14,7 @@ import { isTournamentActive } from "./time-utils.js";
 import { IX, refreshIndexDomRefs } from "./state.js";
 import { clearAuthLaunchHint } from "../shared/auth-launch-hint.js";
 import { readBootHintUser } from "../shared/boot-hint.js";
+import { showFirestoreStallBanner, hideFirestoreStallBanner } from "../shared/firestore-stall-recovery.js";
 import {
   loadEvents,
   bindEventsRealtime,
@@ -187,6 +188,30 @@ async function ensureIndexOpsChrome(user = auth.currentUser) {
 }
 
 function tryEarlyIndexChromePaint() {
+  // 미리 그리기 중 오류가 나도 아래 로그인 처리(onAuthStateChanged 등록)는 막지 않는다 — 예전엔 한 번 던지면
+  // 모듈 실행이 멈춰 "내 근무 상태" 칸이 빈 채로 영영 남을 수 있었다
+  try {
+    paintIndexChromeEarly();
+  } catch (err) {
+    console.warn("tryEarlyIndexChromePaint:", err);
+  }
+  ensureDealerOpsMountNotEmpty();
+}
+
+/** 근무자 기기에서 "내 근무 상태" 칸이 비어 있으면 "확인 중…" 카드를 넣는다 (서버 확인 뒤 renderDealerOps 가 덮음) */
+function ensureDealerOpsMountNotEmpty() {
+  try {
+    refreshIndexDomRefs();
+    if (!IX.dealerOpsMount || IX.dealerOpsMount.childElementCount) return;
+    if (document.documentElement.dataset.hanpitOpsHint === "1") return;
+    const uid = auth.currentUser?.uid || readBootHintUser()?.uid || "";
+    if (uid && getTournamentId()) previewDealerSelfCard(uid);
+  } catch (err) {
+    console.warn("ensureDealerOpsMountNotEmpty:", err);
+  }
+}
+
+function paintIndexChromeEarly() {
   const user = auth.currentUser;
   if (!user) {
     // 인증 복원(수백 ms) 전 — 이 기기의 마지막 계정 캐시로 상단·TOPIC·딜러 운영 칸을 미리 그려
@@ -322,7 +347,21 @@ if (document.readyState === "loading") {
   tryEarlyIndexChromePaint();
 }
 
+// 로그인 확인이 오래 안 끝나면(휴대폰 저장소가 멈춘 경우 등) 화면이 빈 채로 멈춰 있지 않게 새로고침 안내를 띄운다
+const INDEX_AUTH_STALL_MS = 15_000;
+window.setTimeout(() => {
+  if (indexSessionUid || auth.currentUser) return;
+  ensureDealerOpsMountNotEmpty();
+  indexAuthStallBannerShown = true;
+  showFirestoreStallBanner("로그인 확인이 늦어지고 있어요. 연결을 새로고침해 주세요.");
+}, INDEX_AUTH_STALL_MS);
+let indexAuthStallBannerShown = false;
+
 onAuthStateChanged(auth, async (user) => {
+  if (indexAuthStallBannerShown) {
+    indexAuthStallBannerShown = false;
+    hideFirestoreStallBanner();
+  }
   if (!user) {
     indexSessionUid = "";
     indexAuthFlowGen += 1;
@@ -351,6 +390,8 @@ onAuthStateChanged(auth, async (user) => {
     IX.indexBootComplete = false;
 
     const boot = applyIndexBootProfile(user);
+    // 프로필 캐시가 없으면 위에서 아무것도 안 그린다 — 대회·프로필을 읽는 동안 칸이 비지 않게
+    ensureDealerOpsMountNotEmpty();
     if (boot) {
       bindMyUserProfileRealtime(user.uid, {
         email: user.email || "",
