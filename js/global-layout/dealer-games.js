@@ -271,13 +271,19 @@ function modalBodyHtml() {
       </div>
     </div>`;
 
-  const q = dealerQuery.trim().toLowerCase();
-  const dealers = knownDealers().filter((d) => !q || d.name.toLowerCase().includes(q));
   const dealersHtml = `
     <div class="gl-games-sec">
       <div class="gl-games-sec__title">딜러별 가능 게임 <span class="gl-games-sec__hint">눌러서 켜고 끄기 · 지금 앉아 있거나 대기 중인 사람</span></div>
       <input type="search" class="gl-games-search" data-dealer-search placeholder="이름 검색" value="${escapeHtml(dealerQuery)}" autocomplete="off" />
-      <div class="gl-games-dealers">
+      <div class="gl-games-dealers">${dealersListHtml(games)}</div>
+    </div>`;
+  return gamesHtml + `<p class="gl-games-note">카드별 게임은 대회 화면 「카드 관리」에서 카드마다 정해요.</p>` + dealersHtml;
+}
+
+function dealersListHtml(games) {
+  const q = dealerQuery.trim().toLowerCase();
+  const dealers = knownDealers().filter((d) => !q || d.name.toLowerCase().includes(q));
+  return `
         ${dealers.length
           ? dealers
               .map((d) => {
@@ -292,10 +298,7 @@ function modalBodyHtml() {
           </div>`;
               })
               .join("")
-          : `<div class="gl-games-empty">딜러가 없어요.</div>`}
-      </div>
-    </div>`;
-  return gamesHtml + `<p class="gl-games-note">카드별 게임은 대회 화면 「카드 관리」에서 카드마다 정해요.</p>` + dealersHtml;
+          : `<div class="gl-games-empty">딜러가 없어요.</div>`}`;
 }
 
 function renderModal({ keepSearchFocus = false } = {}) {
@@ -303,6 +306,16 @@ function renderModal({ keepSearchFocus = false } = {}) {
   if (!modalDirty) draft = structuredClone(getDealerGamesConfig());
   const body = modalEl.querySelector(".gl-insight-modal__body");
   const scroll = body.scrollTop;
+  // 검색칸에 입력 중이면 검색칸은 그대로 두고 목록만 바꾼다 — 칸을 새로 그리면 한글 조합이 끊겨
+  // "ㅎ ㅏ ㄴ"처럼 한 글자씩 들어갔다
+  const searchEl = body.querySelector("[data-dealer-search]");
+  const listEl = body.querySelector(".gl-games-dealers");
+  if (searchEl && listEl && (keepSearchFocus || document.activeElement === searchEl)) {
+    listEl.innerHTML = dealersListHtml(draft.games);
+    const save = modalEl.querySelector("[data-games-save]");
+    if (save) save.disabled = !modalDirty;
+    return;
+  }
   body.innerHTML = modalBodyHtml();
   body.scrollTop = scroll;
   if (keepSearchFocus) {

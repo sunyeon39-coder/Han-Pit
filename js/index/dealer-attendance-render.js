@@ -367,6 +367,14 @@ export function renderDealerOps() {
     return;
   }
 
+  // 관리자가 검색칸에 입력 중이면 칸은 두고 요약·목록만 — 칸을 새로 그리면 한글 조합이 끊겨
+  // 글자가 한 자씩(자모 단위로) 들어갔다
+  const focusedSearch = document.activeElement?.closest?.("[data-dealer-search]");
+  if (focusedSearch && IX.dealerOpsMount.contains(focusedSearch) && canPartialRenderDealerAdmin()) {
+    renderDealerOpsPartial();
+    return;
+  }
+
   syncDealerAdminUiFromDom();
 
   const active = document.activeElement;
