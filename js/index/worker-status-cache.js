@@ -20,6 +20,8 @@ export function saveWorkerStatusCache(uid, tid, snap) {
       checkedOutAt: Number(snap.checkedOutAt || 0) || null,
       day: getOperationalDayKey()
     };
+    // 내 자리(SEAT·이벤트) — 미리 보기에서도 바로 보이게
+    if (snap.seat?.label) next.seat = { label: String(snap.seat.label), event: String(snap.seat.event || ""), incoming: snap.seat.incoming === true };
     const raw = JSON.stringify(next);
     if (localStorage.getItem(KEY(uid, tid)) !== raw) localStorage.setItem(KEY(uid, tid), raw);
   } catch {

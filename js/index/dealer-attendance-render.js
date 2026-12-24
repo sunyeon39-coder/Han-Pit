@@ -283,7 +283,33 @@ export function previewDealerOpsShell() {
  * 근무자 "내 근무 상태" 카드.
  * pending: 인증·서버 확인 전 — 이 기기에 저장된 마지막 상태를 보여 주고 버튼은 서버 확인 뒤에 켠다.
  */
-function renderDealerSelfCardHtml({ statusKey = "off", checkedInAt = null, checkedOutAt = null, pending = false } = {}) {
+/** 근무자 본인 Seat — 앉아 있으면 그 자리, 교대 대기(배치확인 후)면 갈 자리 */
+function myIndexSeat(uid) {
+  const u = String(uid || "").trim();
+  if (!u) return null;
+  const title = (eid) => {
+    const id = String(eid || "").trim();
+    const ev = id ? (IX.events || []).find((e) => String(e?.id || "").trim() === id) : null;
+    return String(ev?.title || "").trim();
+  };
+  const cur = IX.dealerSeatMap?.get?.(u);
+  if (cur?.seatLabel) return { label: cur.seatLabel, event: title(cur.eventId), incoming: false };
+  const inc = IX.dealerIncomingSeatMap?.get?.(u);
+  if (inc?.seatLabel) return { label: inc.seatLabel, event: title(inc.eventId), incoming: true };
+  return null;
+}
+
+function renderDealerSelfSeatHtml(seat) {
+  if (!seat?.label) return "";
+  return `
+    <div class="dealer-self-seat${seat.incoming ? " is-incoming" : ""}">
+      <span class="dealer-self-seat__tag">${seat.incoming ? "다음 자리" : "내 자리"}</span>
+      ${seat.event ? `<span class="dealer-self-seat__event">${escapeHtml(seat.event)}</span>` : ""}
+      <span class="dealer-self-seat__no">SEAT ${escapeHtml(seat.label)}</span>
+    </div>`;
+}
+
+function renderDealerSelfCardHtml({ statusKey = "off", checkedInAt = null, checkedOutAt = null, pending = false, seat = null } = {}) {
   const key = String(statusKey || "off");
   const label = key === "pre_shift" ? "근무 전" : key === "unknown" ? "확인 중…" : getAttendanceStatusLabel(key);
   const base = key === "pre_shift" ? "waiting" : key;
@@ -297,6 +323,7 @@ function renderDealerSelfCardHtml({ statusKey = "off", checkedInAt = null, check
       </div>
       <span class="dealer-status-pill ${escapeHtml(key)}">${escapeHtml(label)}</span>
     </div>
+    ${renderDealerSelfSeatHtml(seat)}
 
     <div class="dealer-self-compact">
       <div class="dealer-self-times">
@@ -441,10 +468,11 @@ export function renderDealerOps() {
   if (!isAdmin) {
     const synced = Boolean(IX.globalWaitingServerSynced && IX.dealerGlobalSeatsServerSynced);
     const selfKey = myPreShift ? "pre_shift" : myStatus;
-    let view = { statusKey: selfKey, checkedInAt: me?.checkedInAt, checkedOutAt: me?.checkedOutAt, pending: false };
+    const seat = myStatus === "checked_out" || myStatus === "off" ? null : myIndexSeat(user?.uid);
+    let view = { statusKey: selfKey, checkedInAt: me?.checkedInAt, checkedOutAt: me?.checkedOutAt, pending: false, seat };
     if (user && tid && synced) {
       // 서버 기준으로 확인된 값만 저장 — 다음에 앱을 열 때 인증 확인 전 미리 보기용
-      saveWorkerStatusCache(user.uid, tid, { status: selfKey, checkedInAt: view.checkedInAt, checkedOutAt: view.checkedOutAt });
+      saveWorkerStatusCache(user.uid, tid, { status: selfKey, checkedInAt: view.checkedInAt, checkedOutAt: view.checkedOutAt, seat });
     } else if (user && tid && myStatus === "off") {
       // 좌석·대기 서버 확인 전에 "출근 전"으로 보이지 않게 마지막 확인 값을 보여 준다
       const cached = readWorkerStatusCache(user.uid, tid);

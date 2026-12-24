@@ -1,5 +1,5 @@
 import { auth } from "../firebase.js";
-import { clearAuthLaunchHint } from "../shared/auth-launch-hint.js";
+import { leaveForLoginAfterSignedOut } from "../shared/auth-launch-hint.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 import {
@@ -156,8 +156,7 @@ async function bootstrapPayrollPage(user) {
   onAuthStateChanged(auth, (user) => {
     if (!user) {
       payrollSessionUid = "";
-      clearAuthLaunchHint();
-      location.replace(resolveRelativePage("login.html"));
+      leaveForLoginAfterSignedOut(resolveRelativePage("login.html"));
       return;
     }
 

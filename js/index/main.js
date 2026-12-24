@@ -12,7 +12,7 @@ import { escapeHtml } from "../shared/dom-utils.js";
 import { getTournamentId, resolveRelativePage } from "./core-utils.js";
 import { isTournamentActive } from "./time-utils.js";
 import { IX, refreshIndexDomRefs } from "./state.js";
-import { clearAuthLaunchHint } from "../shared/auth-launch-hint.js";
+import { setAuthLaunchHint, leaveForLoginAfterSignedOut } from "../shared/auth-launch-hint.js";
 import { readBootHintUser } from "../shared/boot-hint.js";
 import { showFirestoreStallBanner, hideFirestoreStallBanner } from "../shared/firestore-stall-recovery.js";
 import {
@@ -367,10 +367,10 @@ onAuthStateChanged(auth, async (user) => {
     indexAuthFlowGen += 1;
     resetIndexOpsChromeState();
     disposeIndexRealtimeWatches();
-    clearAuthLaunchHint();
-    location.replace("./login.html");
+    leaveForLoginAfterSignedOut();
     return;
   }
+  setAuthLaunchHint(user.uid);
 
   if (isSameAuthSession(indexSessionUid, user)) {
     void bootstrapAppPush(user.uid);

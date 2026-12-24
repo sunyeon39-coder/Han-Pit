@@ -23,7 +23,7 @@ import { layoutIsMobile } from "../layout/layout-main-route-env.js";
 import { topicTextForLang } from "../shared/topic-i18n.js";
 import { holdAlertAudioSession, playIosMediaBeep } from "../shared/alert-audio-session.js";
 import { playChime } from "../shared/alert-chime.js";
-import { myUid, isMeUid, fmtMinSec, fmtWait, clockText, computeUpcoming } from "./tv-upcoming.js";
+import { myUid, isMeUid, fmtMinSec, fmtWait, clockText, computeUpcoming, seatEventTitle, seatLabel } from "./tv-upcoming.js";
 import { fitList } from "./tv-fit.js";
 
 let root = null;
@@ -93,8 +93,20 @@ function renderTopic() {
  * 근무자 본인 상태 — 대기 중이면 "내 순서 N번째", 근무 전이면 "근무 전".
  * (서버 queue-turn.js 가 같은 순서로 2번째 안에 들면 푸시한다)
  */
-function myQueueChipHtml(waiting) {
+function mySeatChipHtml(seats) {
+  const chip = (tag, s, cls = "") => {
+    const ev = seatEventTitle(s);
+    return `<span class="gl-tv__me gl-tv__me--seat ${cls}">${tag}${ev ? ` <i>${escapeHtml(ev)}</i>` : ""} <b>${escapeHtml(seatLabel(s))}</b></span>`;
+  };
+  const cur = seats.find((s) => isMeUid(s?.personUid) && !isEmptyPerson(String(s?.person || "").trim()));
+  const inc = seats.find((s) => isMeUid(s?.incomingPersonUid) && !isEmptyPerson(String(s?.incomingPerson || "").trim()));
+  return (cur ? chip("내 자리", cur) : "") + (inc ? chip("다음 자리", inc, "is-soon") : "");
+}
+
+function myQueueChipHtml(waiting, seats = []) {
   if (canManageGlobalLayoutOps() || !myUid()) return "";
+  const seatChips = mySeatChipHtml(seats);
+  if (seatChips) return seatChips;
   const idx = waiting.findIndex((w) => isMeUid(w.uid));
   if (idx >= 0) {
     return `<span class="gl-tv__me ${idx < 2 ? "is-soon" : ""}">내 순서 <b>${idx + 1}</b>번째</span>`;
@@ -130,7 +142,7 @@ function render() {
   root.querySelector(".gl-tv__stats").innerHTML = !tvSeatsReady ? "" : `
     <span><b>${occupied}</b> 근무</span>
     <span><b>${seats.filter((s) => isEmptyPerson(String(s?.person || "").trim()) && !blockedIds.has(String(s?.seatId || "").trim())).length}</b> 빈 Seat</span>
-    <span><b>${waiting.length}</b> 대기</span>${myQueueChipHtml(waiting)}`;
+    <span><b>${waiting.length}</b> 대기</span>${myQueueChipHtml(waiting, seats)}`;
 
   root.querySelector('[data-tv-count="up"]').textContent = upcoming.length ? String(upcoming.length) : "";
   root.querySelector('[data-tv-count="wait"]').textContent = waiting.length ? String(waiting.length) : "";

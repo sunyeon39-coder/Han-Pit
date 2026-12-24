@@ -21,7 +21,7 @@ export function isMeUid(uid) {
 
 /** Seat 의 이벤트 이름 — 이벤트 문서 제목을 한 번 읽어 기억해 두고, 오기 전엔 빈 칸(다음 1초 그리기에 채워짐) */
 const eventTitles = new Map();
-function seatEventTitle(s) {
+export function seatEventTitle(s) {
   const eid = String(s?.currentEventId || s?.mappedEventId || "").trim();
   if (!eid) return "";
   if (eventTitles.has(eid)) return eventTitles.get(eid);
@@ -32,7 +32,7 @@ function seatEventTitle(s) {
   return "";
 }
 
-function seatLabel(s) {
+export function seatLabel(s) {
   return `SEAT ${seatCanvasDigitsOnly(s?.label, s?.no)}`;
 }
 

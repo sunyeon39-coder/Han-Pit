@@ -41,7 +41,7 @@ function dealerAttendanceFingerprint() {
       `${k}:${String(v?.status || "")}:${String(v?.nickname || v?.name || "")}:${Number(v?.checkedInAt || 0)}:${Number(v?.checkedOutAt || 0)}:${Number(v?.breakStartedAt || 0)}:${Number(v?.totalBreakMs || 0)}:${Number(v?.statusChangedAt || 0)}:${String(v?.currentSeatLabel || "")}:${Number(v?.updatedAt || 0)}`
     );
   });
-  IX.dealerIncomingSeatMap?.forEach((v, k) => parts.push(`in:${k}:${String(v?.seatId || "")}`));
+  IX.dealerIncomingSeatMap?.forEach((v, k) => parts.push(`in:${k}:${String(v?.seatId || "")}:${String(v?.seatLabel || "")}:${String(v?.eventId || "")}`));
   return parts.sort().join("|");
 }
 
@@ -49,7 +49,7 @@ function dealerSeatMapFingerprint() {
   const parts = [];
   IX.dealerSeatMap.forEach((v, k) => {
     parts.push(
-      `${k}:${String(v?.seatId || "")}:${String(v?.eventId || "")}:${String(v?.boxId || "")}:${Number(v?.seatedAt || 0)}`
+      `${k}:${String(v?.seatId || "")}:${String(v?.seatLabel || "")}:${String(v?.eventId || "")}:${String(v?.boxId || "")}:${Number(v?.seatedAt || 0)}`
     );
   });
   return parts.sort().join("|");

@@ -2978,6 +2978,10 @@ body.gl-tv-open {
 }
 .gl-tv__stats .gl-tv__me b { color: #ffd43b; margin: 0 0.15em; }
 .gl-tv__stats .gl-tv__me.is-soon { background: rgba(255, 212, 59, 0.14); border-color: #ffd43b; }
+/* 근무자 본인 자리 — "내 자리 [이벤트] SEAT 12" / 교대 대기면 "다음 자리" */
+.gl-tv__stats .gl-tv__me--seat { gap: 0.35em; color: #dff9ee; border-color: rgba(95, 210, 164, 0.55); background: rgba(95, 210, 164, 0.12); }
+.gl-tv__stats .gl-tv__me--seat i { font-style: normal; font-weight: 800; color: #7fe0d0; }
+.gl-tv__stats .gl-tv__me--seat.is-soon { color: #ffd43b; border-color: #ffd43b; background: rgba(255, 212, 59, 0.14); }
 
 .gl-tv__grid {
   flex: 1 1 auto;

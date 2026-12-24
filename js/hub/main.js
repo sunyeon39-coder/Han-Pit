@@ -51,7 +51,7 @@ import {
   wireGlobalSeatNotificationVisibilityResync
 } from "../shared/global-seat-notification-watch.js";
 import { bindAppBadgeClearOnForeground } from "../shared/app-badge-sync.js";
-import { setAuthLaunchHint, clearAuthLaunchHint } from "../shared/auth-launch-hint.js";
+import { setAuthLaunchHint, leaveForLoginAfterSignedOut } from "../shared/auth-launch-hint.js";
 import { readBootHintUser } from "../shared/boot-hint.js";
 import { wireHubAdminControls } from "./hub-admin-controls.js";
 
@@ -339,8 +339,7 @@ onAuthStateChanged(auth, (user) => {
       disposeGlobalSeatNotifyVisibility = null;
     }
     disposeHubSessionWatches();
-    clearAuthLaunchHint();
-    location.replace("./login.html");
+    leaveForLoginAfterSignedOut();
     return;
   }
 

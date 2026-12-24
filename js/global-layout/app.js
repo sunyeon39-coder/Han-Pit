@@ -5,7 +5,7 @@ import { auth, db } from "../firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { GL, initGlFromUrl, initGlDomRefs } from "./state.js";
 import { isGlobalWaitingWriteInFlight } from "./global-waiting-write-lock.js";
-import { setAuthLaunchHint, clearAuthLaunchHint } from "../shared/auth-launch-hint.js";
+import { setAuthLaunchHint, leaveForLoginAfterSignedOut } from "../shared/auth-launch-hint.js";
 
 // 배포 직후 자동 새로고침 — "배치확인" 대기(이 세션 메모리에만 있음)나 저장 중인 쓰기가 있을 때만 미룬다.
 // TV 화면은 예전엔 최대 30분 미뤘지만(로딩 화면으로 튕김, 2026-12-12) 근무자 PWA 에 수정이 늦게 들어가
@@ -526,8 +526,7 @@ export function startGlobalLayoutApp() {
       GL.opsServerVerified = false;
       disposeMyUserProfileRealtime();
       void clearMyWaitingPick();
-      clearAuthLaunchHint();
-      location.replace("./login.html");
+      leaveForLoginAfterSignedOut();
       return;
     }
 

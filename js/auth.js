@@ -7,7 +7,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { createGoogleAuthProvider } from "./shared/google-auth-provider.js";
 import { clearLoginProfileCache } from "./shared/login-profile-cache.js";
-import { clearAuthLaunchHint } from "./shared/auth-launch-hint.js";
+import { clearAuthLaunchHint, leaveForLoginAfterSignedOut } from "./shared/auth-launch-hint.js";
 import {
   isGoogleOAuthLikelyBlockedBrowser,
   shouldPreferGoogleRedirectOverPopup,
@@ -60,8 +60,7 @@ export async function loginWithGoogle() {
 export function requireAuth(onAuthed) {
   onAuthStateChanged(auth, (user) => {
     if (!user) {
-      clearAuthLaunchHint();
-      location.replace("./login.html");
+      leaveForLoginAfterSignedOut();
     } else {
       onAuthed(user);
     }
