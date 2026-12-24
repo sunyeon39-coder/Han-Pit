@@ -26,7 +26,11 @@ import {
 } from "./firestore-ops.js";
 import { openSeatHistoryModal } from "./seat-history-modal.js";
 import { syncMyWaitingPick, syncSelectedWaitingFromMyOperatorPick } from "./waiting-picks.js";
-import { refreshGlobalLayoutAlignButtonState } from "./canvas-viewport.js";
+import {
+  applyGlobalLayoutCanvasTransform,
+  refreshGlobalLayoutAlignButtonState,
+  saveCanvasViewToStorage
+} from "./canvas-viewport.js";
 import { isEmptyPerson } from "./utils.js";
 import {
   GLOBAL_SEAT_DOUBLE_ACTIVATE_MS,
@@ -57,7 +61,15 @@ export function bindCanvasSeatEvents() {
         return;
       }
       // 교대 확정 대기 중(10분 전)이면 취소만 — 실제 occupant는 안 건드린다.
+      // 폰: 손가락 두 번 탭은 실수로 나기 쉬워 한 번 묻는다 (PC 더블클릭은 그대로)
+      const askTouch = e?.pointerType === "touch" || e?.pointerType === "pen" || layoutIsMobile();
+      const label = String(seat.label ?? seat.no ?? "").trim();
       if (!isEmptyPerson(String(seat.incomingPerson || "").trim())) {
+        if (askTouch && !window.confirm(`SEAT ${label} 교대 예정(${String(seat.incomingPerson).trim()})을 취소할까요?`)) {
+          GL.lastSeatTapAt = 0;
+          GL.lastSeatTapId = "";
+          return;
+        }
         try {
           await cancelIncomingSeatSwap(sid);
           GL.lastSeatTapAt = 0;
@@ -69,6 +81,11 @@ export function bindCanvasSeatEvents() {
         return;
       }
       if (!isEmptyPerson(String(seat.person || "").trim())) {
+        if (askTouch && !window.confirm(`${String(seat.person).trim()} 님을 SEAT ${label}에서 빼서 대기로 보낼까요?`)) {
+          GL.lastSeatTapAt = 0;
+          GL.lastSeatTapId = "";
+          return;
+        }
         try {
           await clearSeat(sid);
           GL.lastSeatTapAt = 0;
@@ -118,6 +135,12 @@ export function bindCanvasSeatEvents() {
       const th = st.moveThreshold || 2;
       if (Math.abs(dx) <= th && Math.abs(dy) <= th) return;
       st.moved = true;
+    }
+    if (st.panOnly) {
+      GL.canvasPanX = st.panOx + dx;
+      GL.canvasPanY = st.panOy + dy;
+      applyGlobalLayoutCanvasTransform(st.canvas);
+      return;
     }
     const z = Math.max(0.15, GL.canvasZoom || 1);
     const inv = 1 / z;
@@ -192,6 +215,10 @@ export function bindCanvasSeatEvents() {
       return;
     }
     GL.suppressSeatClickUntil = Date.now() + 220;
+    if (current.panOnly) {
+      saveCanvasViewToStorage();
+      return;
+    }
     const mergeTargetId = current.mergeTargetId;
     clearMergeHover(current);
     if (mergeTargetId) {

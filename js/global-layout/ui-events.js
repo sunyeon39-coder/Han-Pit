@@ -231,7 +231,12 @@ export function bindGlobalLayoutEventHandlers() {
       startPositions,
       // 손가락 탭은 2px 이상 흔들리기 쉬워 "이동"으로 잡히고 배치 탭이 무시됐다
       moveThreshold: e.pointerType === "mouse" ? 2 : 8,
-      moved: false
+      moved: false,
+      // 폰·태블릿 손가락: 좌석 위에서 밀어도 화면만 움직인다(좌석 이동·체인 합치기 X).
+      // 화면을 옮기려다 좌석이 엉뚱한 칸으로 옮겨지거나 체인으로 묶이던 문제.
+      panOnly: e.pointerType !== "mouse" && !GL.seatPlaceMode,
+      panOx: GL.canvasPanX,
+      panOy: GL.canvasPanY
     };
     box.setPointerCapture?.(e.pointerId);
   });
