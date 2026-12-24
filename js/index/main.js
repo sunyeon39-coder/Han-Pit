@@ -258,8 +258,17 @@ function applyIndexOpsPermissions(user = auth.currentUser, meta = {}) {
   );
 
   syncIndexOpsToolbar(canOps);
+  // 권한이 그대로면 통째로 다시 그리지 않는다 — 내 사용자 문서는 알림 배지 숫자 등으로 자주 바뀌는데,
+  // 그때마다 딜러 운영 칸을 새로 그려 열어 둔 상태 필터(전체/대기/블락…) 목록이 닫혀 몇 번씩 눌러야 했다.
+  const opsKey = `${user.uid}:${tid}:${canOps ? 1 : 0}`;
+  if (opsKey === lastOpsRenderKey && IX.dealerOpsMount?.childElementCount) {
+    scheduleRenderDealerOps();
+    return;
+  }
+  lastOpsRenderKey = opsKey;
   renderDealerOps();
 }
+let lastOpsRenderKey = "";
 
 async function refreshIndexOpsFromServer(user = auth.currentUser) {
   if (!user?.uid) return;
