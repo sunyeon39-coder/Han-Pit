@@ -143,7 +143,7 @@ function rotationBodyHtml() {
     const seatNo = seatCanvasDigitsOnly(s?.label, s?.no) || String(s?.label ?? s?.no ?? "").trim() || "-";
     const out =
       x.kind === "fill"
-        ? `<span class="gl-rot-out is-empty"><span class="gl-rot-name">빈 자리</span></span>`
+        ? `<span class="gl-rot-out is-empty"><span class="gl-rot-name">STANDBY</span></span>`
         : `<span class="gl-rot-out"><span class="gl-rot-name">${escapeHtml(cur)}</span><span class="gl-rot-time ${timeTone(x.seatedMs)}">${escapeHtml(fmtShort(x.seatedMs))}</span></span>`;
     const chain = x.plan
       ? `<span class="gl-rot-chain"><span class="gl-rot-chain__tag">▶ 로테이션${x.plan.chainName ? ` · ${escapeHtml(x.plan.chainName)}` : ""}</span><span class="gl-rot-chain__moves">${escapeHtml(describeChainPlan(x.plan))}</span></span>`

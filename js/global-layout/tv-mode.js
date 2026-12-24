@@ -152,7 +152,7 @@ function render() {
           (u) => u.isChain ? chainRowHtml(u) : `
         <li class="gl-tv-up ${u.instant ? "is-now" : ""} ${u.mine ? "is-me" : ""}">
           <span class="gl-tv-up__where">${u.event ? `<span class="gl-tv-up__event">${escapeHtml(u.event)}</span>` : ""}<span class="gl-tv-up__seat">${escapeHtml(u.seat)}</span></span>
-          <span class="gl-tv-up__prev ${u.prev ? "" : "is-empty"}">${u.prev ? escapeHtml(u.prev) : "빈 자리"}</span>
+          <span class="gl-tv-up__prev ${u.prev ? "" : "is-empty"}">${u.prev ? escapeHtml(u.prev) : "STANDBY"}</span>
           <span class="gl-tv-up__arrow" aria-hidden="true">←</span>
           <b class="gl-tv-up__next">${escapeHtml(u.next)}</b>
           <span class="gl-tv-up__time">${u.instant ? "지금" : escapeHtml(fmtMinSec(u.remainMs))}</span>
