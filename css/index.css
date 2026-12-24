@@ -1,5 +1,4 @@
 /* app-shared.css 에 토큰 정의 — Index 는 앰버 CTA 를 메인 포인트로 (밀리터리 프리시전 다크 + HUD) */
-@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap");
 
 :root {
   --accent: var(--accent-gold);

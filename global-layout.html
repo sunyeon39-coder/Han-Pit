@@ -317,6 +317,11 @@
   <meta name="theme-color" content="#090a0d" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <!-- 웹 글꼴은 화면 그리기를 막지 않게 따로(외부 글꼴 서버가 느려도 화면은 바로) -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&amp;display=swap" media="print" onload="this.media='all'" />
   <link rel="stylesheet" href="./css/layout.css?v=20261224123459" />
   <link rel="stylesheet" href="./css/global-layout.css?v=20261224123459" />
   <link rel="stylesheet" href="./css/tv-theme.css?v=20261224123459" />

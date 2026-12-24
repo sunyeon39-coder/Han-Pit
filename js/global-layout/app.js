@@ -54,7 +54,7 @@ import {
   resyncGlobalLayoutOnResume,
   scheduleHealMissingWaitingFromAttendance
 } from "./realtime.js";
-import { armFirestoreStallWatchdog, showFirestoreStallBanner } from "../shared/firestore-stall-recovery.js";
+import { armFirestoreStallWatchdog, hideFirestoreStallBanner, showFirestoreStallBanner } from "../shared/firestore-stall-recovery.js";
 import { readGlobalSeatsBootCache } from "./global-seats-session-cache.js";
 import { readIndexGlobalWaitingCache } from "../index/index-ops-session-cache.js";
 import { bindGlobalLayoutEventHandlers, syncGlobalLayoutMobileChrome } from "./ui-events.js";
@@ -520,7 +520,19 @@ export function startGlobalLayoutApp() {
     void clearMyWaitingPick();
   });
 
+  // 로그인 확인이 오래 안 끝나면 TV 가 빈 채로 멈춰 있지 않게 새로고침 안내 (index 와 같은 방식)
+  let glAuthStallBannerShown = false;
+  window.setTimeout(() => {
+    if (globalLayoutSessionUid || auth.currentUser) return;
+    glAuthStallBannerShown = true;
+    showFirestoreStallBanner("로그인 확인이 늦어지고 있어요. 연결을 새로고침해 주세요.");
+  }, 15_000);
+
   onAuthStateChanged(auth, async (user) => {
+    if (glAuthStallBannerShown) {
+      glAuthStallBannerShown = false;
+      hideFirestoreStallBanner();
+    }
     if (!user) {
       globalLayoutSessionUid = "";
       GL.opsServerVerified = false;
@@ -565,7 +577,19 @@ export function startGlobalLayoutApp() {
         return;
       }
 
-      await loadGlobalLayoutTournamentMeta();
+      // 대회 문서 읽기가 느리거나 멈춰도(현장 와이파이·휴대폰 저장소) 좌석·대기 구독은 시작한다 —
+      // 예전엔 여기서 끝없이 기다려 근무자 TV 가 아무것도 안 뜬 채 멈춰 있었다. 늦게 오면 그때 반영된다.
+      const metaPromise = loadGlobalLayoutTournamentMeta();
+      void metaPromise.then(() => {
+        if (globalLayoutSessionUid !== user.uid || !globalLayoutSessionStarted) return;
+        if (!GL.topicText && GL.currentTournament && "topicText" in GL.currentTournament) {
+          GL.topicText = String(GL.currentTournament.topicText || "");
+          GL.topicI18n = GL.currentTournament.topicI18n || null;
+          renderGlobalLayoutTopicBar();
+        }
+        refreshGlobalLayoutAdminUi();
+      });
+      await raceFirestoreTimeout(metaPromise, 3000);
 
       if (syncGlobalLayoutOpsFromProfile(user)) {
         GL.opsServerVerified = true;
