@@ -5,13 +5,15 @@
  *  - 임시 배치: 태그 없는 딜러를 넣으려 하면 한 번 묻는다.
  *  - 대기 목록: 이름 옆에 작은 태그 칩.
  * 저장 위치: tournaments/{tid}/global_waiting_meta/dealerGames
- *   { games: ["PLO", …], cards: { eventId: "PLO" }, dealers: { "u:uid" | "n:이름": ["PLO", …] } }
+ *   { games: ["PLO", …], cards: { eventId: "PLO" }, dealers: { "u:uid" | "n:이름": ["PLO", …] },
+ *     names: { "u:uid": "이름" } }  ← 지금 없는 딜러도 이름으로 보이게 저장 시 같이 남김
  */
 import { db } from "../firebase.js";
 import {
   deleteField,
   doc,
   FieldPath,
+  getDoc,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -31,7 +33,7 @@ function configRef(tid) {
 }
 
 function emptyConfig() {
-  return { games: [...DEFAULT_GAMES], cards: {}, dealers: {} };
+  return { games: [...DEFAULT_GAMES], cards: {}, dealers: {}, names: {} };
 }
 
 function normalizeConfig(data = {}) {
@@ -52,7 +54,14 @@ function normalizeConfig(data = {}) {
       if (k && list.length) dealers[k] = [...new Set(list)];
     }
   }
-  return { games, cards, dealers };
+  const names = {};
+  if (data.names && typeof data.names === "object") {
+    for (const [k, v] of Object.entries(data.names)) {
+      const n = String(v || "").trim();
+      if (dealers[k] && n) names[k] = n;
+    }
+  }
+  return { games, cards, dealers, names };
 }
 
 export function getDealerGamesConfig() {
@@ -106,6 +115,7 @@ async function saveDealerGamesConfig(config) {
     const args = [
       new FieldPath("games"), c.games,
       new FieldPath("dealers"), c.dealers,
+      new FieldPath("names"), c.names,
       new FieldPath("updatedAt"), now,
       new FieldPath("updatedAtServer"), serverTimestamp()
     ];
@@ -113,7 +123,7 @@ async function saveDealerGamesConfig(config) {
     await updateDoc(ref, ...args);
   } catch (err) {
     if (String(err?.code || "") !== "not-found") throw err;
-    await setDoc(ref, { games: c.games, dealers: c.dealers, cards: {}, updatedAt: now, updatedAtServer: serverTimestamp() });
+    await setDoc(ref, { games: c.games, dealers: c.dealers, names: c.names, cards: {}, updatedAt: now, updatedAtServer: serverTimestamp() });
   }
 }
 
@@ -199,9 +209,52 @@ function knownDealers() {
   }
   for (const w of getCurrentTournamentWaiting() || []) add({ uid: w.uid, name: w.name }, "대기");
   for (const key of Object.keys(draft?.dealers || {})) {
-    if (!map.has(key)) map.set(key, { key, name: key.replace(/^[un]:/, ""), where: "" });
+    if (map.has(key)) continue;
+    const name = lookupDealerName(key);
+    if (!name && key.startsWith("u:")) requestUserName(key.slice(2));
+    map.set(key, { key, name: name || "이름 확인 중…", where: "" });
   }
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "ko"));
+}
+
+/** 지금 앉아 있거나 대기 중이 아닌 딜러 이름 — 출석 기록 → 저장해 둔 이름 → 사용자 문서 */
+const fetchedUserNames = new Map();
+function lookupDealerName(key) {
+  if (key.startsWith("n:")) return key.slice(2);
+  const uid = key.slice(2);
+  const att = GL.attendanceByUid?.get?.(uid);
+  return (
+    String(att?.nickname || att?.name || "").trim() ||
+    String(draft?.names?.[key] || "").trim() ||
+    String(fetchedUserNames.get(uid) || "").trim()
+  );
+}
+
+function requestUserName(uid) {
+  if (!uid || fetchedUserNames.has(uid)) return;
+  fetchedUserNames.set(uid, "");
+  getDoc(doc(db, "users", uid))
+    .then((snap) => {
+      const d = snap.exists() ? snap.data() || {} : null;
+      const n = String(d?.nickname || d?.name || d?.displayName || "").trim();
+      fetchedUserNames.set(uid, n || (d ? "(이름 없는 계정)" : "(삭제된 계정)"));
+      if (modalEl) renderModal();
+    })
+    .catch(() => {
+      fetchedUserNames.set(uid, "(이름 확인 불가)");
+      if (modalEl) renderModal();
+    });
+}
+
+/** 저장할 때 태그가 있는 딜러 이름을 같이 남긴다 */
+function namesForSave(dealers) {
+  const live = new Map(knownDealers().map((d) => [d.key, d.name]));
+  const names = {};
+  for (const key of Object.keys(dealers || {})) {
+    const n = key.startsWith("n:") ? "" : String(live.get(key) || "").trim();
+    if (n && !n.startsWith("(") && n !== "이름 확인 중…") names[key] = n;
+  }
+  return names;
 }
 
 function modalBodyHtml() {
@@ -342,7 +395,7 @@ function onClick(e) {
   if (save) {
     save.disabled = true;
     save.textContent = "저장 중…";
-    saveDealerGamesConfig(draft)
+    saveDealerGamesConfig({ ...draft, names: namesForSave(draft.dealers) })
       .then(() => {
         modalDirty = false;
         showToast("게임 태그를 저장했어요.");
