@@ -1,7 +1,8 @@
 /** 전역 좌석 번호 바꾸기·카드(이벤트) 일괄 이동과 그 보조 함수 — fs-seat-crud.js 에서 분리 */
 import { buildSeatAssignedNotificationWrite, buildSeatAssignedTargetUrl } from "../shared/seat-notification-push.js";
 import { db } from "../firebase.js";
-import { doc, getDoc, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getGlobalSeatDocRef } from "./global-seat-doc-refs.js";
 import { GL } from "./state.js";
 import {
   buildGlobalSeatDocId,
@@ -41,7 +42,8 @@ export async function applyGlobalSeatRename(
   targetSeatIdIn = "",
   nextLabelIn = "",
   nextEventIdIn = "",
-  nextBoxIdIn = ""
+  nextBoxIdIn = "",
+  opts = {}
 ) {
   const targetSeatId = String(targetSeatIdIn || "").trim();
   const nextLabel = String(nextLabelIn || "").trim();
@@ -75,11 +77,45 @@ export async function applyGlobalSeatRename(
     return { ok: false };
   }
 
+  // 모달이 이미 받아 둔 카드 목록이 있으면 다시 읽지 않는다
+  const cachedCards = Array.isArray(opts?.eventCards) && opts.eventCards.length ? opts.eventCards : null;
+
+  // 빠른 길 — 라벨만 바뀐 경우: 화면에 먼저 반영하고, 문서 읽기 없이 쓰기 한 번만 한다.
+  // 예전엔 카드 목록·문서 찾기 읽기를 기다린 뒤 쓰기까지 기다려서 저장이 1~3초 걸렸다 (2026-12-25)
+  if (cachedCards) {
+    const rawEvent = String(seat.currentEventId || seat.mappedEventId || "").trim();
+    const resolvedNext = resolveEventIdForSave(nextEventId, cachedCards) || nextEventId;
+    const prevLabelFast = String(seat.label ?? seat.no ?? "").trim();
+    const movedFast = seatCardPairDiffers(rawEvent, String(seat.boxId || "").trim(), resolvedNext, nextBoxId, cachedCards);
+    const fastRef = !movedFast && nextLabel !== prevLabelFast ? getGlobalSeatDocRef(seat, GL.tournamentId) : null;
+    if (fastRef) {
+      const setLocalLabel = (label) => {
+        const i = GL.globalSeats.findIndex((x) => String(x.seatId || "").trim() === targetSeatId);
+        if (i >= 0) GL.globalSeats[i] = { ...GL.globalSeats[i], label };
+        refreshGlobalLayoutPcOpsPanel();
+        renderSeats(GL.globalSeats);
+      };
+      markGlobalLayoutLocalMutation();
+      setLocalLabel(nextLabel);
+      try {
+        await updateDoc(fastRef, { label: nextLabel, updatedAt: Date.now(), updatedAtServer: serverTimestamp() });
+        void syncLayoutProjection(resolvedNext, nextBoxId).catch((err) =>
+          console.error("syncLayoutProjection (rename) error:", err)
+        );
+        return { ok: true, shouldOfferLayout: null };
+      } catch (err) {
+        setLocalLabel(prevLabelFast);
+        // 문서 ID 가 예상과 다르면(not-found) 아래 원래 경로로 문서를 찾아 다시 저장한다
+        if (String(err?.code || "") !== "not-found") throw err;
+      }
+    }
+  }
+
   // 카드 목록 조회와 이 Seat의 실제 문서 찾기는 서로 결과가 필요 없는 독립적인 읽기다 —
   // 예전엔 순서대로 기다려서(각각 네트워크 왕복 1번씩) 저장 버튼을 누르자마자 그 두 배의
   // 지연이 그대로 느껴졌다. 동시에 보내 왕복 1번 분량으로 줄인다.
   const [eventCards, foundDoc] = await Promise.all([
-    fetchEventCardsForSeatEdit().catch((err) => {
+    cachedCards || fetchEventCardsForSeatEdit().catch((err) => {
       console.error("fetchEventCardsForSeatEdit error:", err);
       return [];
     }),
@@ -154,10 +190,15 @@ export async function applyGlobalSeatRename(
       return { ok: true, shouldOfferLayout: null };
     }
 
-    await ensureLayoutEventShellForGlobalOps(resolvedNextEventId, nextBoxId);
-    if (prevEventId !== resolvedNextEventId || prevBoxId !== nextBoxId) {
-      await ensureLayoutEventShellForGlobalOps(prevEventId, prevBoxId);
-    }
+    // 배치도 껍데기 문서 확인(최대 2개)과 새 Seat 문서 존재 확인은 서로 독립적 — 동시에 (2026-12-25)
+    const oldDocIdEarly = foundDoc.ref.id;
+    const [, , newSnapEarly] = await Promise.all([
+      ensureLayoutEventShellForGlobalOps(resolvedNextEventId, nextBoxId),
+      prevEventId !== resolvedNextEventId || prevBoxId !== nextBoxId
+        ? ensureLayoutEventShellForGlobalOps(prevEventId, prevBoxId)
+        : null,
+      oldDocIdEarly !== newDocId ? getDoc(newRef) : null
+    ]);
 
     const syncPrevParsed =
       parseGlobalSeatDocId(foundDoc.ref.id, targetSeatId) || {
@@ -166,6 +207,7 @@ export async function applyGlobalSeatRename(
       };
 
     const oldDocId = foundDoc.ref.id;
+    let orphanCleanup = null;
     if (oldDocId === newDocId) {
       await setDoc(
         oldRef,
@@ -177,7 +219,7 @@ export async function applyGlobalSeatRename(
         { merge: true }
       );
     } else {
-      const newSnap = await getDoc(newRef);
+      const newSnap = newSnapEarly || (await getDoc(newRef));
       if (newSnap.exists()) {
         alert(
           `대상 카드(${nextEventId}) / Box(${nextBoxId})에 이미 같은 Seat ID(${targetSeatId})가 있습니다.\n` +
@@ -207,8 +249,51 @@ export async function applyGlobalSeatRename(
         },
         { merge: true }
       );
-      await deleteOrphanGlobalSeatDocsForSeatId(targetSeatId, newDocId);
+      orphanCleanup = deleteOrphanGlobalSeatDocsForSeatId(targetSeatId, newDocId);
     }
+
+    // 이 화면의 Seat 를 새 카드·Box 로 옮겨 그린다 — Seat 문서 저장 직후 한 번(화면 먼저 반영),
+    // 나머지 정리(중복 좌석·출석·알림)가 끝난 뒤 한 번 더(그 사이 스냅샷이 덮어쓴 경우 대비)
+    const applyLocalMovedSeat = () => {
+      const idx = GL.globalSeats.findIndex((s) => String(s.seatId || "").trim() === targetSeatId);
+      const updatedSeat = {
+        ...(idx >= 0 ? GL.globalSeats[idx] : seat),
+        seatId: targetSeatId,
+        label: nextLabel,
+        currentEventId: resolvedNextEventId,
+        mappedEventId: resolvedNextEventId,
+        boxId: nextBoxId,
+        sourceLayoutDocId: getProjectionDocId(resolvedNextEventId, nextBoxId),
+        __firestoreDocId: oldDocId !== newDocId ? newDocId : foundDoc.ref.id
+      };
+      if (idx >= 0) {
+        GL.globalSeats[idx] = updatedSeat;
+      } else {
+        // 비동기 처리 도중 실시간 스냅샷이 로컬 배열을 갈아치워 targetSeatId 항목이 없어졌을 수 있다.
+        // 이 경우에도 방금 수정한 Seat를 목록에서 잃지 않도록 다시 추가한다.
+        GL.globalSeats.push(updatedSeat);
+      }
+      GL.globalSeats = GL.globalSeats.filter((s, i, arr) => {
+        const sid = String(s.seatId || "").trim();
+        if (sid !== targetSeatId) return true;
+        const eid = String(s.currentEventId || s.mappedEventId || "").trim();
+        const bx = String(s.boxId || "").trim();
+        const isCanonical =
+          eid === resolvedNextEventId && bx === nextBoxId;
+        if (!isCanonical) return false;
+        const firstCanon = arr.findIndex((x) => {
+          if (String(x.seatId || "").trim() !== sid) return false;
+          const xe = String(x.currentEventId || x.mappedEventId || "").trim();
+          const xb = String(x.boxId || "").trim();
+          return xe === resolvedNextEventId && xb === nextBoxId;
+        });
+        return i === firstCanon;
+      });
+      refreshGlobalLayoutPcOpsPanel();
+      renderSeats(GL.globalSeats);
+    };
+    applyLocalMovedSeat();
+    if (orphanCleanup) await orphanCleanup;
 
     const personName = String(seat.person || "").trim();
     const projectionKeys = new Set();
@@ -268,49 +353,13 @@ export async function applyGlobalSeatRename(
       ]);
     }
 
-    const idx = GL.globalSeats.findIndex((s) => String(s.seatId || "").trim() === targetSeatId);
-    const updatedSeat = {
-      ...(idx >= 0 ? GL.globalSeats[idx] : seat),
-      seatId: targetSeatId,
-      label: nextLabel,
-      currentEventId: resolvedNextEventId,
-      mappedEventId: resolvedNextEventId,
-      boxId: nextBoxId,
-      sourceLayoutDocId: getProjectionDocId(resolvedNextEventId, nextBoxId),
-      __firestoreDocId: oldDocId !== newDocId ? newDocId : foundDoc.ref.id
-    };
-    if (idx >= 0) {
-      GL.globalSeats[idx] = updatedSeat;
-    } else {
-      // 비동기 처리 도중 실시간 스냅샷이 로컬 배열을 갈아치워 targetSeatId 항목이 없어졌을 수 있다.
-      // 이 경우에도 방금 수정한 Seat를 목록에서 잃지 않도록 다시 추가한다.
-      GL.globalSeats.push(updatedSeat);
-    }
-    GL.globalSeats = GL.globalSeats.filter((s, i, arr) => {
-      const sid = String(s.seatId || "").trim();
-      if (sid !== targetSeatId) return true;
-      const eid = String(s.currentEventId || s.mappedEventId || "").trim();
-      const bx = String(s.boxId || "").trim();
-      const isCanonical =
-        eid === resolvedNextEventId && bx === nextBoxId;
-      if (!isCanonical) return false;
-      const firstCanon = arr.findIndex((x) => {
-        if (String(x.seatId || "").trim() !== sid) return false;
-        const xe = String(x.currentEventId || x.mappedEventId || "").trim();
-        const xb = String(x.boxId || "").trim();
-        return xe === resolvedNextEventId && xb === nextBoxId;
-      });
-      return i === firstCanon;
-    });
-
+    applyLocalMovedSeat();
     if (oldDocId !== newDocId) {
       projectionKeys.add(`${syncPrevParsed.eventId}__${syncPrevParsed.boxId}`);
       projectionKeys.add(`${resolvedNextEventId}__${nextBoxId}`);
     } else {
       projectionKeys.add(`${resolvedNextEventId}__${nextBoxId}`);
     }
-    refreshGlobalLayoutPcOpsPanel();
-    renderSeats(GL.globalSeats);
 
     // layout_events 프로젝션(다른 화면용 캐시)은 실제 저장·이 화면 반영과 무관하게
     // 뒤에서 흘려보낸다 — 카드/Box를 옮길 때 이게 순서대로(최대 2번) 끝날 때까지

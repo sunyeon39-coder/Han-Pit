@@ -133,6 +133,31 @@ for (let run = 0; run < RUNS; run++) {
   await until(async () => (await list("global_waiting")).find((w) => w.name === "딜러08")?.blockChecked === true);
   record("BLOCK 켜기 → 저장 완료", Date.now() - t0);
 
+  // Seat 수정 — 라벨만 (10 → 10A), 카드 바꾸기 (13 SIDE → MAIN)
+  await click('[data-rename-seat="seat_t10"]');
+  await until(() => ev(`document.getElementById("globalSeatEditLabel")?.value === "10"`));
+  await sleep(600);
+  await ev(`(()=>{const el=document.getElementById("globalSeatEditLabel");el.value="10A";el.dispatchEvent(new Event("input",{bubbles:true}))})()`);
+  t0 = Date.now();
+  await click("#globalSeatEditSave");
+  const uiRename = await until(() => ev(`!document.querySelector("#globalSeatEditModal.global-seat-edit-modal--open") && /10A/.test(document.querySelector('.pc-canvas .seat-box[data-seat-id="seat_t10"]')?.textContent||"")`));
+  await until(async () => (await seatBy("seat_t10"))?.label === "10A");
+  record("Seat 라벨 수정 → 창 닫히고 화면 반영", uiRename);
+  record("Seat 라벨 수정 → 저장 완료", Date.now() - t0);
+  await sleep(1200);
+
+  await click('[data-rename-seat="seat_t13"]');
+  await until(() => ev(`!!document.querySelector('#globalSeatEditEventList li[data-event-id="ev-main"]')`));
+  await sleep(300);
+  await click('#globalSeatEditEventList li[data-event-id="ev-main"]');
+  t0 = Date.now();
+  await click("#globalSeatEditSave");
+  const uiMove = await until(() => ev(`!document.querySelector("#globalSeatEditModal.global-seat-edit-modal--open")`));
+  await until(async () => { const all = (await list("global_seats")).filter((x) => x.seatId === "seat_t13"); return all.length === 1 && all[0].currentEventId === "ev-main"; });
+  record("Seat 카드 바꾸기 → 창 닫힘", uiMove);
+  record("Seat 카드 바꾸기 → 저장 완료", Date.now() - t0);
+  await sleep(1200);
+
   // index / 허브 / 인건비 열기 (관리자)
   record("index 열기(관리자) → 이벤트 카드 보임", await open(`/index.html?tournamentId=${TID}`, `!!document.querySelector("[data-event-id], .event-card")`));
   record("인건비 열기 → 표 보임", await open(`/payroll.html?tournamentId=${TID}`, `!!document.querySelector("table tbody tr, .payroll-empty")`));

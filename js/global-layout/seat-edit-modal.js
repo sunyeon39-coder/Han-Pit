@@ -278,13 +278,25 @@ async function onSaveClick() {
     return;
   }
 
-  if (els.saveBtn) els.saveBtn.disabled = true;
+  const seatNow = getSeatById(currentSeatId);
+  if (
+    seatNow &&
+    nextLabel === String(seatNow.label ?? seatNow.no ?? "").trim() &&
+    nextEventId === resolveEventIdForSave(seatNow.currentEventId || seatNow.mappedEventId, seatEditModalEventsCache) &&
+    nextBoxId === String(seatNow.boxId || "").trim()
+  ) {
+    closeSeatEditModal();
+    return;
+  }
+
+  // 저장을 누르면 창은 바로 닫는다 — 라벨은 화면에 즉시 반영되고, 서버 저장은 뒤에서 끝난다.
+  // 실패하면 알림으로 알려 준다 (2026-12-25, 예전엔 서버 왕복이 끝날 때까지 창이 떠 있었다)
+  const savedSeatId = currentSeatId;
+  const cards = seatEditModalEventsCache;
+  closeSeatEditModal();
   try {
-    const savedSeatId = currentSeatId;
-    const result = await applyGlobalSeatRename(savedSeatId, nextLabel, nextEventId, nextBoxId);
-    if (result?.ok) {
-      closeSeatEditModal();
-    } else if (!result) {
+    const result = await applyGlobalSeatRename(savedSeatId, nextLabel, nextEventId, nextBoxId, { eventCards: cards });
+    if (!result) {
       // 실패 이유는 applyGlobalSeatRename 이 이미 알림으로 알려 준다(변경 없음·문서 없음 등) —
       // 예전엔 여기서 한 번 더 "저장되지 않았습니다"를 띄워 알림이 두 번 떴다 (2026-12-16)
       alert("저장되지 않았습니다. 카드·Box·라벨을 확인한 뒤 다시 시도해 주세요.");
@@ -292,8 +304,6 @@ async function onSaveClick() {
   } catch (err) {
     console.error("applyGlobalSeatRename error:", err);
     alert("Seat 정보 변경에 실패했습니다.");
-  } finally {
-    if (els.saveBtn) els.saveBtn.disabled = false;
   }
 }
 
