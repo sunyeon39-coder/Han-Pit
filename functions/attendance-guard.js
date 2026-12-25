@@ -40,6 +40,10 @@ function toMs(v) {
 
 const isActive = (s) => ACTIVE.has(String(s || "").trim());
 
+/** 운영일 번호 — 서울(UTC+9, 서머타임 없음) 06:00 기준 (js/shared/attendance-operational-day.js 와 같은 기준) */
+const DAY_MS = 24 * 60 * 60 * 1000;
+const operationalDayNo = (ms) => Math.floor((Number(ms) + 3 * 60 * 60 * 1000) / DAY_MS);
+
 /* ---------------- 순수 검증 함수 (테스트 대상) ---------------- */
 
 /**
@@ -49,10 +53,14 @@ const isActive = (s) => ACTIVE.has(String(s || "").trim());
 function validateAttendanceWrite(before = {}, after = {}, serverMs, anchors = new Set()) {
   const out = {};
   const T = Number(serverMs);
-  const enteringActive = isActive(after.status) && !isActive(before.status);
-
   const a = toMs(after.checkedInAt);
   const b = toMs(before.checkedInAt);
+  // 어제(이전 운영일) 출근이 퇴근 없이 남은 채 오늘 출근하기 — 상태는 active → active 지만 새 출근이다
+  const newDayCheckIn =
+    isActive(before.status) && isActive(after.status) &&
+    a > 0 && b > 0 && a !== b && a >= T - TOLERANCE_MS && operationalDayNo(a) !== operationalDayNo(b);
+  const enteringActive = (isActive(after.status) && !isActive(before.status)) || newDayCheckIn;
+
   if (a > 0 && a !== b && a < T - TOLERANCE_MS && !anchors.has(a)) {
     // 이미 근무 중이던 사람이 출근 시각만 당긴 경우 → 원래 값으로, 새 출근이면 → 지금
     out.checkedInAt = !enteringActive && b > 0 && isActive(before.status) ? b : T;

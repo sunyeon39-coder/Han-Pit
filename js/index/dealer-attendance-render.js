@@ -12,7 +12,7 @@ import {
   formatDuration,
   formatDatetimeKorean
 } from "./dealer-attendance-format.js";
-import { isActiveAttendanceStatus } from "../shared/attendance-operational-day.js";
+import { isActiveAttendanceStatus, isStaleOperationalDayAttendance } from "../shared/attendance-operational-day.js";
 import { getDerivedAttendance, getWorkingMs } from "./dealer-attendance-derived.js";
 import { syncIndexOpsToolbar } from "./index-ops-chrome.js";
 import { readWorkerStatusCache, saveWorkerStatusCache } from "./worker-status-cache.js";
@@ -309,11 +309,13 @@ function renderDealerSelfSeatHtml(seat) {
     </div>`;
 }
 
-function renderDealerSelfCardHtml({ statusKey = "off", checkedInAt = null, checkedOutAt = null, pending = false, seat = null } = {}) {
+function renderDealerSelfCardHtml({ statusKey = "off", checkedInAt = null, checkedOutAt = null, pending = false, seat = null, staleDay = false } = {}) {
   const key = String(statusKey || "off");
   const label = key === "pre_shift" ? "근무 전" : key === "unknown" ? "확인 중…" : getAttendanceStatusLabel(key);
   const base = key === "pre_shift" ? "waiting" : key;
-  const canCheckIn = !pending && (base === "off" || base === "checked_out");
+  // staleDay — 어제(이전 운영일) 출근이 퇴근 없이 대기로 남아 있는 경우. 예전엔 "대기"라 출근하기가
+  // 잠겨, 오늘 출근을 눌러도 근무 전으로 들어가지 못했다 (2026-12-25)
+  const canCheckIn = !pending && (base === "off" || base === "checked_out" || staleDay);
   const canCheckOut = !pending && isActiveAttendanceStatus(base);
   return `
   <section class="dealer-self-card${pending ? " dealer-self-card--pending" : ""}">
@@ -477,7 +479,8 @@ export function renderDealerOps() {
     const synced = Boolean(IX.globalWaitingServerSynced && IX.dealerGlobalSeatsServerSynced);
     const selfKey = myPreShift ? "pre_shift" : myStatus;
     const seat = myStatus === "checked_out" || myStatus === "off" ? null : myIndexSeat(user?.uid);
-    let view = { statusKey: selfKey, checkedInAt: me?.checkedInAt, checkedOutAt: me?.checkedOutAt, pending: false, seat };
+    const staleDay = !seat && (myStatus === "waiting" || myStatus === "checked_in") && isStaleOperationalDayAttendance(me);
+    let view = { statusKey: selfKey, checkedInAt: me?.checkedInAt, checkedOutAt: me?.checkedOutAt, pending: false, seat, staleDay };
     if (user && tid && synced) {
       // 서버 기준으로 확인된 값만 저장 — 다음에 앱을 열 때 인증 확인 전 미리 보기용
       saveWorkerStatusCache(user.uid, tid, { status: selfKey, checkedInAt: view.checkedInAt, checkedOutAt: view.checkedOutAt, seat });

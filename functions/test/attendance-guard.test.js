@@ -34,6 +34,16 @@ test("바뀌지 않은 과거 출근 시각은 통과", () => {
   assert.deepEqual(validateAttendanceWrite(b, {...b, status: "waiting"}, T), {});
 });
 
+test("어제 출근이 퇴근 없이 남은 채 오늘 출근하기 — 누적 휴식 0 으로 초기화 허용", () => {
+  const before = {status: "waiting", checkedInAt: T - 30 * H, totalBreakMs: 40 * 60000};
+  assert.deepEqual(validateAttendanceWrite(before, {status: "waiting", checkedInAt: T - 1000, totalBreakMs: 0}, T), {});
+});
+
+test("같은 운영일 안에서 출근 시각만 지금으로 바꿔 휴식 0 으로 만들기는 되돌림", () => {
+  const before = {status: "waiting", checkedInAt: T - 2 * H, totalBreakMs: 40 * 60000};
+  assert.deepEqual(validateAttendanceWrite(before, {status: "waiting", checkedInAt: T - 1000, totalBreakMs: 0}, T), {totalBreakMs: 40 * 60000});
+});
+
 test("휴식 중 휴식 시작 시각을 늦추면 되돌림", () => {
   const before = {status: "break", breakStartedAt: T - H};
   assert.deepEqual(validateAttendanceWrite(before, {status: "break", breakStartedAt: T - 60000}, T), {breakStartedAt: T - H});

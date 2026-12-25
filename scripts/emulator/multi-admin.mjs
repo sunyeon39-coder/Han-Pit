@@ -265,6 +265,7 @@ const scenarios = {
     await sleep(8000);
     const rows = (await list("global_waiting")).filter((w) => w.uid === "test-dealer-08");
     if (rows.length !== 1) throw new Error(`다시 출근 뒤 대기 줄 ${rows.length}개`);
+    await expectPreShift("test-dealer-08");
   }, { dealer: "dealer08@hanpit.test" }],
   12: ["처음 출근(딜러13) · 관리자 화면 2개 열어 둠 → 근무 전에 1줄", async () => {
     await waitFor("출근 버튼", () => D.has(`[data-self-action="waiting"]:not([disabled])`), 20000);
@@ -273,12 +274,71 @@ const scenarios = {
     await sleep(8000);
     const rows = (await list("global_waiting")).filter((w) => w.uid === "test-dealer-13");
     if (rows.length !== 1) throw new Error(`출근 뒤 대기 줄 ${rows.length}개`);
+    await expectPreShift("test-dealer-13");
   }, { dealer: "dealer13@hanpit.test" }],
   13: ["앉아 있는 딜러(딜러01, Seat 1)가 휴대폰에서 퇴근 (관리자 화면 2개 열어 둠)", async () => {
     await waitFor("딜러 퇴근 버튼", () => D.has(`[data-self-action="checked_out"]:not([disabled])`), 20000);
     await D.click(`[data-self-action="checked_out"]`);
-  }, { dealer: "dealer01@hanpit.test" }]
+  }, { dealer: "dealer01@hanpit.test" }],
+  14: ["앉아 있던 딜러(딜러01) 퇴근 → 다시 출근 → 근무 전", async () => {
+    await waitFor("딜러 퇴근 버튼", () => D.has(`[data-self-action="checked_out"]:not([disabled])`), 20000);
+    await D.click(`[data-self-action="checked_out"]`);
+    await waitFor("Seat 에서 빠짐", async () => !(await list("global_seats")).some((s) => s.personUid === "test-dealer-01"), 20000);
+    await waitFor("출근 버튼", () => D.has(`[data-self-action="waiting"]:not([disabled])`), 20000);
+    await sleep(800);
+    await D.click(`[data-self-action="waiting"]`);
+    await expectPreShift("test-dealer-01");
+  }, { dealer: "dealer01@hanpit.test" }],
+  15: ["관리자 A 가 딜러08 퇴근 처리 → 딜러08 다시 출근 → 근무 전", async () => {
+    await patchDoc(`dealer_attendance/${TID}__test-dealer-08`, { status: "checked_out", checkedOutAt: Date.now() });
+    await deleteDoc(`tournaments/${TID}/global_waiting/w_test-dealer-08`);
+    await waitFor("출근 버튼", () => D.has(`[data-self-action="waiting"]:not([disabled])`), 20000);
+    await sleep(800);
+    await D.click(`[data-self-action="waiting"]`);
+    await expectPreShift("test-dealer-08");
+  }],
+  16: ["어제 퇴근 안 하고 남은 딜러08(어제 출근·대기 줄) → 오늘 index 열고 출근 → 근무 전", async () => {
+    const y = Date.now() - 30 * 60 * 60 * 1000;
+    await patchDoc(`dealer_attendance/${TID}__test-dealer-08`, { status: "waiting", checkedInAt: y, statusChangedAt: y, updatedAt: y });
+    await patchDoc(`tournaments/${TID}/global_waiting/w_test-dealer-08`, { joinedAt: y, addedAt: y, createdAt: y });
+    await D.send("Page.reload");
+    await sleep(12000);
+    if (process.env.MULTI_PROBE) {
+      console.log("      card:", await D.eval(`document.querySelector(".dealer-self-card")?.innerText?.replace(/\\s+/g," ")`));
+      console.log("      att:", JSON.stringify((await listPath("dealer_attendance")).find((a) => a.uid === "test-dealer-08")));
+      console.log("      wait:", JSON.stringify((await list("global_waiting")).filter((w) => w.uid === "test-dealer-08")));
+    }
+    await waitFor("출근 버튼", () => D.has(`[data-self-action="waiting"]:not([disabled])`), 30000);
+    await sleep(800);
+    await D.click(`[data-self-action="waiting"]`);
+    await expectPreShift("test-dealer-08");
+  }]
 };
+
+async function expectPreShift(uid) {
+  await waitFor("근무 전 줄 생김", async () => (await list("global_waiting")).some((w) => w.uid === uid && w.preShift === true), 20000);
+  await sleep(8000);
+  const rows = (await list("global_waiting")).filter((w) => w.uid === uid);
+  if (rows.length !== 1 || rows[0].preShift !== true) throw new Error(`출근 뒤 대기 줄 ${rows.length}개, preShift=${rows.map((r) => r.preShift).join(",")}`);
+  const pill = await D.eval(`document.querySelector(".dealer-self-card .dealer-status-pill")?.textContent?.trim()||""`);
+  if (pill !== "근무 전") throw new Error(`딜러 화면 상태: "${pill}"`);
+  const inA = await A.eval(`(async()=>{document.querySelector("#waitTabPreShiftBtn")?.click();await new Promise(r=>setTimeout(r,800));return [...document.querySelectorAll(".wait-panel-row")].some(el=>el.textContent.includes(${JSON.stringify("딜러" + uid.slice(-2))}))})()`);
+  if (!inA) throw new Error("관리자 화면 근무 전 탭에 없음");
+}
+function toFsValue(v) {
+  if (v === null) return { nullValue: null };
+  if (typeof v === "number") return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (typeof v === "boolean") return { booleanValue: v };
+  return { stringValue: String(v) };
+}
+async function patchDoc(path, fields) {
+  const mask = Object.keys(fields).map((k) => `updateMask.fieldPaths=${k}`).join("&");
+  const r = await fetch(`${FS}/${path}?${mask}`, { method: "PATCH", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, toFsValue(v)])) }) });
+  if (!r.ok) throw new Error(`patch ${path}: ${r.status}`);
+}
+async function deleteDoc(path) {
+  await fetch(`${FS}/${path}`, { method: "DELETE", headers: { Authorization: "Bearer owner" } });
+}
 
 const pick = process.argv.slice(2).map(Number).filter((n) => scenarios[n]);
 let pass = 0, total = 0;

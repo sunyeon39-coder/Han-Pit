@@ -15,6 +15,7 @@ import {
 } from "./dealer-attendance-optimistic.js";
 import {
   isActiveAttendanceStatus,
+  isStaleOperationalDayAttendance,
   resolveCheckedInAtForActiveStatus
 } from "../shared/attendance-operational-day.js";
 import { getAdminAttendanceList } from "./dealer-attendance-admin-list.js";
@@ -31,7 +32,10 @@ function buildMyAttendancePayload(user, nextStatus) {
   const current = getDerivedAttendance(user);
   const now = getNowMs();
   // 출근하기(off/checked_out → waiting): 이전 이력을 이어받지 않고 완전히 새로 시작한다.
-  const freshCheckIn = nextStatus === "waiting" && !isActiveAttendanceStatus(current?.status);
+  // 어제 출근이 퇴근 없이 남은 경우(이전 운영일 active)도 오늘 새 출근이다.
+  const freshCheckIn =
+    nextStatus === "waiting" &&
+    (!isActiveAttendanceStatus(current?.status) || isStaleOperationalDayAttendance(current));
   const enteringWaiting = nextStatus === "waiting" && String(current?.status || "").trim() !== "waiting";
 
   return {
