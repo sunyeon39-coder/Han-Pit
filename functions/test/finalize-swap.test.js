@@ -130,6 +130,23 @@ test("밀어내기 체인: 한 칸씩 밀리고 끝 사람만 대기로", async 
   assert.equal(db.get("layout_notifications/u_C").seatId, "S3");
 });
 
+test("밀어내기 체인: 밀리는 사람은 근무 시작 시각(seatedAt)을 그대로 가지고 간다", async () => {
+  reset();
+  const inc = incoming("B", 11);
+  const tA = Date.now() - 75 * 60 * 1000;
+  const tC = Date.now() - 40 * 60 * 1000;
+  seat("S1", "A", {...inc, ...chainPlan(inc, ["S2", "S3"]), seatedAt: tA});
+  seat("S2", "C", {seatedAt: tC});
+  seat("S3", "D");
+  await run();
+
+  assert.equal(db.get(`${SEATS}/S2`).person, "A");
+  assert.equal(db.get(`${SEATS}/S2`).seatedAt, tA, "A 는 S1 에서의 시작 시각 그대로");
+  assert.equal(db.get(`${SEATS}/S3`).seatedAt, tC, "C 는 S2 에서의 시작 시각 그대로");
+  assert.ok(Date.now() - db.get(`${SEATS}/S1`).seatedAt < 2 * 60 * 1000, "새로 들어온 B 는 지금부터");
+  assert.equal(db.get(`${SEATS}/S2`).seatHistory.at(-1).seatedAt, tC, "S2 이력의 C 는 원래 시각");
+});
+
 test("밀어내기 체인: 빈 좌석을 만나면 거기서 멈추고 아무도 대기로 안 간다", async () => {
   reset();
   const inc = incoming("B", 11);

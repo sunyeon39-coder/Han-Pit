@@ -295,6 +295,8 @@ await step("밀어내기 교대 — 대기자 → ▶ Seat 1 즉시확인 → 1�
   const W = "딜러09";
   const wid = await widOf(W);
   if (!wid) throw new Error("대기 줄 없음");
+  const t1 = Number((await seatBy("seat_t01"))?.seatedAt) || 0;
+  const t2 = Number((await seatBy("seat_t02"))?.seatedAt) || 0;
   await click(`[data-wid="${wid}"]`);
   await sleep(300);
   await click(`[data-assign-seat="seat_t01"]`);
@@ -304,6 +306,10 @@ await step("밀어내기 교대 — 대기자 → ▶ Seat 1 즉시확인 → 1�
   await waitFor("DB 반영", async () => (await state()) === `${W},딜러01,딜러02` && (await waitingNames()).includes("딜러03") && !(await waitingNames()).includes(W), 30000).catch(async (e) => {
     throw new Error(`${e.message} · 지금 Seat1~3=${await state()} · 대기=${(await waitingNames()).join(",")}`);
   });
+  // 밀린 사람은 근무 시작 시각을 그대로 가지고 간다(초록 0분으로 돌아가지 않게)
+  const s2 = Number((await seatBy("seat_t02"))?.seatedAt) || 0;
+  const s3 = Number((await seatBy("seat_t03"))?.seatedAt) || 0;
+  if (!t1 || s2 !== t1 || s3 !== t2) throw new Error(`밀린 사람 착석 시각이 바뀜 · Seat2 ${s2} (원래 ${t1}) · Seat3 ${s3} (원래 ${t2})`);
   await putDoc(ROT, { enabled: false, chains: {}, blockedSeats: {}, updatedAt: Date.now() });
 });
 // 대기 자동 정리·복구 (통합 배치도를 연 관리자 화면이 출석 기록을 보고 고친다)

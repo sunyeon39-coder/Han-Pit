@@ -184,7 +184,9 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
     let chainRest = null;
     if (useChain) {
       const chainSnaps = await Promise.all(chainSeatDefs.map((x) => tx.get(db.doc(x.path))));
-      let carry = {name: prevName, uid: prevUid, email: prevEmail};
+      // 밀리는 사람은 근무 시작 시각(seatedAt)을 그대로 가지고 간다 — 새로 찍으면 노랑·주황이던 시간이
+      // 초록 0분으로 돌아가 얼마나 일했는지 안 보였다 (2026-12-26)
+      let carry = {name: prevName, uid: prevUid, email: prevEmail, seatedAt: toMillis(fresh.seatedAt) || now};
       for (let ci = 0; ci < chainSnaps.length; ci += 1) {
         const snap = chainSnaps[ci];
         if (!carry) break;
@@ -213,7 +215,7 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
             person: carry.name,
             personUid: carry.uid,
             personEmail: carry.email,
-            seatedAt: now,
+            seatedAt: carry.seatedAt || now,
             status: "occupied",
             // 이동은 5분 공개 알림으로 이미 알렸다 — 확정 후 다시 강조/알림하지 않게 정착 상태로
             instantConfirm: true,
@@ -231,7 +233,8 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
         carry = occEmpty ? null : {
           name: occName,
           uid: String(d.personUid || "").trim(),
-          email: String(d.personEmail || "").trim()
+          email: String(d.personEmail || "").trim(),
+          seatedAt: toMillis(d.seatedAt) || now
         };
       }
       chainRest = carry;

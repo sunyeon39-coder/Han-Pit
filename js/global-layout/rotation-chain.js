@@ -28,7 +28,7 @@ import { globalWaitingDocRef } from "../shared/tournament-waiting-queue.js";
 import { findGlobalWaitingEntryRefs, diffGlobalWaitingRows } from "./waiting-entry-refs.js";
 import { rebuildWaitingAfterSeatToWait, resolveCanonicalWaitingDocId } from "./fs-waiting-merge.js";
 import { seatAlertKind } from "../shared/seat-alert.js";
-import { getAttendanceRef, getGlobalSeatDocRef, isEmptyPerson } from "./utils.js";
+import { getAttendanceRef, getGlobalSeatDocRef, isEmptyPerson, toMillis } from "./utils.js";
 import {
   SEAT_SWAP_SETTLE_MS,
   buildSeatAssignedNotificationWrite,
@@ -237,7 +237,9 @@ export async function finalizeChainImmediately(seatId, plan) {
     const succSnaps = await Promise.all(succ.map((x) => tx.get(x.ref)));
 
     // 서버 finalize 와 같은 규칙으로 이동 계산
-    let carry = { name: prevName, uid: String(hd.personUid || "").trim(), email: String(hd.personEmail || "").trim() };
+    // 밀리는 사람은 근무 시작 시각(seatedAt)을 그대로 가지고 간다 — 새로 찍으면 노랑·주황이던 시간이
+    // 초록 0분으로 돌아가 얼마나 일했는지 안 보였다 (2026-12-26)
+    let carry = { name: prevName, uid: String(hd.personUid || "").trim(), email: String(hd.personEmail || "").trim(), seatedAt: toMillis(hd.seatedAt) || now };
     const seatWrites = [];
     const moved = [];
     for (let i = 0; i < succSnaps.length && carry; i += 1) {
@@ -266,7 +268,7 @@ export async function finalizeChainImmediately(seatId, plan) {
           person: carry.name,
           personUid: carry.uid,
           personEmail: carry.email,
-          seatedAt: now,
+          seatedAt: carry.seatedAt || now,
           status: "occupied",
           instantConfirm: true,
           seatHistory: hist.length <= 40 ? hist : hist.slice(hist.length - 40),
@@ -277,7 +279,7 @@ export async function finalizeChainImmediately(seatId, plan) {
       moved.push({ ...carry, seat: { ...d, seatId: succ[i].sid } });
       carry = occEmpty
         ? null
-        : { name: occ, uid: String(d.personUid || "").trim(), email: String(d.personEmail || "").trim() };
+        : { name: occ, uid: String(d.personUid || "").trim(), email: String(d.personEmail || "").trim(), seatedAt: toMillis(d.seatedAt) || now };
     }
     const rest = carry;
 
@@ -407,7 +409,13 @@ export function applyOptimisticChainImmediate(seatId, plan, waiting, now = Date.
     personUid: String(waiting?.uid || "").trim(),
     personEmail: String(waiting?.email || "").trim()
   });
+  // 밀리는 사람은 직전 Seat 의 착석 시각을 그대로 (확정 쓰기와 같게)
+  const seatedAtOf = (sid) =>
+    toMillis((GL.globalSeats || []).find((s) => String(s?.seatId || "").trim() === String(sid))?.seatedAt) || now;
+  let prevSeatedAt = seatedAtOf(seatId);
   for (const m of plan.moves) {
-    update(m.seat.seatId, { ...settled, person: m.name, personUid: m.uid, personEmail: m.email });
+    const own = seatedAtOf(m.seat.seatId);
+    update(m.seat.seatId, { ...settled, seatedAt: prevSeatedAt, person: m.name, personUid: m.uid, personEmail: m.email });
+    prevSeatedAt = own;
   }
 }
