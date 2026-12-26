@@ -99,7 +99,10 @@ function mySeatChipHtml(seats) {
     return `<span class="gl-tv__me gl-tv__me--seat ${cls}">${tag}${ev ? ` <i>${escapeHtml(ev)}</i>` : ""} <b>${escapeHtml(seatLabel(s))}</b></span>`;
   };
   const cur = seats.find((s) => isMeUid(s?.personUid) && !isEmptyPerson(String(s?.person || "").trim()));
-  const inc = seats.find((s) => isMeUid(s?.incomingPersonUid) && !isEmptyPerson(String(s?.incomingPerson || "").trim()));
+  // 지금 앉아 있는 Seat 에 본인이 교대 예정으로도 남아 있으면 "다음 자리"로 보이지 않게
+  const inc = seats.find(
+    (s) => s !== cur && isMeUid(s?.incomingPersonUid) && !isEmptyPerson(String(s?.incomingPerson || "").trim()) && !isMeUid(s?.personUid)
+  );
   return (cur ? chip("내 자리", cur) : "") + (inc ? chip("다음 자리", inc, "is-soon") : "");
 }
 

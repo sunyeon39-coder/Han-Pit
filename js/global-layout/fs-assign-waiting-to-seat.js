@@ -61,6 +61,19 @@ import {
 import { logGlobalLayoutAttendance } from "./attendance-log.js";
 import { personIdentityMatches } from "../shared/tournament-waiting-queue.js";
 import { runGlobalWaitingWriteDirect, runSerializedGlobalWaitingWrite } from "./global-waiting-write-lock.js";
+
+/** 빈 Seat 에 걸린 교대 예정(incomingPerson)이 지금 앉히는 사람과 같은가 */
+function isSameAssigneeAsIncoming(seatData = {}, uid = "", email = "", name = "") {
+  const incName = String(seatData.incomingPerson || "").trim();
+  if (!incName || incName === "비어있음") return false;
+  const incUid = String(seatData.incomingPersonUid || "").trim();
+  const u = String(uid || "").trim();
+  if (incUid && u) return incUid === u;
+  const incEmail = String(seatData.incomingPersonEmail || "").trim().toLowerCase();
+  const e = String(email || "").trim().toLowerCase();
+  if (incEmail && e) return incEmail === e;
+  return incName === String(name || "").trim();
+}
 export { cancelIncomingSeatSwap } from "./fs-seat-swap-cancel.js";
 
 function uniqueDocRefs(refs = []) {
@@ -937,6 +950,11 @@ export async function assignSelectedWaitingToSeat(seatId = "", waitingOverride =
           status: "occupied",
           instantConfirm: immediate,
           ...(immediate ? { instantConfirmAt: now } : {}),
+          // 빈 Seat 에 이 사람의 교대 예정이 걸려 있었으면 같이 지운다 — 안 지우면 앉은 사람과
+          // 교대 예정이 같은 사람이라 TV 에 "본인 → 본인" 교대로 보였다 (2026-12-26)
+          ...(isSameAssigneeAsIncoming(seatData, waitingUid, waiting.email, waitingName)
+            ? { incomingPerson: "", incomingPersonUid: "", incomingPersonEmail: "", incomingAt: null }
+            : {}),
           updatedAt: now,
           updatedAtServer: serverTimestamp(),
           ...(nextSeatHistory ? { seatHistory: nextSeatHistory } : {})

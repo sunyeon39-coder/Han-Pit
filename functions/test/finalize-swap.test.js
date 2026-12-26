@@ -62,6 +62,19 @@ test("일반 교대: 10분 지나면 들어오는 사람이 앉고 기존 사람
   assert.equal(db.get("layout_notifications/u_A").type, "seat_cleared");
 });
 
+test("교대 예정인 사람이 이미 그 Seat 에 앉아 있으면 예약만 지우고 대기로 보내지 않는다", async () => {
+  reset();
+  const before = Date.now() - 60 * 60 * 1000;
+  seat("S1", "A", {...incoming("A", 11), seatedAt: before});
+  await run();
+  const s1 = db.get(`${SEATS}/S1`);
+  assert.equal(s1.person, "A");
+  assert.equal(s1.seatedAt, before, "착석 시각 그대로");
+  assert.equal(s1.incomingPerson, undefined);
+  assert.equal(s1.incomingAt, undefined);
+  assert.equal(db.get(`tournaments/${TID}/global_waiting/w_u_A`), undefined, "대기로 안 감");
+});
+
 test("아직 10분 안 됐으면 아무것도 안 바뀐다", async () => {
   reset();
   seat("S1", "A", incoming("B", 9));

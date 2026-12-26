@@ -56,6 +56,15 @@ export function clockText(now) {
   }).format(new Date(now));
 }
 
+/** 같은 사람인가 — uid 가 둘 다 있으면 uid 로, 아니면 이름으로 */
+function samePerson(aUid, aName, bUid, bName) {
+  const au = String(aUid || "").trim();
+  const bu = String(bUid || "").trim();
+  if (au && bu) return au === bu;
+  const an = String(aName || "").trim();
+  return !!an && an === String(bName || "").trim();
+}
+
 /** 공개된(REVEAL 지난) 교대/새 배치 — 교대 완료까지 남은 시간 순 */
 export function computeUpcoming(seats, now) {
   const out = [];
@@ -113,6 +122,8 @@ export function computeUpcoming(seats, now) {
       const hist = Array.isArray(s.seatHistory) ? s.seatHistory : [];
       const last = hist[hist.length - 1];
       const prev = last && Math.abs(toMillis(last.leftAt) - at) < 5000 ? String(last.person || "").trim() : "";
+      // 방금 비웠다가 같은 사람을 다시 앉힌 경우 — 바뀐 게 없으니 "A → A" 로 보여주지 않는다 (2026-12-26)
+      if (prev && samePerson(last.personUid, prev, s.personUid, person)) continue;
       out.push({
         seat: seatLabel(s),
         event: seatEventTitle(s),
@@ -132,6 +143,8 @@ export function computeUpcoming(seats, now) {
       const at = toMillis(s.incomingAt);
       const elapsed = now - at;
       if (!at || elapsed < revealMs || elapsed >= SEAT_SWAP_SETTLE_MS) continue;
+      // 이미 그 Seat 에 앉아 있는 사람이 교대 예정으로도 남은 경우 — 본인이 본인과 교대로 보이지 않게
+      if (samePerson(s.incomingPersonUid, incoming, s.personUid, s.person)) continue;
       out.push({
         seat: seatLabel(s),
         event: seatEventTitle(s),

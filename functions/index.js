@@ -134,6 +134,22 @@ async function finalizeOneIncomingSwap(seatDocSnap) {
 
     const incomingUid = String(fresh.incomingPersonUid || "").trim();
     const incomingEmail = String(fresh.incomingPersonEmail || "").trim();
+    // 교대 예정인 사람이 이미 그 Seat 에 앉아 있는 사람 — 바꿀 게 없다. 예약만 지운다.
+    // (그대로 확정하면 같은 사람이 대기로도 들어가 Seat·대기 중복이 됐다, TV 엔 "본인 → 본인" 교대)
+    if (
+      prevName && prevName !== "비어있음" &&
+      (incomingUid && prevUid ? incomingUid === prevUid : incomingName === prevName)
+    ) {
+      tx.set(seatRef, {
+        incomingPerson: FieldValue.delete(),
+        incomingPersonUid: FieldValue.delete(),
+        incomingPersonEmail: FieldValue.delete(),
+        incomingAt: FieldValue.delete(),
+        rotationChain: FieldValue.delete(),
+        updatedAt: Date.now()
+      }, {merge: true});
+      return;
+    }
     // 실제 교대 시각 = 배치확인(incomingAt) + 10분. 1분 주기 크론이 늦게 돌아도(최대 ~1분+콜드스타트)
     // 새 딜러 착석·이전 딜러 대기 시작 시각이 밀리지 않게 이 값을 쓴다 — 클라이언트 화면도
     // 같은 시각으로 미리 계산해 보여주므로 확정 순간 시간이 튀지 않는다.
