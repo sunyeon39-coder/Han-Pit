@@ -65,6 +65,20 @@ function samePerson(aUid, aName, bUid, bName) {
   return !!an && an === String(bName || "").trim();
 }
 
+/**
+ * 이 Seat 에서 방금 나간 사람 — 마지막 이력이 [기준 시각 - 10분, 기준 시각 + 5초] 안에 나갔으면 그 기록.
+ * 비우기(대기로)·퇴근 뒤 몇 초 지나 새 사람을 앉히면 Seat 는 잠깐 비었을 뿐인데 TV 에 STANDBY 로 보였다 (2026-12-26)
+ */
+function recentLeaver(s, atMs) {
+  const hist = Array.isArray(s?.seatHistory) ? s.seatHistory : [];
+  const last = hist[hist.length - 1];
+  const name = String(last?.person || "").trim();
+  if (!last || isEmptyPerson(name)) return null;
+  const left = toMillis(last.leftAt);
+  if (!left || left < atMs - SEAT_SWAP_SETTLE_MS || left > atMs + 5000) return null;
+  return { name, uid: String(last.personUid || "").trim() };
+}
+
 /** 공개된(REVEAL 지난) 교대/새 배치 — 교대 완료까지 남은 시간 순 */
 export function computeUpcoming(seats, now) {
   const out = [];
@@ -119,11 +133,10 @@ export function computeUpcoming(seats, now) {
       const at = freshInstantConfirmAt(s, now);
       if (!at) continue;
       const person = String(s.person || "").trim();
-      const hist = Array.isArray(s.seatHistory) ? s.seatHistory : [];
-      const last = hist[hist.length - 1];
-      const prev = last && Math.abs(toMillis(last.leftAt) - at) < 5000 ? String(last.person || "").trim() : "";
+      const left = recentLeaver(s, at);
+      const prev = left ? left.name : "";
       // 방금 비웠다가 같은 사람을 다시 앉힌 경우 — 바뀐 게 없으니 "A → A" 로 보여주지 않는다 (2026-12-26)
-      if (prev && samePerson(last.personUid, prev, s.personUid, person)) continue;
+      if (left && samePerson(left.uid, left.name, s.personUid, person)) continue;
       out.push({
         seat: seatLabel(s),
         event: seatEventTitle(s),
@@ -161,7 +174,10 @@ export function computeUpcoming(seats, now) {
     const seatedAt = getGlobalSeatSeatedAtMs(s);
     const elapsed = now - seatedAt;
     if (!seatedAt || elapsed < revealMs || elapsed >= SEAT_SWAP_SETTLE_MS) continue;
-    out.push({ seat: seatLabel(s), event: seatEventTitle(s), next: person, prev: "", mine: isMeUid(s.personUid), remainMs: seatedAt + SEAT_SWAP_SETTLE_MS - now });
+    // 방금 누가 나간 Seat 면 STANDBY 대신 그 사람 — 같은 사람을 다시 앉힌 거면 바뀐 게 없으니 숨김
+    const left = recentLeaver(s, Math.max(seatedAt, Math.min(now, toMillis(s.updatedAt) || seatedAt)));
+    if (left && samePerson(left.uid, left.name, s.personUid, person)) continue;
+    out.push({ seat: seatLabel(s), event: seatEventTitle(s), next: person, prev: left ? left.name : "", mine: isMeUid(s.personUid), remainMs: seatedAt + SEAT_SWAP_SETTLE_MS - now });
   }
   return out.sort((a, b) => a.remainMs - b.remainMs);
 }
