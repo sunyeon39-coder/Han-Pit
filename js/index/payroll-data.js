@@ -72,6 +72,8 @@ export function buildPayrollRows(adminList, logsByUid, profileMap) {
       uid,
       name: String(item.nickname || item.email || uid || "Unknown"),
       email: String(item.email || ""),
+      // 엑셀 "근무 시간표" 시트(출근~퇴근 막대)용 — payroll-timeline-sheet.js
+      sessions: Array.isArray(summary.sessions) ? summary.sessions : [],
       breakdown
     };
   });

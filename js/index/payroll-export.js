@@ -9,6 +9,7 @@ import {
   hoursDecimal,
   filterAndSortRows
 } from "./payroll-data.js";
+import { buildTimelineSheetForDay, timelineSheetName } from "./payroll-timeline-sheet.js";
 
 const XLSX_CDN_URL = "https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs";
 
@@ -116,6 +117,17 @@ export async function exportPayrollExcel(payrollRows, payrollDayKeys, keyword = 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, wsPay, "인건비");
   XLSX.utils.book_append_sheet(wb, wsHours, "근무시간");
+
+  // 날짜별 근무 시간표 — 출근~퇴근을 15분 칸 막대(█)로
+  const now = Date.now();
+  for (const key of payrollDayKeys) {
+    const sheet = buildTimelineSheetForDay(rows, key, now);
+    if (!sheet) continue;
+    const ws = XLSX.utils.aoa_to_sheet(sheet.aoa);
+    ws["!cols"] = sheet.cols;
+    ws["!merges"] = sheet.merges;
+    XLSX.utils.book_append_sheet(wb, ws, timelineSheetName(key));
+  }
 
   const tournamentId = getTournamentId() || "tournament";
   XLSX.writeFile(wb, `한핏_인건비_${tournamentId}_${todayStamp()}.xlsx`);
