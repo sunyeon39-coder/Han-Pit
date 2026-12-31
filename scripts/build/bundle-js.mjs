@@ -42,6 +42,10 @@ export function bundleJs(jsEntries) {
     // 배포에선 firebase.json 이 **/*.map 을 빼서(원본 노출 방지), 주석이 있으면 Safari·Chrome
     // 개발자 도구에 "소스 맵 로드 오류"(404)가 청크 수만큼 떴다 (2026-12-31)
     sourcemap: "external",
+    // 파일 이름(해시)을 한 번 바꾸는 표시 — sourcemap 방식만 바꾸면 해시가 그대로라, 1년 캐시(immutable)에
+    // 남은 예전 청크(주석 있음)를 브라우저가 계속 써서 "소스 맵 로드 오류"가 일부 남았다.
+    // 이 값을 바꾸면 모든 JS 청크 이름이 새로 나온다 (2026-12-31)
+    banner: { js: "/*hp2*/" },
     outdir: assetsDir,
     entryNames: "[name]-[hash]",
     chunkNames: "chunk-[hash]",
