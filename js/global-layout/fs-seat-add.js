@@ -1,5 +1,6 @@
 /** 전역 좌석 추가 (빠른 추가·폼·값 지정) — fs-seat-crud.js 에서 분리 */
 import { db } from "../firebase.js";
+import { isUnassignedEventBox } from "./unassigned-seat.js";
 import { doc, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { GL } from "./state.js";
 import {
@@ -98,6 +99,8 @@ async function addGlobalSeatCore({ label = "", eventId = "", boxId = "", x = 0, 
   const seatId = `seat_${makeUid("g").slice(-8)}`;
   const order = GL.globalSeats.length + 1;
   const docId = buildGlobalSeatDocId(eid, bid, seatId);
+  // 이벤트 미지정(회색) Seat — 배치도 투영·카드 확인·이력 이어받기 없이 Seat 문서만 만든다
+  const unassigned = isUnassignedEventBox(eid, bid);
 
   const optimistic = {
     seatId,
@@ -133,11 +136,13 @@ async function addGlobalSeatCore({ label = "", eventId = "", boxId = "", x = 0, 
   GL.pendingLocalSeatIds.add(seatId);
 
   try {
-    await ensureLayoutEventShellForGlobalOps(eid, bid);
-    const layoutGate = await validateLayoutEventForGlobalOps(eid, bid, {
-      ensureShell: true,
-      trustGlobalSeats: true
-    });
+    if (!unassigned) await ensureLayoutEventShellForGlobalOps(eid, bid);
+    const layoutGate = unassigned
+      ? { ok: true }
+      : await validateLayoutEventForGlobalOps(eid, bid, {
+          ensureShell: true,
+          trustGlobalSeats: true
+        });
     if (!layoutGate.ok) {
       const rollbackIdx = GL.globalSeats.findIndex((s) => String(s.seatId || "").trim() === seatId);
       if (rollbackIdx >= 0) GL.globalSeats.splice(rollbackIdx, 1);
@@ -148,11 +153,13 @@ async function addGlobalSeatCore({ label = "", eventId = "", boxId = "", x = 0, 
     }
 
     // 같은 카드ID·박스·라벨로 예전에 삭제된 좌석이 있으면 그 배치 이력을 이어받는다.
-    const restoredHistory = await loadArchivedSeatHistory(GL.tournamentId, {
-      eventId: eid,
-      boxId: bid,
-      label: lid
-    });
+    const restoredHistory = unassigned
+      ? []
+      : await loadArchivedSeatHistory(GL.tournamentId, {
+          eventId: eid,
+          boxId: bid,
+          label: lid
+        });
     if (restoredHistory.length) {
       const liveIdx = GL.globalSeats.findIndex((s) => String(s.seatId || "").trim() === seatId);
       if (liveIdx >= 0) GL.globalSeats[liveIdx] = { ...GL.globalSeats[liveIdx], seatHistory: restoredHistory };
@@ -188,9 +195,11 @@ async function addGlobalSeatCore({ label = "", eventId = "", boxId = "", x = 0, 
     // 이 seatId 를 정상적으로 포함해야 한다.
     GL.pendingLocalSeatIds.delete(seatId);
 
-    await syncLayoutProjection(eid, bid);
-    sessionStorage.setItem("eventId", eid);
-    sessionStorage.setItem("boxId", bid);
+    if (!unassigned) {
+      await syncLayoutProjection(eid, bid);
+      sessionStorage.setItem("eventId", eid);
+      sessionStorage.setItem("boxId", bid);
+    }
     pushGlobalUndo({
       kind: "add_seat",
       seatId,

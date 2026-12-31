@@ -8,11 +8,13 @@
  * (모든 관리자가 같은 Seat 목록을 보므로 같은 색이 나온다). 카드가 10개를 넘으면 색이 다시 돈다.
  */
 import { getEventCardIdFromRecord } from "../shared/tournament-event-instance.js";
+import { isUnassignedSeat } from "./unassigned-seat.js";
 
 export const EVENT_BOX_PALETTE_COUNT = 10;
 
 /** Seat → 색 묶음 키(카드 ID). 날짜 인스턴스 문서 ID 면 카드 ID 만 뽑는다 */
 export function getSeatEventBoxKey(seat = {}) {
+  if (isUnassignedSeat(seat)) return "";
   const eventId = String(seat.currentEventId || seat.mappedEventId || "").trim();
   if (!eventId) return "";
   return String(getEventCardIdFromRecord({ id: eventId }) || eventId).trim();
@@ -44,6 +46,7 @@ function hashIndex(key) {
 }
 
 export function getEventBoxPaletteClass(seat = {}) {
+  if (isUnassignedSeat(seat)) return "is-unassigned"; // 회색 — 이벤트 미지정
   const key = getSeatEventBoxKey(seat);
   if (!key) return "eb-palette-0";
   const idx = indexByKey.has(key) ? indexByKey.get(key) : hashIndex(key);

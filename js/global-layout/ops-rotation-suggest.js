@@ -1,5 +1,6 @@
 /** 교대 추천 계산 (읽기 전용) — 빈 Seat/오래 앉은 Seat 과 오래 기다린 대기자를 짝짓는다 */
 import { GL } from "./state.js";
+import { isUnassignedSeat } from "./unassigned-seat.js";
 import { isEmptyPerson, getGlobalSeatSeatedAtMs, isPersonInPostSwapGrace } from "./utils.js";
 import { getCurrentTournamentWaiting, partitionWaitingForMobileDisplay, getWaitingDisplayStartMs } from "./waiting.js";
 import { getRemoteStagedForSeat, getRemoteStagedForWaiting } from "./remote-staged-seats.js";
@@ -33,6 +34,7 @@ export function computeRotationSuggestions(nowMs = Date.now(), { fill = true, sw
 
   const blocked = getBlockedSeatIds(); // 블락된 체인 테이블 — 지금 안 쓰는 자리
   const usable = seats.filter((s) => {
+    if (isUnassignedSeat(s)) return false; // 이벤트 미지정(회색) Seat
     const sid = String(s?.seatId || "").trim();
     if (!sid) return false;
     if (blocked.has(sid)) return false;

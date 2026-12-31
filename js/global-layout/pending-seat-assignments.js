@@ -26,10 +26,16 @@ import { backdateForTest, isTestRevealMode } from "./test-reveal-mode.js";
 /** 배치확인 일괄 저장 동시 실행 수 — 너무 크면 같은 문서 충돌·재시도가 늘어난다 */
 const BATCH_CONCURRENCY = 6;
 import { applyOptimisticAssign, flushOptimisticGlobalLayoutUi } from "./optimistic-seat-mutation.js";
+import { isUnassignedSeat, UNASSIGNED_SEAT_MESSAGE } from "./unassigned-seat.js";
 
 export function stagePendingSeatAssignment(seatId, waiting) {
   const sid = String(seatId || "").trim();
   if (!sid || !waiting) return false;
+  // 이벤트 미지정(회색) Seat 에는 사람을 앉힐 수 없다
+  if (isUnassignedSeat(GL.globalSeats.find((x) => String(x?.seatId || "").trim() === sid))) {
+    showToast(UNASSIGNED_SEAT_MESSAGE, { durationMs: 4000 });
+    return false;
+  }
   // 다른 관리자가 이미 이 Seat / 이 대기자를 임시 배치해 두었으면 먼저 확인
   if (!confirmStageAgainstRemote(sid, waiting)) return false;
   // 게임이 정해진 카드인데 태그가 없는 딜러면 한 번 묻는다

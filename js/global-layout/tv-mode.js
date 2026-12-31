@@ -9,6 +9,7 @@
  * - 나가기: Esc 또는 오른쪽 위 ✕ (마우스를 움직이면 나타남)
  */
 import { GL } from "./state.js";
+import { isUnassignedSeat } from "./unassigned-seat.js";
 import { escapeHtml, isEmptyPerson, isPersonInPostSwapGrace } from "./utils.js";
 import {
   getCurrentTournamentWaiting,
@@ -153,7 +154,7 @@ function render() {
   renderTopic();
   root.querySelector(".gl-tv__stats").innerHTML = !tvSeatsReady ? "" : `
     <span><b>${occupied}</b> 근무</span>
-    <span><b>${seats.filter((s) => isEmptyPerson(String(s?.person || "").trim()) && !blockedIds.has(String(s?.seatId || "").trim())).length}</b> 빈 Seat</span>
+    <span><b>${seats.filter((s) => isEmptyPerson(String(s?.person || "").trim()) && !blockedIds.has(String(s?.seatId || "").trim()) && !isUnassignedSeat(s)).length}</b> 빈 Seat</span>
     <span><b>${waiting.length}</b> 대기</span>${myQueueChipHtml(waiting, seats)}`;
 
   root.querySelector('[data-tv-count="up"]').textContent = upcoming.length ? String(upcoming.length) : "";

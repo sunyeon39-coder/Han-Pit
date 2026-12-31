@@ -5710,3 +5710,69 @@ body.page-global-layout .pc-panel .wait-tools:not(.is-more-open) .wait-tools__mo
 .gl-tv__push .hp-push-nudge__btn { border: 0; background: #f0b340; color: #1a1300; }
 .gl-tv__push .hp-push-nudge__btn:disabled { opacity: 0.6; }
 .gl-tv__push .hp-push-nudge__later { border: 1px solid currentColor; background: transparent; color: inherit; opacity: 0.75; }
+
+/* 이벤트 미지정 Seat — 회색 (js/global-layout/unassigned-seat.js) */
+.pc-canvas .seat-box.is-unassigned {
+  border-color: rgba(160, 166, 180, 0.45);
+  background: rgba(150, 156, 170, 0.16);
+  filter: saturate(0.4);
+}
+.pc-canvas .seat-box.is-unassigned .seat-person.is-empty { color: rgba(220, 224, 232, 0.6); font-size: 0.78em; }
+
+/* Seat 배치 — 끌어서 여러 Seat 고르기 / 이벤트 지정 (js/global-layout/seat-event-paint.js) */
+.gl-marquee {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  border: 1.5px dashed #3ddbc4;
+  background: rgba(61, 219, 196, 0.12);
+  border-radius: 4px;
+}
+.gl-marquee.is-paint { border-color: var(--paint-color, #f0b340); background: color-mix(in srgb, var(--paint-color, #f0b340) 18%, transparent); }
+body.gl-seat-place-mode .layout-canvas-viewport { cursor: crosshair; }
+body.gl-seat-place-mode.gl-space-pan .layout-canvas-viewport { cursor: grab; }
+body.gl-seat-place-mode.gl-space-pan .layout-canvas-viewport.is-panning { cursor: grabbing; }
+body.gl-seat-place-mode.gl-event-paint .pc-canvas .seat-box { cursor: copy; }
+.pc-canvas .seat-box.is-marquee-hit { outline: 2px solid var(--paint-color, #3ddbc4); outline-offset: 2px; }
+
+.gl-paint-pick { position: relative; display: inline-flex; }
+.layout-canvas-zoom-btn.gl-paint-btn.is-active { background: var(--paint-color, #f0b340); color: #111; border-color: transparent; }
+.gl-paint-btn__dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--paint-color, #6b7280); vertical-align: middle; }
+.gl-paint-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 80;
+  min-width: 220px;
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #141a26;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+.gl-paint-list[hidden] { display: none; }
+.gl-paint-list li button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #e9edf5;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.gl-paint-list li button:hover,
+.gl-paint-list li button.is-active { background: rgba(255, 255, 255, 0.08); }
+.gl-paint-list li button small { opacity: 0.6; margin-left: auto; }
+.gl-paint-list .gl-paint-list__sep { height: 1px; margin: 4px 2px; background: rgba(255, 255, 255, 0.1); }
+.gl-paint-hint { font-size: 12px; opacity: 0.7; white-space: nowrap; align-self: center; }
+.gl-place-pop__sub { margin-left: 6px; font-size: 11px; font-weight: 600; opacity: 0.6; }

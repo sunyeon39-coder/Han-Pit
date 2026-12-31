@@ -1,4 +1,5 @@
 import "./panel-ui.js";
+import { isUnassignedSeat } from "./unassigned-seat.js";
 import {
   buildSeatAssignedNotificationWrite,
   buildSeatAssignedTargetUrl,
@@ -200,6 +201,7 @@ export async function assignSelectedWaitingToSeat(seatId = "", waitingOverride =
 
   const seat = GL.globalSeats.find((s) => String(s.seatId || "").trim() === targetSeatId);
   if (!seat) throw new Error("seat_not_found");
+  if (isUnassignedSeat(seat)) throw new Error("seat_unassigned"); // 이벤트 미지정(회색) Seat
 
   const waiting = waitingOverride || resolveSelectedWaitingForAssign();
   if (!waiting) {

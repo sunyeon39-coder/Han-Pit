@@ -5,6 +5,7 @@ export const GLOBAL_SEAT_DOUBLE_ACTIVATE_MS = 350;
 
 export function seatWriteFailureMessage(err, fallback = "저장에 실패했습니다.") {
   const msg = String(err?.message || "").trim();
+  if (msg === "seat_unassigned") return "이벤트가 지정되지 않은 Seat 입니다. 「Seat 배치」에서 이벤트를 먼저 지정해 주세요.";
   if (msg === "seat_mutation_busy") return "다른 좌석 저장이 끝나지 않았습니다. 잠시 후 다시 시도해 주세요.";
   if (msg === "write_timeout") return "저장 응답이 없어 취소했습니다. 화면 아래 '연결 새로고침'을 눌러 주세요.";
   return fallback + assignSeatFailureHint(err);

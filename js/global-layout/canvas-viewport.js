@@ -10,6 +10,14 @@ import {
   scheduleSeatPlaceGrid
 } from "./seat-place-grid.js";
 import { dealerFinderHtml } from "./dealer-finder.js";
+import {
+  beginSeatMarquee,
+  eventPaintToolbarHtml,
+  handlePlaceModeWheel,
+  isSpacePanHeld,
+  syncEventPaintUi,
+  wireSeatEventPaintOnce
+} from "./seat-event-paint.js";
 
 const CANVAS_ZOOM_MIN = 0.35;
 const CANVAS_ZOOM_MAX = 1.85;
@@ -77,6 +85,7 @@ export function initGlobalLayoutZoomBarDom() {
     !bar.querySelector("[data-align-row]") ||
     !bar.querySelector("[data-place-toggle]") ||
     !bar.querySelector("[data-place-snap]") ||
+    !bar.querySelector("[data-paint-wrap]") ||
     !bar.querySelector("[data-find-input]") ||
     !bar.querySelector("[data-bulk-delete]") ||
     !bar.querySelector("[data-bulk-card]") ||
@@ -92,6 +101,7 @@ export function zoomBarHtml() {
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-place-btn" data-place-toggle aria-pressed="false" title="캔버스에 점선 칸을 깔고, 빈 칸을 눌러 그 자리에 Seat 을 만듭니다 (Esc 로 끄기)" hidden>Seat 배치</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-place-btn" data-place-snap title="지금 있는 Seat 을 모두 가장 가까운 칸으로 옮깁니다" hidden>칸에 맞추기</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-place-btn" data-place-unsnap title="칸에 맞추기 전 위치로 되돌립니다" hidden>되돌리기</button>
+      ${eventPaintToolbarHtml()}
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-align-btn" data-align-row title="선택 Seat 2개 이상 · 같은 높이(가로 한 줄). ⌘/Ctrl+클릭으로 다중 선택">가로 정렬</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-align-btn" data-align-col title="선택 Seat 2개 이상 · 같은 좌우(세로 한 줄). ⌘/Ctrl+클릭으로 다중 선택">세로 정렬</button>
       <button type="button" class="layout-canvas-zoom-btn layout-canvas-bulk-card" data-bulk-card title="선택한 Seat 의 카드(이벤트)를 한 번에 바꾸기" hidden>카드 변경</button>
@@ -141,6 +151,7 @@ export function refreshGlobalLayoutAlignButtonState() {
     }
   }
   syncPlaceToggleButton();
+  syncEventPaintUi();
 }
 
 let layoutPanSession = null;
@@ -230,8 +241,8 @@ function endGlobalLayoutPanSession(ev) {
   s.viewport.classList.remove("is-panning");
   layoutPanSession = null;
   saveCanvasViewToStorage();
-  // Seat 배치 모드: 드래그 없이 빈 칸을 눌렀으면 그 칸에 Seat 만들기
-  if (isSeatPlaceMode() && s.startTarget && ev && typeof ev.clientX === "number") {
+  // Seat 배치 모드: 드래그 없이 빈 칸을 눌렀으면 그 칸에 Seat 만들기 (스페이스+끌기 이동은 제외)
+  if (isSeatPlaceMode() && !s.spacePan && s.startTarget && ev && typeof ev.clientX === "number") {
     const moved = Math.hypot(ev.clientX - s.sx, ev.clientY - s.sy);
     if (moved < 6) handleSeatPlaceCellTap(s.startTarget);
   }
@@ -351,6 +362,21 @@ export function wireGlobalLayoutCanvasViewport(viewport, canvas) {
   initGlobalLayoutZoomBarDom();
   ensureGlobalPanListeners();
   wireGlobalLayoutZoomBarOnce();
+  wireSeatEventPaintOnce();
+
+  // Seat 배치 모드 — 휠·트랙패드로 화면 이동, ⌘/Ctrl+휠(트랙패드 핀치)로 확대·축소
+  let wheelSaveTimer = 0;
+  viewport.addEventListener(
+    "wheel",
+    (e) => {
+      handlePlaceModeWheel(e, () => {
+        applyGlobalLayoutCanvasTransform(canvas);
+        clearTimeout(wheelSaveTimer);
+        wheelSaveTimer = setTimeout(saveCanvasViewToStorage, 250);
+      });
+    },
+    { passive: false }
+  );
 
   viewport.addEventListener(
     "pointerdown",
@@ -375,7 +401,22 @@ export function wireGlobalLayoutCanvasViewport(viewport, canvas) {
         }
       }
       if (e.pointerType === "mouse" && e.button !== 0) return;
-      if (!e.target || !isPanBackgroundTarget(e.target, viewport, e)) return;
+      // Seat 배치 모드: 끌면 화면 이동 대신 사각형으로 Seat 고르기 / 이벤트 지정 (seat-event-paint.js).
+      // 화면 이동은 스페이스바를 누른 채 끌기(또는 휠).
+      const spacePan = isSeatPlaceMode() && isSpacePanHeld();
+      if (isSeatPlaceMode() && !spacePan) {
+        if (beginSeatMarquee(e, viewport)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+        return;
+      }
+      if (spacePan && e.target?.closest?.(".layout-canvas-zoom-bar")) return;
+      if (!e.target || (!spacePan && !isPanBackgroundTarget(e.target, viewport, e))) return;
+      if (spacePan && e.target.closest?.(".seat-box")) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
       const stealSeatPan =
         GL.panelOpen &&
         e.shiftKey &&
@@ -393,7 +434,8 @@ export function wireGlobalLayoutCanvasViewport(viewport, canvas) {
         ox: GL.canvasPanX,
         oy: GL.canvasPanY,
         pointerId: e.pointerId,
-        startTarget: e.target
+        startTarget: e.target,
+        spacePan
       };
       viewport.classList.add("is-panning");
       try {

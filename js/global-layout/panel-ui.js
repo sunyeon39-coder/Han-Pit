@@ -23,6 +23,7 @@ import {
   refreshGlobalLayoutAlignButtonState
 } from "./canvas-viewport.js";
 import { buildEventBoxPaletteMap, getEventBoxPaletteClass } from "./event-box-palette.js";
+import { isUnassignedSeat } from "./unassigned-seat.js";
 import { syncSeatBoxesInContainer } from "../shared/sync-seat-box-dom.js";
 import { canManageGlobalLayoutOps, canViewGlobalLayoutSeatHistory } from "./ops-access.js";
 import { seatAlertClass } from "../shared/seat-alert.js";
@@ -120,7 +121,7 @@ function buildGlobalSeatBoxState(s, idx, paletteMap) {
         <span class="seat-check-badge" hidden></span>
         ${seatGameBadgeHtml(gameState)}
         <div class="seat-title" aria-label="SEAT ${escapeHtml(canvasLabel)}">${escapeHtml(canvasLabel)}</div>
-        <div class="${personClass}">${escapeHtml(name)}</div>
+        <div class="${personClass}">${escapeHtml(isUnassignedSeat(s) && !occupied && !pending ? "이벤트 미지정" : name)}</div>
         ${remote ? `<div class="seat-remote-stage" style="--op-color:${escapeHtml(remote.color)}">${escapeHtml(remoteLabel)}</div>` : ""}
         ${remote ? "" : chainPreviewHtml(seatId)}
       `

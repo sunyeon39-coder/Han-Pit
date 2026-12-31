@@ -18,6 +18,8 @@ const layoutValidationCache = new Map();
 const layoutShellEnsureTimers = new Map();
 const LAYOUT_VALIDATION_TTL_MS = 45000;
 
+import { isUnassignedEventBox } from "./unassigned-seat.js";
+
 function layoutEventKey(eventId = "", boxId = "") {
   return `${String(eventId || "").trim()}__${String(boxId || "").trim()}`;
 }
@@ -28,6 +30,7 @@ export function invalidateLayoutValidationCache(eventId = "", boxId = "") {
 
 /** assign 등 빈번한 경로에서 layout_events getDoc 폭주 방지 */
 export function scheduleEnsureLayoutEventShellDebounced(eventId = "", boxId = "") {
+  if (isUnassignedEventBox(eventId, boxId)) return; // 이벤트 미지정 Seat — 배치도 문서 없음
   const e = String(eventId || "").trim();
   const b = String(boxId || "").trim();
   if (!e || !b) return;
@@ -147,6 +150,7 @@ async function reconcileLayoutEventTournamentId(ref, data = {}, eventId = "", bo
 
 /** layout_events 스텁이 없거나 nextSeatNo가 비어 있을 때 통합 배치도 작업이 막히지 않도록 보장 */
 export async function ensureLayoutEventShellForGlobalOps(eventId = "", boxId = "") {
+  if (isUnassignedEventBox(eventId, boxId)) return; // 이벤트 미지정 Seat — 배치도 문서 없음
   const e = String(eventId || "").trim();
   const b = String(boxId || "").trim();
   if (!e || !b || !GL.tournamentId) return;
@@ -206,6 +210,7 @@ export async function ensureLayoutEventShellForGlobalOps(eventId = "", boxId = "
 }
 
 export async function validateLayoutEventForGlobalOps(eventId = "", boxId = "", opts = {}) {
+  if (isUnassignedEventBox(eventId, boxId)) return { ok: true };
   const e = String(eventId || "").trim();
   const b = String(boxId || "").trim();
   if (!e || !b) {
@@ -301,6 +306,7 @@ export async function validateLayoutEventForGlobalOps(eventId = "", boxId = "", 
 }
 
 export async function syncLayoutProjection(eventId = "", boxId = "") {
+  if (isUnassignedEventBox(eventId, boxId)) return; // 이벤트 미지정 Seat — 배치도 문서 없음
   const e = String(eventId || "").trim();
   const b = String(boxId || "").trim();
   if (!e || !b || !GL.tournamentId) return;
@@ -367,6 +373,7 @@ const projectionSyncTimers = new Map();
 
 /** 배치·비우기 직후 UI는 리스너에 맡기고 layout_events 동기화만 짧게 묶음 */
 export function scheduleSyncLayoutProjection(eventId = "", boxId = "") {
+  if (isUnassignedEventBox(eventId, boxId)) return; // 이벤트 미지정 Seat — 배치도 문서 없음
   const e = String(eventId || "").trim();
   const b = String(boxId || "").trim();
   if (!e || !b) return;

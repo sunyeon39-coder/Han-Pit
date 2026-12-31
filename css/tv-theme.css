@@ -476,3 +476,12 @@ body.gl-tv-theme .pc-canvas .seat-box.is-occupied.is-confirm-blink[class*="t-"] 
   text-shadow: none !important;
 }
 
+
+/* 이벤트 미지정 Seat — 회색 (js/global-layout/unassigned-seat.js) */
+body.gl-tv-theme .pc-canvas .seat-box.is-unassigned { --tv-stripe: #6b7280; }
+body.gl-tv-theme .pc-canvas .seat-box.is-unassigned:not(.selected):not(.is-pending-assign) {
+  background:
+    linear-gradient(90deg, var(--tv-stripe) 0 3px, transparent 3px) border-box no-repeat,
+    rgba(150, 156, 170, 0.16) !important;
+}
+body.gl-tv-theme .pc-panel .seat-manage-row.is-unassigned { --tv-stripe: #6b7280; }
