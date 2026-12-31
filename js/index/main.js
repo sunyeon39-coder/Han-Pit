@@ -410,6 +410,14 @@ onAuthStateChanged(auth, async (user) => {
         }
       });
       syncPushOfferButton(IX.enablePushBtn, user.uid);
+      // 근무자 칸의 「알림 켜기」 안내로 켠 경우에도 상단 버튼 상태를 맞춘다 (js/shared/push-nudge.js)
+      if (!window.__hanpitPushChangedBound) {
+        window.__hanpitPushChangedBound = true;
+        window.addEventListener("hanpit:push-permission-changed", () => {
+          const u = auth.currentUser;
+          if (u?.uid) syncPushOfferButton(IX.enablePushBtn, u.uid);
+        });
+      }
       void bootstrapAppPush(user.uid);
       flushAppBadgeIfVisible();
     }

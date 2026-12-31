@@ -26,6 +26,7 @@ import { playChime } from "../shared/alert-chime.js";
 import { myUid, isMeUid, fmtMinSec, fmtWait, clockText, computeUpcoming, seatEventTitle, seatLabel } from "./tv-upcoming.js";
 import { fitList } from "./tv-fit.js";
 import { openSeatQrScanner } from "../shared/seat-qr-scanner.js";
+import { handlePushNudgeClick, pushNudgeHtml, visiblePushNudgeState } from "../shared/push-nudge.js";
 
 let root = null;
 let timer = 0;
@@ -141,6 +142,7 @@ function render() {
     const showQr = getDisplaySettings().seatCheckAt > 0 && (!canManageGlobalLayoutOps() || layoutIsMobile());
     if (qrBtn.hidden === showQr) qrBtn.hidden = !showQr;
   }
+  syncTvPushNudge();
   // 첫 데이터 전 — "교대 없음/대기자 없음/0 근무"가 잠깐 보였다 바뀌는 깜빡임 방지
   const tvSeatsReady = GL.globalSeatsSnapshotSeen === true || seats.length > 0;
   // 서버 확인 전 목록이 나 하나뿐이면(기기 캐시에 본인 행만 있던 경우) 보여 주지 않는다 — 대기에 본인만 보였다
@@ -244,6 +246,17 @@ export function isTvModeOpen() {
   return Boolean(root);
 }
 
+/** 근무자 TV — 알림이 꺼져 있으면 머리 아래 안내 (관리자 PC 벽 TV 에는 안 보이게) */
+function syncTvPushNudge() {
+  const box = root?.querySelector(".gl-tv__push");
+  if (!box) return;
+  const state = canManageGlobalLayoutOps() ? "" : visiblePushNudgeState();
+  if ((box.dataset.state || "") === state) return; // 매초 다시 그리면 「켜는 중…」 버튼이 되돌아간다
+  box.dataset.state = state;
+  box.innerHTML = pushNudgeHtml(state);
+  box.hidden = !state;
+}
+
 export function openTvMode() {
   if (root) return;
   root = document.createElement("div");
@@ -260,6 +273,7 @@ export function openTvMode() {
       </div>
       <div class="gl-tv__stats"></div>
     </header>
+    <div class="gl-tv__push" hidden></div>
     <div class="gl-tv__topic" hidden>
       <span class="gl-tv__topic-badge">TOPIC</span>
       <div class="gl-tv__topic-track"><span class="gl-tv__topic-text"></span></div>
@@ -278,6 +292,12 @@ export function openTvMode() {
     const el = e.target instanceof Element ? e.target : null;
     // Back — 대회 index 로 (근무자·관리자 모두)
     // QR 착석 확인 — 앱 안에서 테이블 QR 찍기 (js/shared/seat-qr-scanner.js)
+    // 알림 꺼짐 안내 — 「알림 켜기」 / 「나중에」
+    if (handlePushNudgeClick(el, myUid(), () => {
+      const box = root?.querySelector(".gl-tv__push");
+      if (box) box.dataset.state = "-";
+      syncTvPushNudge();
+    })) return;
     if (el?.closest("[data-tv-qr]")) {
       openSeatQrScanner();
       return;

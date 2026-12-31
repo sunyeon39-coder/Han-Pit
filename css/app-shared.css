@@ -441,3 +441,34 @@ body .index-topbar,
 body .hub-top {
   top: var(--safe-top);
 }
+
+/* 근무자 "알림이 꺼져 있어요" 안내 (js/shared/push-nudge.js) — index 내 근무 상태 칸 */
+.hp-push-nudge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(240, 179, 64, 0.55);
+  background: rgba(240, 179, 64, 0.12);
+  color: inherit;
+}
+.hp-push-nudge.is-denied { border-color: rgba(255, 99, 99, 0.55); background: rgba(255, 99, 99, 0.1); }
+.hp-push-nudge__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.hp-push-nudge__title { font-weight: 800; font-size: 15px; }
+.hp-push-nudge__body { font-size: 13px; line-height: 1.45; opacity: 0.85; word-break: keep-all; }
+.hp-push-nudge__btn,
+.hp-push-nudge__later {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hp-push-nudge__btn { border: 0; background: #f0b340; color: #1a1300; }
+.hp-push-nudge__btn:disabled { opacity: 0.6; }
+.hp-push-nudge__later { border: 1px solid currentColor; background: transparent; color: inherit; opacity: 0.75; }

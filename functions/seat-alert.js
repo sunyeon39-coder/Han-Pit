@@ -2,7 +2,7 @@
 const {onDocumentWritten} = require("firebase-functions/v2/firestore");
 const {FieldValue, FieldPath} = require("firebase-admin/firestore");
 const {getAuth} = require("firebase-admin/auth");
-const {toMillis, pushLangOf, PUSH_TEXT, resolveTargetUrlForPush, deadTokenWrite} = require("./push-common");
+const {toMillis, pushLangOf, PUSH_TEXT, resolveTargetUrlForPush, userPushTokens, sendToUserDevices} = require("./push-common");
 
 function normAlertKind(data = {}) {
   const k = String(data && data.alertKind || "").trim();
@@ -130,8 +130,8 @@ function buildSeatAlertNotifier({db, messaging, SYSTEM_ADMIN_EMAILS}) {
       for (const snap of userSnaps) {
         if (!snap.exists) continue;
         const uid = snap.id;
-        const token = String(snap.get("fcmToken") || "").trim();
-        if (!token) continue;
+        const userData = snap.data() || {};
+        if (!userPushTokens(userData).length) continue;
         const {title, body} = alertText(pushLangOf(snap));
 
         void db
@@ -140,9 +140,11 @@ function buildSeatAlertNotifier({db, messaging, SYSTEM_ADMIN_EMAILS}) {
           .catch(() => {});
 
         sends.push(
-          messaging
-            .send({
-              token,
+          sendToUserDevices(
+            messaging,
+            db.doc(`users/${uid}`),
+            userData,
+            {
               data: {
                 title,
                 body,
@@ -162,21 +164,16 @@ function buildSeatAlertNotifier({db, messaging, SYSTEM_ADMIN_EMAILS}) {
                 fcmOptions: {link: targetUrl},
                 headers: {Urgency: "high", TTL: "3600"}
               }
-            })
-            .catch((err) => {
-              const code = String(err && err.code || "");
-              void db
-                .doc(`users/${uid}`)
-                .set({appBadgeCount: FieldValue.increment(-1)}, {merge: true})
-                .catch(() => {});
-              if (
-                code === "messaging/invalid-registration-token" ||
-                code === "messaging/registration-token-not-registered"
-              ) {
-                return db.doc(`users/${uid}`).set(deadTokenWrite(token), {merge: true}).catch(() => {});
-              }
-              console.error("[notifyGlobalSeatAlert] send failed", uid, code, err && err.message);
-            })
+            },
+            FieldValue
+          ).then((r) => {
+            if (r.sent) return;
+            void db
+              .doc(`users/${uid}`)
+              .set({appBadgeCount: FieldValue.increment(-1)}, {merge: true})
+              .catch(() => {});
+            if (r.error) console.error("[notifyGlobalSeatAlert] send failed", uid, String(r.error.code || ""), r.error.message);
+          })
         );
       }
       await Promise.allSettled(sends);

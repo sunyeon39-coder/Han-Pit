@@ -134,7 +134,88 @@ function deadTokenWrite(token) {
   return {fcmToken: "", fcmTokenDead: String(token || ""), fcmTokenDeadAt: Date.now()};
 }
 
+/* ── 기기 여러 대 ─────────────────────────────────────────────────────────────
+ * 예전엔 users/{uid}.fcmToken 하나만 저장해, 같은 계정으로 알림을 켠 기기가 둘 이상이면
+ * 마지막으로 연 기기만 알림을 받았다(휴대폰 + 태블릿, 새 휴대폰 등). 이제 화면이
+ * fcmTokens.{키} = {token, at} 에도 저장하고, 서버는 최근 기기 몇 대에 모두 보낸다.
+ * fcmToken 은 예전 화면·코드와 맞추려고 "마지막 기기"로 계속 둔다. (2026-12-31)
+ */
+const MAX_PUSH_DEVICES = 5;
+
+/** 토큰 → fcmTokens 맵 키 (js/shared/fcm-web-push.js 의 pushTokenKey 와 같아야 한다) */
+function pushTokenKey(token) {
+  return "t_" + String(token || "").slice(-40).replace(/[^A-Za-z0-9_]/g, "_");
+}
+
+/** 보낼 토큰 — 마지막 기기 먼저, 그다음 최근 순. 죽은 토큰·중복 제외, 최대 MAX_PUSH_DEVICES */
+function userPushTokens(data = {}) {
+  const dead = new Set([String(data.fcmTokenDead || "").trim()].filter(Boolean));
+  const deadKeys = data.fcmTokensDead && typeof data.fcmTokensDead === "object" ? data.fcmTokensDead : {};
+  const out = [];
+  const add = (t) => {
+    const tok = String(t || "").trim();
+    if (!tok || dead.has(tok) || deadKeys[pushTokenKey(tok)] || out.includes(tok)) return;
+    out.push(tok);
+  };
+  add(data.fcmToken);
+  const map = data.fcmTokens && typeof data.fcmTokens === "object" ? data.fcmTokens : {};
+  Object.values(map)
+    .filter((v) => v && typeof v === "object")
+    .sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0))
+    .forEach((v) => add(v.token));
+  return out.slice(0, MAX_PUSH_DEVICES);
+}
+
+function isDeadTokenError(err) {
+  const code = String((err && err.code) || "");
+  return code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered";
+}
+
+/** 죽은 토큰들을 지우는 users 문서 merge 쓰기 */
+function deadTokensWrite(data = {}, tokens = [], FieldValue) {
+  const now = Date.now();
+  const w = {fcmTokens: {}, fcmTokensDead: {}, fcmTokenDead: String(tokens[tokens.length - 1] || ""), fcmTokenDeadAt: now};
+  for (const t of tokens) {
+    const k = pushTokenKey(t);
+    w.fcmTokens[k] = FieldValue.delete();
+    w.fcmTokensDead[k] = now;
+  }
+  if (tokens.includes(String(data.fcmToken || "").trim())) w.fcmToken = "";
+  return w;
+}
+
+/**
+ * 한 사람의 모든 기기에 같은 메시지를 보낸다.
+ * @returns {Promise<{tokens:number, sent:number, dead:number, error:any}>}
+ *   error 는 한 대도 못 보냈고 죽은 토큰 말고 다른 이유(일시 오류)로 실패했을 때만 — 호출한 쪽이 재시도 판단
+ */
+async function sendToUserDevices(messaging, userRef, data, message, FieldValue) {
+  const tokens = userPushTokens(data || {});
+  if (!tokens.length) return {tokens: 0, sent: 0, dead: 0, error: null};
+  const results = await Promise.allSettled(tokens.map((token) => messaging.send({...message, token})));
+  const dead = [];
+  let sent = 0;
+  let error = null;
+  results.forEach((r, i) => {
+    if (r.status === "fulfilled") sent++;
+    else if (isDeadTokenError(r.reason)) dead.push(tokens[i]);
+    else error = error || r.reason;
+  });
+  if (dead.length) {
+    await userRef.set(deadTokensWrite(data || {}, dead, FieldValue), {merge: true}).catch((e) => {
+      console.error("[push] dead token cleanup failed", userRef.path, e && e.message);
+    });
+  }
+  return {tokens: tokens.length, sent, dead: dead.length, error: sent ? null : error};
+}
+
 module.exports = {
+  MAX_PUSH_DEVICES,
+  pushTokenKey,
+  userPushTokens,
+  isDeadTokenError,
+  deadTokensWrite,
+  sendToUserDevices,
   toMillis,
   buildDedupKey,
   buildSeatNotifyTag,

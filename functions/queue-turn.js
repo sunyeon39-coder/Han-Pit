@@ -10,6 +10,8 @@
  * 막 대기에 들어온 사람(대기 MIN_WAIT_MS 미만)에겐 보내지 않는다 — 줄이 짧을 때 Seat 에서
  * 나오자마자 "곧 배치" 알림이 가는 걸 막는다. 이후 대기 목록이 바뀔 때 다시 판단한다.
  */
+const {FieldValue} = require("firebase-admin/firestore");
+const {userPushTokens, sendToUserDevices} = require("./push-common");
 const {onDocumentWritten} = require("firebase-functions/v2/firestore");
 
 const NOTIFY_POSITIONS = 2;
@@ -171,14 +173,17 @@ function buildQueueTurnNotifier({db, messaging, region, pushText, pushLangOf, re
         if (!claimed) continue;
 
         const uid = norm(row.uid);
-        const userSnap = await db.doc(`users/${uid}`).get();
-        const token = userSnap.exists ? norm(userSnap.get("fcmToken")) : "";
-        if (!token) continue;
+        const userRef = db.doc(`users/${uid}`);
+        const userSnap = await userRef.get();
+        const userData = userSnap.exists ? userSnap.data() || {} : {};
+        if (!userPushTokens(userData).length) continue;
         const lang = pushLangOf(userSnap);
         const targetUrl = resolveTargetUrlForPush(`./global-layout.html?tournamentId=${encodeURIComponent(tid)}`);
-        try {
-          await messaging.send({
-            token,
+        const r = await sendToUserDevices(
+          messaging,
+          userRef,
+          userData,
+          {
             data: {
               title: appTitle,
               body: pushText[lang].queueTurn(position),
@@ -191,11 +196,11 @@ function buildQueueTurnNotifier({db, messaging, region, pushText, pushLangOf, re
             android: {priority: "high"},
             apns: {headers: {"apns-priority": "10"}, payload: {aps: {contentAvailable: true}}},
             webpush: {fcmOptions: {link: targetUrl}, headers: {Urgency: "high", TTL: "600"}}
-          });
-          console.info("[notifyWaitingQueueTurn] sent", tid, uid, position);
-        } catch (err) {
-          console.error("[notifyWaitingQueueTurn] FCM send failed", uid, String(err?.code || ""), err?.message || err);
-        }
+          },
+          FieldValue
+        );
+        if (r.error) console.error("[notifyWaitingQueueTurn] FCM send failed", uid, String(r.error?.code || ""), r.error?.message || r.error);
+        else console.info("[notifyWaitingQueueTurn] sent", tid, uid, position, `devices=${r.sent}/${r.tokens}`);
       }
     }
   );

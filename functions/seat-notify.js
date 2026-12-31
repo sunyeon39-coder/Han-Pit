@@ -16,7 +16,8 @@ const {
   PUSH_TEXT,
   buildSeatAssignedPushBody,
   resolveTargetUrlForPush,
-  deadTokenWrite
+  userPushTokens,
+  sendToUserDevices
 } = require("./push-common");
 
 /** 교대 예약 → 10분 뒤 확정 (finalizeIncomingSeatSwaps 와 같은 값) */
@@ -104,8 +105,8 @@ function buildSeatNotifier({db, messaging}) {
     if (!shouldSend) return;
 
     const userSnap = await userSnapPromise;
-    const token = userSnap.exists ? String(userSnap.get("fcmToken") || "").trim() : "";
-    if (!token) {
+    const userData = userSnap.exists ? userSnap.data() || {} : {};
+    if (!userPushTokens(userData).length) {
       // 알림을 켜지 않았거나(권한 없음) 토큰이 만료돼 지워진 사람 — 예전엔 기록 없이 넘어가 원인을 알 수 없었다
       console.info("[notifyLayoutSeatAssigned] no fcm token", uid, after.seatLabel || after.seatId || "");
       await notifyRef.set(
@@ -127,10 +128,12 @@ function buildSeatNotifier({db, messaging}) {
       console.error("[notifyLayoutSeatAssigned] badge increment failed", uid, e);
     });
 
-    try {
-      // 웹: notification 페이로드 + SW showNotification 이 겹치면 모바일에서 알림이 2개 뜸 → data-only
-      await messaging.send({
-        token,
+    // 웹: notification 페이로드 + SW showNotification 이 겹치면 모바일에서 알림이 2개 뜸 → data-only
+    const r = await sendToUserDevices(
+      messaging,
+      userRef,
+      userData,
+      {
         data: {
           title,
           body,
@@ -152,29 +155,26 @@ function buildSeatNotifier({db, messaging}) {
             TTL: "86400"
           }
         }
-      });
-      await notifyRef.set(
-        {fcmSeatNotifyDedupKey: dedupKey, fcmSeatNotifySending: FieldValue.delete()},
-        {merge: true}
-      );
-      // 언제 실제로 나갔는지 (공개 시점 대비 늦었는지) 로그로 확인할 수 있게
-      const lateSec = Math.round((Date.now() - notifyAtMs) / 1000);
-      console.info("[notifyLayoutSeatAssigned] sent", uid, after.seatLabel || after.seatId || "", after.seatChanged === true ? "changed" : "", `late=${lateSec}s`);
-    } catch (err) {
-      const code = String(err?.code || "");
-      console.error("[notifyLayoutSeatAssigned] FCM send failed", uid, code, err?.message || err);
-      void userRef.set({appBadgeCount: FieldValue.increment(-1)}, {merge: true}).catch(() => {});
-      if (code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered") {
-        await userRef.set(deadTokenWrite(token), {merge: true});
-        await notifyRef.set(
-          {fcmSeatNotifyDedupKey: dedupKey, fcmSeatNotifySending: FieldValue.delete()},
-          {merge: true}
-        );
-        return;
-      }
+      },
+      FieldValue
+    );
+    if (!r.sent) void userRef.set({appBadgeCount: FieldValue.increment(-1)}, {merge: true}).catch(() => {});
+    if (r.error) {
+      // 일시 오류 — 보낸 표시 없이 풀어 두면 스케줄러가 다음 분에 다시 시도한다
+      console.error("[notifyLayoutSeatAssigned] FCM send failed", uid, String(r.error?.code || ""), r.error?.message || r.error);
       await notifyRef.set({fcmSeatNotifySending: FieldValue.delete()}, {merge: true});
-      throw err;
+      throw r.error;
     }
+    await notifyRef.set(
+      {fcmSeatNotifyDedupKey: dedupKey, fcmSeatNotifySending: FieldValue.delete()},
+      {merge: true}
+    );
+    // 언제 실제로 나갔는지 (공개 시점 대비 늦었는지) · 기기 몇 대에 갔는지 로그로 확인할 수 있게
+    const lateSec = Math.round((Date.now() - notifyAtMs) / 1000);
+    console.info(
+      "[notifyLayoutSeatAssigned]", r.sent ? "sent" : "all tokens dead", uid, after.seatLabel || after.seatId || "",
+      after.seatChanged === true ? "changed" : "", `late=${lateSec}s`, `devices=${r.sent}/${r.tokens}`
+    );
   }
 
   /**
@@ -210,14 +210,16 @@ function buildSeatNotifier({db, messaging}) {
     }
     if (!claimed) return;
 
-    const userSnap = await db.doc(`users/${uid}`).get();
-    const token = userSnap.exists ? String(userSnap.get("fcmToken") || "").trim() : "";
-    if (!token) return;
+    const userRef = db.doc(`users/${uid}`);
+    const userSnap = await userRef.get();
+    const userData = userSnap.exists ? userSnap.data() || {} : {};
 
     const targetUrl = resolveTargetUrlForPush(before.targetUrl);
-    try {
-      await messaging.send({
-        token,
+    const r = await sendToUserDevices(
+      messaging,
+      userRef,
+      userData,
+      {
         data: {
           title: PUSH_APP_TITLE,
           body: PUSH_TEXT[pushLangOf(userSnap)].cancelled(buildSeatAssignedPushBody(before, pushLangOf(userSnap))),
@@ -236,14 +238,10 @@ function buildSeatNotifier({db, messaging}) {
           fcmOptions: {link: targetUrl},
           headers: {Urgency: "high", TTL: "600"}
         }
-      });
-    } catch (err) {
-      const code = String(err?.code || "");
-      console.error("[notifyLayoutSeatAssigned] cancel FCM failed", uid, code, err?.message || err);
-      if (code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered") {
-        await db.doc(`users/${uid}`).set(deadTokenWrite(token), {merge: true});
-      }
-    }
+      },
+      FieldValue
+    );
+    if (r.error) console.error("[notifyLayoutSeatAssigned] cancel FCM failed", uid, String(r.error?.code || ""), r.error?.message || r.error);
   }
 
   const notifyLayoutSeatAssigned = onDocumentWritten(

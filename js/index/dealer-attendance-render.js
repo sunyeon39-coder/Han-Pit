@@ -18,6 +18,7 @@ import { syncIndexOpsToolbar } from "./index-ops-chrome.js";
 import { readWorkerStatusCache, saveWorkerStatusCache } from "./worker-status-cache.js";
 import { bootstrapIndexDealerOps } from "./index-ops-bootstrap.js";
 import { isSeatCheckEnabled, watchSeatCheckEnabled } from "../shared/seat-check-enabled.js";
+import { pushNudgeHtml, visiblePushNudgeState } from "../shared/push-nudge.js";
 import {
   adminDisplayStatus,
   isPreShiftUid,
@@ -328,6 +329,7 @@ function renderDealerSelfCardHtml({ statusKey = "off", checkedInAt = null, check
       <span class="dealer-status-pill ${escapeHtml(key)}">${escapeHtml(label)}</span>
     </div>
     ${renderDealerSelfSeatHtml(seat)}
+    ${pending ? "" : pushNudgeHtml(visiblePushNudgeState())}
 
     <div class="dealer-self-compact">
       <div class="dealer-self-times">

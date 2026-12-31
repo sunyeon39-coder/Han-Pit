@@ -70,3 +70,12 @@ test("체인 표시 없는 알림은 예전처럼 자리에 없으면 보내지 
   await fns.notifyLayoutSeatAssigned.run(event("u0", plain));
   assert.equal(messaging.sent.length, 0);
 });
+
+test("같은 계정의 기기 두 대 모두에 배치 알림을 보낸다", async () => {
+  const n = seed();
+  const {pushTokenKey} = require("../push-common");
+  db.seed("users/u0", {fcmToken: "tok-phone", fcmTokens: {[pushTokenKey("tok-phone")]: {token: "tok-phone", at: 2}, [pushTokenKey("tok-tablet")]: {token: "tok-tablet", at: 1}}});
+  await fns.notifyLayoutSeatAssigned.run(event("u0", n));
+  assert.deepEqual(messaging.sent.map((m) => m.token).sort(), ["tok-phone", "tok-tablet"]);
+  assert.ok(db.get("layout_notifications/u0").fcmSeatNotifyDedupKey, "보낸 표시는 한 번");
+});

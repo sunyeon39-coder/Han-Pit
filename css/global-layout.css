@@ -5679,3 +5679,34 @@ body.page-global-layout .pc-panel .wait-tools:not(.is-more-open) .wait-tools__mo
   border-radius: 50%;
   background: #9775fa;
 }
+
+/* 근무자 TV — 알림 꺼짐 안내 (js/shared/push-nudge.js) */
+.gl-tv__push { flex: 0 0 auto; cursor: auto; }
+.gl-tv__push[hidden] { display: none; }
+.gl-tv__push .hp-push-nudge {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.7em 0.9em;
+  border-radius: 0.6em;
+  border: 1px solid rgba(240, 179, 64, 0.6);
+  background: rgba(240, 179, 64, 0.12);
+}
+.gl-tv__push .hp-push-nudge.is-denied { border-color: rgba(255, 99, 99, 0.6); background: rgba(255, 99, 99, 0.1); }
+.gl-tv__push .hp-push-nudge__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0.2em; }
+.gl-tv__push .hp-push-nudge__title { font-weight: 800; font-size: 0.95em; }
+.gl-tv__push .hp-push-nudge__body { font-size: 0.75em; line-height: 1.4; opacity: 0.85; word-break: keep-all; }
+.gl-tv__push .hp-push-nudge__btn,
+.gl-tv__push .hp-push-nudge__later {
+  flex: 0 0 auto;
+  min-height: 2.4em;
+  padding: 0 0.9em;
+  border-radius: 0.5em;
+  font-weight: 800;
+  font-size: 0.85em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gl-tv__push .hp-push-nudge__btn { border: 0; background: #f0b340; color: #1a1300; }
+.gl-tv__push .hp-push-nudge__btn:disabled { opacity: 0.6; }
+.gl-tv__push .hp-push-nudge__later { border: 1px solid currentColor; background: transparent; color: inherit; opacity: 0.75; }

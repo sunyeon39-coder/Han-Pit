@@ -157,6 +157,11 @@ function bindGlobalLayoutPushUiOnce() {
     alertFcmRegistrationResult(r);
     syncPushOfferButton(btn, u.uid);
   });
+  // TV 의 「알림 켜기」 안내로 켠 경우에도 상단 버튼 상태를 맞춘다 (js/shared/push-nudge.js)
+  window.addEventListener("hanpit:push-permission-changed", () => {
+    const u = auth.currentUser;
+    if (u?.uid) syncPushOfferButton(btn, u.uid);
+  });
 }
 
 const GL_OPS_HINT_PREFIX = "hanpit_gl_ops_hint_v1_";

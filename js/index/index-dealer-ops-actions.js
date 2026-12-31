@@ -18,6 +18,7 @@ import {
 import { restoreAttendanceSnapshot, snapshotAttendanceEntry } from "./dealer-attendance-optimistic.js";
 import { indexTournamentMeta } from "./index-page-helpers.js";
 import { openSeatQrScanner } from "../shared/seat-qr-scanner.js";
+import { handlePushNudgeClick } from "../shared/push-nudge.js";
 
 let selfAttendanceActionInFlight = false;
 
@@ -36,6 +37,9 @@ export function bindDealerOpsActionEvents() {
 
       const user = auth.currentUser;
       const tid = getTournamentId();
+
+      // 알림 꺼짐 안내 — 「알림 켜기」 / 「나중에」
+      if (handlePushNudgeClick(e.target, user?.uid, () => renderDealerOps())) return;
 
       // QR 착석 확인 — 앱 안에서 테이블 QR 찍기
       if (e.target.closest("[data-seat-qr-scan]")) {

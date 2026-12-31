@@ -7,6 +7,7 @@
 import { db, getMessagingSafe } from "../firebase.js";
 import { deleteToken, getToken, onMessage } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging.js";
 import {
+  deleteField,
   doc,
   getDoc,
   serverTimestamp,
@@ -17,6 +18,29 @@ export const FCM_VAPID_KEY =
   "BAZXsr3GQtq_nPLrF7C89mr3ejM7DbS-cBBfWNZzHfcHggNier7C2fbIG0uex3DZl8ykVxbqrli54cCdLkena94";
 
 let foregroundBadgeListenerBound = false;
+
+/**
+ * 토큰 → users.fcmTokens 맵 키 (functions/push-common.js pushTokenKey 와 같아야 한다).
+ * 예전엔 fcmToken 하나만 저장해 같은 계정의 기기가 둘 이상이면 마지막으로 연 기기만 알림을 받았다.
+ */
+export function pushTokenKey(token) {
+  return "t_" + String(token || "").slice(-40).replace(/[^A-Za-z0-9_]/g, "_");
+}
+
+function pushDevicePlatform() {
+  if (typeof navigator === "undefined") return "";
+  const ua = navigator.userAgent || "";
+  const os = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+    ? "ios"
+    : /Android/i.test(ua) ? "android" : /Mac/i.test(ua) ? "mac" : /Win/i.test(ua) ? "windows" : "other";
+  let standalone = false;
+  try {
+    standalone = navigator.standalone === true || window.matchMedia?.("(display-mode: standalone)")?.matches === true;
+  } catch (_) {
+    /* ignore */
+  }
+  return standalone ? `${os}-app` : os;
+}
 let messagingIdbRepairAttempted = false;
 
 function isMessagingIdbNotFoundError(err) {
@@ -86,13 +110,17 @@ async function getFreshFcmToken(uid, messaging, registration, vapidKey = FCM_VAP
   let token = await getFcmTokenWithIdbRepair(messaging, registration, vapidKey);
   if (!token || !uid) return token;
   let dead = "";
+  let deadByKey = false;
   try {
     const snap = await getDoc(doc(db, "users", uid));
     dead = snap.exists() ? String(snap.get("fcmTokenDead") || "") : "";
+    const deadMap = snap.exists() ? snap.get("fcmTokensDead") : null;
+    deadByKey = !!(deadMap && typeof deadMap === "object" && deadMap[pushTokenKey(token)]);
   } catch (_) {
     return token;
   }
-  if (!dead || dead !== token) return token;
+  if (!deadByKey && (!dead || dead !== token)) return token;
+  const deadToken = token;
   try {
     await deleteToken(messaging);
   } catch (err) {
@@ -105,7 +133,7 @@ async function getFreshFcmToken(uid, messaging, registration, vapidKey = FCM_VAP
     /* ignore */
   }
   token = await getFcmTokenWithIdbRepair(messaging, registration, vapidKey);
-  return token && token !== dead ? token : "";
+  return token && token !== dead && token !== deadToken ? token : "";
 }
 
 function resolveSeatNotifyTag(data = {}) {
@@ -322,18 +350,52 @@ export function alertFcmRegistrationResult(r) {
   alert("알림 설정에 실패했습니다. 잠시 후 다시 시도해 주세요.");
 }
 
+/** 이 기기가 마지막으로 어느 계정에 어떤 토큰을 저장했는지 — 로그아웃 때 그 계정 목록에서 이 기기를 뺀다 */
+const PUSH_DEVICE_STORE_KEY = "hanpit_push_device_v1";
+
+/**
+ * 로그아웃 — 이 기기 토큰을 그 계정의 기기 목록에서 뺀다. 안 그러면 같은 휴대폰으로 다른 계정에
+ * 로그인해도 예전 계정 알림까지 계속 온다(공용 휴대폰). 실패해도 로그아웃은 막지 않는다.
+ */
+export async function forgetThisDevicePushToken(uid) {
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(PUSH_DEVICE_STORE_KEY) || "null");
+  } catch (_) {
+    saved = null;
+  }
+  if (!uid || !saved || saved.uid !== uid || !saved.token) return;
+  try {
+    const ref = doc(db, "users", uid);
+    const snap = await getDoc(ref);
+    const patch = { fcmTokens: { [pushTokenKey(saved.token)]: deleteField() } };
+    if (snap.exists() && String(snap.get("fcmToken") || "") === saved.token) patch.fcmToken = "";
+    await setDoc(ref, patch, { merge: true });
+    localStorage.removeItem(PUSH_DEVICE_STORE_KEY);
+  } catch (err) {
+    console.debug("[fcm-web-push] forgetThisDevicePushToken:", err);
+  }
+}
+
 export async function saveUserFcmToken(uid, token) {
   if (!uid || !token) return;
   await setDoc(
     doc(db, "users", uid),
     {
+      // 마지막으로 연 기기 (예전 코드 호환) + 기기별 목록 — 서버는 최근 기기 여러 대에 모두 보낸다
       fcmToken: token,
+      fcmTokens: { [pushTokenKey(token)]: { token, at: Date.now(), platform: pushDevicePlatform() } },
       // 푸시 문구 언어(화면에서 고른 언어 — js/shared/i18n.js)
       lang: (typeof window !== "undefined" && window.HANPIT_LANG) || "ko",
       updatedAtServer: serverTimestamp()
     },
     { merge: true }
   );
+  try {
+    localStorage.setItem(PUSH_DEVICE_STORE_KEY, JSON.stringify({ uid, token }));
+  } catch (_) {
+    /* ignore */
+  }
 }
 
 /**

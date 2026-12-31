@@ -1,6 +1,7 @@
 /** 운영자 → 딜러 호출 푸시 (index.js 에서 분리) */
 const {onDocumentWritten} = require("firebase-functions/v2/firestore");
-const {toMillis, PUSH_APP_TITLE, pushLangOf, PUSH_TEXT, resolveTargetUrlForPush, deadTokenWrite} = require("./push-common");
+const {FieldValue} = require("firebase-admin/firestore");
+const {toMillis, PUSH_APP_TITLE, pushLangOf, PUSH_TEXT, resolveTargetUrlForPush, userPushTokens, sendToUserDevices} = require("./push-common");
 
 function buildDealerCallNotifier({db, messaging}) {
   /* =====================================================================
@@ -42,8 +43,8 @@ function buildDealerCallNotifier({db, messaging}) {
 
       const userRef = db.doc(`users/${uid}`);
       const userSnap = await userRef.get();
-      const token = userSnap.exists ? String(userSnap.get("fcmToken") || "").trim() : "";
-      if (!token) {
+      const userData = userSnap.exists ? userSnap.data() || {} : {};
+      if (!userPushTokens(userData).length) {
         console.info("[notifyDealerCall] no fcm token", uid);
         return;
       }
@@ -53,9 +54,11 @@ function buildDealerCallNotifier({db, messaging}) {
       const targetUrl = resolveTargetUrlForPush(
         tid ? `./global-layout.html?tournamentId=${encodeURIComponent(tid)}` : "./global-layout.html"
       );
-      try {
-        await messaging.send({
-          token,
+      const r = await sendToUserDevices(
+        messaging,
+        userRef,
+        userData,
+        {
           data: {
             title: PUSH_APP_TITLE,
             body: PUSH_TEXT[callLang].call(who),
@@ -74,14 +77,10 @@ function buildDealerCallNotifier({db, messaging}) {
             fcmOptions: {link: targetUrl},
             headers: {Urgency: "high", TTL: "600"}
           }
-        });
-      } catch (err) {
-        const code = String(err?.code || "");
-        console.error("[notifyDealerCall] FCM send failed", uid, code, err?.message || err);
-        if (code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered") {
-          await userRef.set(deadTokenWrite(token), {merge: true});
-        }
-      }
+        },
+        FieldValue
+      );
+      if (r.error) console.error("[notifyDealerCall] FCM send failed", uid, String(r.error?.code || ""), r.error?.message || r.error);
     }
   );
 

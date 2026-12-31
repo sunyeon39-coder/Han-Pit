@@ -96,6 +96,18 @@ export async function logout() {
   } catch {
     /* ignore */
   }
+  // 이 기기를 이 계정의 알림 기기 목록에서 뺀다 (공용 휴대폰에서 다른 계정 알림이 계속 오지 않게)
+  try {
+    const uid = auth.currentUser?.uid;
+    if (uid) {
+      await Promise.race([
+        import("./shared/fcm-web-push.js").then((m) => m.forgetThisDevicePushToken(uid)),
+        new Promise((r) => setTimeout(r, 1500))
+      ]);
+    }
+  } catch {
+    /* ignore */
+  }
   clearOAuthRedirectPending();
   clearLocalSessionCaches();
   await signOut(auth);
