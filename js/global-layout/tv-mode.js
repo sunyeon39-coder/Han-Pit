@@ -138,10 +138,18 @@ function render() {
   root.classList.toggle("is-worker", !canManageGlobalLayoutOps());
   root.querySelector(".gl-tv__clock").textContent = clockText(now);
   // 「QR 찍기」 — QR 착석 확인이 켜진 대회에서, 근무자 화면이나 휴대폰에서만 (벽 TV 로 띄운 관리자 PC 에는 안 보이게)
+  // 근무자: 머리 아래 큰 버튼 하나 / 휴대폰으로 TV 를 보는 관리자: 머리의 작은 버튼 (2026-12-31)
+  const seatCheckOn = getDisplaySettings().seatCheckAt > 0;
+  const isWorker = !canManageGlobalLayoutOps();
   const qrBtn = root.querySelector("[data-tv-qr]");
   if (qrBtn) {
-    const showQr = getDisplaySettings().seatCheckAt > 0 && (!canManageGlobalLayoutOps() || layoutIsMobile());
+    const showQr = seatCheckOn && !isWorker && layoutIsMobile();
     if (qrBtn.hidden === showQr) qrBtn.hidden = !showQr;
+  }
+  const qrBig = root.querySelector("[data-tv-qr-big]");
+  if (qrBig) {
+    const showBig = seatCheckOn && isWorker;
+    if (qrBig.hidden === showBig) qrBig.hidden = !showBig;
   }
   syncTvPushNudge();
   // 첫 데이터 전 — "교대 없음/대기자 없음/0 근무"가 잠깐 보였다 바뀌는 깜빡임 방지
@@ -152,7 +160,8 @@ function render() {
   if (waitingUnconfirmedSelfOnly) waiting.length = 0;
   const tvWaitingReady = GL.globalWaitingServerSynced === true || waiting.length > 0;
   renderTopic();
-  root.querySelector(".gl-tv__stats").innerHTML = !tvSeatsReady ? "" : `
+  // 근무자에겐 근무·빈 Seat·대기 숫자 없이 「내 자리」/내 대기 순서만 (2026-12-31)
+  root.querySelector(".gl-tv__stats").innerHTML = !tvSeatsReady ? "" : !canManageGlobalLayoutOps() ? myQueueChipHtml(waiting, seats) : `
     <span><b>${occupied}</b> 근무</span>
     <span><b>${seats.filter((s) => isEmptyPerson(String(s?.person || "").trim()) && !blockedIds.has(String(s?.seatId || "").trim()) && !isUnassignedSeat(s)).length}</b> 빈 Seat</span>
     <span><b>${waiting.length}</b> 대기</span>${myQueueChipHtml(waiting, seats)}`;
@@ -274,6 +283,10 @@ export function openTvMode() {
       </div>
       <div class="gl-tv__stats"></div>
     </header>
+    <button type="button" class="gl-tv__qr-big" data-tv-qr-big hidden>
+      <span class="gl-tv__qr-big-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg></span>
+      <span class="gl-tv__qr-big-text"><b>QR 찍기</b><small>자리에 앉으면 테이블 QR 을 찍어 주세요</small></span>
+    </button>
     <div class="gl-tv__push" hidden></div>
     <div class="gl-tv__topic" hidden>
       <span class="gl-tv__topic-badge">TOPIC</span>
@@ -299,7 +312,7 @@ export function openTvMode() {
       if (box) box.dataset.state = "-";
       syncTvPushNudge();
     })) return;
-    if (el?.closest("[data-tv-qr]")) {
+    if (el?.closest("[data-tv-qr], [data-tv-qr-big]")) {
       openSeatQrScanner();
       return;
     }
