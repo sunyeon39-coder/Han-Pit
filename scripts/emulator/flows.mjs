@@ -344,6 +344,7 @@ await step("밀어내기 예약 — 옮겨 갈 딜러 알림에 체인 표시 �
   if (!B) throw new Error("대기자 없음");
   const s1 = await seatBy("seat_t01");
   const s2 = await seatBy("seat_t02");
+  await waitFor("대기 줄 표시", async () => !!(await widOf(B)), 15000); // 앞 단계 직후 대기 목록이 다시 그려지는 중일 수 있다
   await click(`[data-wid="${await widOf(B)}"]`);
   await sleep(300);
   await click(`[data-assign-seat="seat_t01"]`);

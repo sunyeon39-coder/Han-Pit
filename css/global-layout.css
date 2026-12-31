@@ -5793,3 +5793,22 @@ body.gl-seat-place-mode.gl-event-paint .pc-canvas .seat-box { cursor: copy; }
 .gl-paint-list .gl-paint-list__date:first-child { margin-top: -6px; }
 .gl-paint-list .gl-paint-list__date.is-today { color: #3ddbc4; }
 .gl-paint-list .gl-paint-list__date em { margin-left: 6px; font-style: normal; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: rgba(61, 219, 196, 0.16); }
+
+/* PC 배치도 Seat 크기 고정 — 「Seat 배치」 칸(js/global-layout/seat-place-grid.js SEAT_W·SEAT_H)과 같은 값.
+   예전엔 Seat 크기가 이름·배지 따라 달라지고 칸은 그 중간값으로 계산돼, 이름 있는 Seat 이 생기면
+   칸 높이가 60→64 로 바뀌어 먼저 맞춘 Seat 과 칸이 어긋났다 (2026-12-31) */
+body.page-global-layout:not(.gl-mobile-mode) .pc-canvas .seat-box {
+  box-sizing: border-box;
+  width: 92px;
+  min-width: 92px;
+  min-height: 64px;
+  /* 이름 줄(22px)까지 64px 안에 — 위아래 10px 이면 67px 로 커져 칸을 넘었다 */
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+body.page-global-layout:not(.gl-mobile-mode) .pc-canvas .seat-box .seat-person {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

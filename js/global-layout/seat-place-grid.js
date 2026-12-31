@@ -20,8 +20,15 @@ import { showToast } from "../shared/toast.js";
 
 /** 칸 안쪽 여백 — Seat 은 칸 왼쪽 위에서 이만큼 들어가 놓인다 */
 const CELL_INSET = 5;
-const FALLBACK_SEAT_W = 108;
-const FALLBACK_SEAT_H = 78;
+/**
+ * 칸 = 고정 Seat 크기 (css/global-layout.css 「PC 배치도 Seat 크기 고정」 과 같은 값).
+ * 예전엔 지금 Seat 들의 중간 크기로 칸을 계산해, 이름 있는 Seat 이 생기는 등 크기가 바뀌면
+ * 칸 간격(60→64)이 달라져 먼저 맞춘 Seat 과 칸이 어긋났다 (2026-12-31).
+ */
+const SEAT_W = 92;
+const SEAT_H = 64;
+const FALLBACK_SEAT_W = SEAT_W;
+const FALLBACK_SEAT_H = SEAT_H;
 /** Seat 오른쪽·아래로 몇 칸 더 깔지 */
 const EXTRA_CELLS = 4;
 /** 격자 시작점과 칸 사이 간격(px, 캔버스 좌표) */
@@ -42,6 +49,10 @@ export function setSeatPlaceMode(on) {
   if (!GL.seatPlaceMode) closePlacePopover();
   document.body.classList.toggle("gl-seat-place-mode", GL.seatPlaceMode);
   renderSeatPlaceGrid();
+  if (GL.seatPlaceMode) {
+    const off = countOffGridSeats();
+    if (off) showToast(`칸에 안 맞는 Seat ${off}개 — 「칸에 맞추기」로 한 번에 정리할 수 있어요.`, { durationMs: 5000 });
+  }
   syncPlaceToggleButton();
   // 이벤트 지정·스페이스 이동 상태 정리 (seat-event-paint.js)
   document.dispatchEvent(new CustomEvent("gl:seat-place-mode", { detail: GL.seatPlaceMode }));
@@ -105,9 +116,9 @@ function clusterCenters(values, tol) {
  * Seat 위치와 상관없이 늘 같은 칸이라, 한 번 칸에 맞춘 Seat 은 계속 칸에 고정된다.
  */
 function gridGeometry(rects, extentW = 0, extentH = 0) {
-  // 4px 단위로 올림 — Seat 크기가 1~2px 흔들려도 칸이 바뀌지 않게
-  const seatW = Math.ceil(median(rects.map((r) => r.w), FALLBACK_SEAT_W) / 4) * 4;
-  const seatH = Math.ceil(median(rects.map((r) => r.h), FALLBACK_SEAT_H) / 4) * 4;
+  // 고정 크기 — Seat 내용(이름·배지)이 바뀌어도 칸이 움직이지 않게
+  const seatW = SEAT_W;
+  const seatH = SEAT_H;
   const pitchX = seatW + GAP_X;
   const pitchY = seatH + GAP_Y;
   const maxRight = Math.max(0, ...rects.map((r) => r.x + r.w));
@@ -210,6 +221,18 @@ export function renderSeatPlaceGrid() {
   layer.style.width = `${(xLines[xLines.length - 1] || 0) + cw}px`;
   layer.style.height = `${(yLines[yLines.length - 1] || 0) + ch}px`;
   layer.innerHTML = parts.join("");
+}
+
+/** 칸 시작점에 놓이지 않은 Seat 수 (칸 크기를 고정하기 전에 맞춘 Seat 등) */
+export function countOffGridSeats() {
+  const inner = getInner();
+  if (!inner) return 0;
+  const { pitchX, pitchY } = gridGeometry([]);
+  const on = (v, pitch) => {
+    const k = (v - GRID_ORIGIN) / pitch;
+    return k >= -0.01 && Math.abs(k - Math.round(k)) * pitch < 1.5;
+  };
+  return seatRects(inner).filter((r) => r.id && !(on(r.x, pitchX) && on(r.y, pitchY))).length;
 }
 
 /* ---------------- 기존 Seat 전부 칸에 맞추기 ---------------- */
