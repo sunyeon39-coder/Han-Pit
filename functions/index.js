@@ -580,3 +580,9 @@ exports.clearCheckedOutSeats = buildCheckoutSeatClear({db, region: "asia-northea
  * ===================================================================== */
 const {buildTournamentPurge} = require("./tournament-purge");
 exports.purgeTournament = buildTournamentPurge({region: "asia-northeast3", systemAdminEmails: SYSTEM_ADMIN_EMAILS}).purgeTournament;
+
+/* =====================================================================
+ * QR 착석 확인 — 근무자가 테이블 QR 을 찍으면 seat-check.html 이 부른다 (functions/seat-check.js)
+ * ===================================================================== */
+const {buildSeatCheck} = require("./seat-check");
+exports.seatCheckIn = buildSeatCheck({db, region: "asia-northeast3"}).seatCheckIn;

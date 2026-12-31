@@ -91,6 +91,8 @@ import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { updateShiftRevealBanner } from "./shift-reveal-banner.js";
 import { updateSwapStallBanner } from "./swap-stall-banner.js";
 import { watchOpsNote } from "./ops-note.js";
+import { watchSeatChecks } from "./seat-check.js";
+import { syncSeatQrButton } from "./seat-qr-modal.js";
 import { isSystemAdminEmail } from "../shared/auth-helpers.js";
 import {
   globalLayoutTournamentMeta,
@@ -473,6 +475,8 @@ export function startGlobalLayoutApp() {
       updateShiftRevealBanner();
       updateSwapStallBanner();
       watchOpsNote(); // 관리자일 때만, 이미 구독 중이면 아무것도 안 함
+      watchSeatChecks(); // QR 착석 확인 — 관리자 + 기능 켜짐일 때만, 이미 구독 중이면 아무것도 안 함
+      syncSeatQrButton(); // 헤더 「QR」 — 관리자에게만
       if (isTypingInPanel()) return;
       if (layoutIsMobile()) return; // 휴대폰은 항상 TV 화면
       updateCanvasSeatTimerClasses();

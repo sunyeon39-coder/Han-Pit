@@ -61,6 +61,61 @@ body.page-global-layout.has-topic-bar #app {
   text-shadow: none;
 }
 
+/* QR 착석 확인 (js/global-layout/seat-check.js) — 카드 왼쪽 위 모서리 바깥.
+   ✓ 찍음 · ⏳ 기다리는 중 · ⚠ 교대 기한 지나도 안 찍음(카드 테두리도 빨갛게) */
+.pc-canvas .seat-box .seat-check-badge {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: auto;
+  cursor: default;
+}
+
+.pc-canvas .seat-box .seat-check-badge[hidden] {
+  display: none;
+}
+
+.pc-canvas .seat-box .seat-check-badge[data-state="ok"] {
+  background: #16a34a;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.pc-canvas .seat-box .seat-check-badge[data-state="waiting"] {
+  background: rgba(8, 14, 28, 0.92);
+  color: #fbbf24;
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  font-size: 11px;
+}
+
+.pc-canvas .seat-box .seat-check-badge[data-state="missing"] {
+  background: #dc2626;
+  color: #ffffff;
+  border: 1px solid #ffffff;
+  min-width: 24px;
+  height: 24px;
+  top: -11px;
+  left: -11px;
+  font-size: 14px;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.35);
+}
+
+.pc-canvas .seat-box.is-seat-check-missing {
+  outline: 3px solid #dc2626;
+  outline-offset: 2px;
+}
+
 /* 이력(시계) 버튼 — 예전엔 카드 안 오른쪽 위에 있어 "SEAT 29" 글자를 덮었다.
    카드 모서리 바깥으로 빼고, 마우스가 있는 기기에선 카드에 올렸을 때만 보인다. */
 .pc-canvas .seat-box .seat-history-btn {
@@ -5501,6 +5556,10 @@ body.gl-conn-down .gl-stall-banner { display: none; }
 body.page-global-layout { --gl-memo-h: 0px; }
 body.page-global-layout.has-ops-note-bar:not(.gl-mobile-mode) { --gl-memo-h: 46px; }
 .gl-ops-note-btn { position: relative; }
+/* QR 착석 확인 켜져 있으면 초록 테두리 (js/global-layout/seat-qr-modal.js) */
+.gl-seat-qr-btn.is-on { border-color: #22c55e; color: #bbf7d0; }
+.gl-seat-qr__status { margin: 0 0 10px; font-weight: 800; font-size: 15px; color: rgba(238, 242, 255, 0.7); }
+.gl-seat-qr__status.is-on { color: #4ade80; }
 .gl-ops-note-btn.has-new { border-color: #d4a94a; color: #f3e3b8; }
 .gl-ops-note-btn.has-new::after {
   content: "";

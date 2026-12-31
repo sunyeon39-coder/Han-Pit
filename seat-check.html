@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HAN Pit 착석 확인</title>
+  <link rel="manifest" href="./manifest.json?v=20261226120603" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#060c17" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="./css/seat-check.css?v=20261226120603" />
+</head>
+<body>
+  <!-- QR 착석 확인 — 테이블 QR 을 찍으면 열린다 (js/seat-check.js) -->
+  <main id="seatCheckRoot" class="sc" data-tone="">
+    <img class="sc__mark" src="./icons/han-pit-wordmark.png" alt="Han Pit" width="160" height="40" decoding="async" />
+    <div id="seatCheckIcon" class="sc__icon" aria-hidden="true">…</div>
+    <h1 id="seatCheckTitle" class="sc__title">착석 확인 중</h1>
+    <p id="seatCheckDetail" class="sc__detail">잠시만 기다려 주세요</p>
+    <div class="sc__actions">
+      <button id="seatCheckRetry" class="sc__btn" type="button" hidden>다시 시도</button>
+      <a id="seatCheckApp" class="sc__btn sc__btn--ghost" href="./hub.html">한핏 열기</a>
+    </div>
+  </main>
+  <script type="module" src="./js/seat-check.js?v=20261226120603"></script>
+</body>
+</html>

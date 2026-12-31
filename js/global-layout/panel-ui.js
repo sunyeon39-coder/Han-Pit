@@ -28,6 +28,7 @@ import { canManageGlobalLayoutOps, canViewGlobalLayoutSeatHistory } from "./ops-
 import { seatAlertClass } from "../shared/seat-alert.js";
 import { getRemoteStagedForSeat, remoteStagedLabel, isRemoteStagedOwnOnly } from "./remote-staged-seats.js";
 import { renderWaiting } from "./panel-waiting.js";
+import { applySeatCheckBadge } from "./seat-check.js";
 import { chainPreviewHtml, renderSeatPanel } from "./panel-seat-list.js";
 export { getDefaultEventBoxForNewSeat, renderSeatPanel, updateSeatPanelTimers } from "./panel-seat-list.js";
 export { normalizeWaitSearch, renderWaiting, updateWaitingTimersInPanel } from "./panel-waiting.js";
@@ -116,6 +117,7 @@ function buildGlobalSeatBoxState(s, idx, paletteMap) {
     y,
     innerHtml: `
         ${historyBtnHtml}
+        <span class="seat-check-badge" hidden></span>
         ${seatGameBadgeHtml(gameState)}
         <div class="seat-title" aria-label="SEAT ${escapeHtml(canvasLabel)}">${escapeHtml(canvasLabel)}</div>
         <div class="${personClass}">${escapeHtml(name)}</div>
@@ -149,6 +151,7 @@ export function updateCanvasSeatTimerClasses() {
   root.querySelectorAll(".seat-box[data-seat-id]").forEach((box) => {
     const id = String(box.getAttribute("data-seat-id") || "").trim();
     const s = seatById.get(id);
+    applySeatCheckBadge(box, s, now);
     if (!s || isEmptyPerson(String(s.person || "").trim())) {
       box.classList.remove("t-green", "t-yellow", "t-orange", "t-red");
       return;

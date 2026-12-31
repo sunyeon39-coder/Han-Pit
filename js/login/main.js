@@ -46,6 +46,7 @@ import {
   openCurrentUrlInIosSystemSafari,
   copyCurrentUrlToClipboard
 } from "../shared/google-oauth-environment.js";
+import { takePendingSeatCheckUrl } from "../shared/pending-seat-check.js";
 
 instantDismissAllBootLoaders();
 
@@ -183,8 +184,14 @@ function scheduleLoginProfileBackgroundSync(user) {
 }
 
 function redirectToHubImmediately() {
-  void prefetchHubTournamentsCache();
   void bootstrapAppPush(auth.currentUser?.uid);
+  // 로그인 전에 테이블 QR 을 찍었으면 착석 확인 화면으로 돌아간다 (js/seat-check.js)
+  const seatCheckUrl = takePendingSeatCheckUrl();
+  if (seatCheckUrl) {
+    location.replace(seatCheckUrl);
+    return;
+  }
+  void prefetchHubTournamentsCache();
   location.replace("./hub.html");
 }
 
