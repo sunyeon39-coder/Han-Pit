@@ -330,7 +330,10 @@ body.gl-tv-theme .pc-canvas .seat-box:not(.selected):not(.seat-alert-on):not(.is
 }
 body.gl-tv-theme .pc-canvas .seat-box.selected:not(.seat-alert-on):not(.is-pending-assign):not(.is-confirm-blink) {
   border-color: var(--tv-teal) !important;
-  background: var(--tv-teal-soft) !important;
+  /* 선택돼도 이벤트 색 띠는 보이게 — 예전엔 청록 배경이 덮어 이벤트를 지정해도 색이 안 바뀐 것처럼 보였다 */
+  background:
+    linear-gradient(90deg, var(--tv-stripe) 0 5px, transparent 5px) padding-box no-repeat,
+    var(--tv-teal-soft) !important;
 }
 
 /* 글자: SEAT 번호는 시간 색(초록→빨강), 비었으면 노랑 · 이름은 흰색 */

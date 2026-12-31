@@ -135,6 +135,9 @@ function onToolbarClick(e) {
   }
   setEventPaint({ eventId, boxId, label: String(pick.getAttribute("data-paint-label") || eventId), color: colorForEvent(eventId) });
   closeList();
+  // 먼저 끌어서 골라 둔 Seat 이 있으면 바로 그 이벤트로
+  const selected = [...(GL.selectedSeatIds || [])];
+  if (selected.length) void applyPaintTo(selected);
 }
 
 export function setEventPaint(next) {
@@ -155,7 +158,10 @@ async function applyPaintTo(seatIds) {
       : !(String(s.currentEventId || s.mappedEventId || "").trim() === eventId && String(s.boxId || "").trim() === boxId)
   );
   if (!targets.length) {
+    seats.forEach((s) => GL.selectedSeatIds.delete(String(s.seatId || "").trim()));
     if (seats.length) showToast(toUnassigned ? "이미 모두 미지정이에요." : `이미 모두 「${label}」 이에요.`);
+    const { flushOptimisticGlobalLayoutUi } = await import("./optimistic-seat-mutation.js");
+    flushOptimisticGlobalLayoutUi();
     return;
   }
   const seated = targets.filter((s) => !isEmptyPerson(String(s.person || "").trim()));
@@ -171,6 +177,8 @@ async function applyPaintTo(seatIds) {
   try {
     const { bulkMoveSeatsToCard } = await import("./fs-seat-crud.js");
     const res = await bulkMoveSeatsToCard(targets, eventId, boxId);
+    // 지정한 Seat 은 선택을 푼다 — 선택 테두리가 새 이벤트 색을 가리지 않게
+    seats.forEach((s) => GL.selectedSeatIds.delete(String(s.seatId || "").trim()));
     const failed = res.failed.length;
     if (failed) {
       window.alert(`Seat ${res.done.length}개는 바꿨지만 ${failed}개는 실패했어요. 화면을 새로고침해 확인해 주세요.`);
@@ -185,6 +193,8 @@ async function applyPaintTo(seatIds) {
     applying = false;
     const { flushOptimisticGlobalLayoutUi } = await import("./optimistic-seat-mutation.js");
     flushOptimisticGlobalLayoutUi();
+    const { refreshGlobalLayoutAlignButtonState } = await import("./canvas-viewport.js");
+    refreshGlobalLayoutAlignButtonState();
   }
 }
 
