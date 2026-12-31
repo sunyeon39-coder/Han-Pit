@@ -11,7 +11,7 @@
 import { GL } from "./state.js";
 import { canManageGlobalLayoutOps } from "./ops-access.js";
 import { escapeHtml, isEmptyPerson } from "./utils.js";
-import { getSeatAddEventOptions, resolveSeatAddBoxForEvent } from "./seat-add-event-picker.js";
+import { getSeatAddEventOptionsByDate, resolveSeatAddBoxForEvent } from "./seat-add-event-picker.js";
 import { getEventBoxPaletteClass } from "./event-box-palette.js";
 import { isUnassignedSeat, UNASSIGNED_BOX_ID, UNASSIGNED_EVENT_ID } from "./unassigned-seat.js";
 import { showToast } from "../shared/toast.js";
@@ -92,9 +92,10 @@ async function openList() {
   list.innerHTML = `<li><button type="button" disabled>불러오는 중…</button></li>`;
   list.hidden = false;
   btn.setAttribute("aria-expanded", "true");
-  let opts = [];
+  // 날짜별로 묶어서 — 오늘(운영일) 묶음에 표시하고 그 자리로 스크롤
+  let groups = [];
   try {
-    opts = await getSeatAddEventOptions();
+    groups = await getSeatAddEventOptionsByDate();
   } catch (err) {
     console.warn("event paint options:", err);
   }
@@ -102,12 +103,21 @@ async function openList() {
   const row = (id, box, label, sub, color) =>
     `<li><button type="button" role="option" data-paint-pick="${escapeHtml(id)}" data-paint-box="${escapeHtml(box)}" data-paint-label="${escapeHtml(label)}" class="${paint?.eventId === id ? "is-active" : ""}"><span class="gl-paint-btn__dot" style="--paint-color:${color}"></span>${escapeHtml(label)}${sub ? `<small>${escapeHtml(sub)}</small>` : ""}</button></li>`;
   list.innerHTML =
-    (opts.length
-      ? opts.map((o) => row(o.id, o.boxId || "", o.label, o.title && o.title !== o.label ? o.title : "", colorForEvent(o.id))).join("")
+    (groups.length
+      ? groups
+          .map(
+            (g) =>
+              `<li class="gl-paint-list__date${g.isToday ? " is-today" : ""}" role="presentation"${g.isToday ? " data-paint-today" : ""}>${escapeHtml(g.label)}${g.isToday ? ` <em>오늘</em>` : ""}</li>` +
+              g.items.map((o) => row(o.id, o.boxId || "", o.label, o.title && o.title !== o.label ? o.title : "", colorForEvent(o.id))).join("")
+          )
+          .join("")
       : `<li><button type="button" disabled>카드가 없습니다 — index「카드 관리」에서 먼저 만들어 주세요</button></li>`) +
     `<li class="gl-paint-list__sep" role="presentation"></li>` +
     row(UNASSIGNED_EVENT_ID, UNASSIGNED_BOX_ID, "미지정(회색)으로", "", UNASSIGNED_COLOR) +
     (paint ? `<li><button type="button" data-paint-off>지정 끄기</button></li>` : "");
+  // 지금 고른 이벤트, 없으면 오늘 날짜 머리글이 보이게
+  const focus = list.querySelector("button.is-active")?.closest("li") || list.querySelector("[data-paint-today]");
+  if (focus) list.scrollTop = Math.max(0, focus.offsetTop - (focus.matches("[data-paint-today]") ? 4 : 40));
 }
 
 function onToolbarClick(e) {

@@ -5776,3 +5776,20 @@ body.gl-seat-place-mode.gl-event-paint .pc-canvas .seat-box { cursor: copy; }
 .gl-paint-list .gl-paint-list__sep { height: 1px; margin: 4px 2px; background: rgba(255, 255, 255, 0.1); }
 .gl-paint-hint { font-size: 12px; opacity: 0.7; white-space: nowrap; align-self: center; }
 .gl-place-pop__sub { margin-left: 6px; font-size: 11px; font-weight: 600; opacity: 0.6; }
+/* 이벤트 지정 목록 — 날짜 머리글 */
+.gl-paint-list .gl-paint-list__date {
+  position: sticky;
+  top: -6px;
+  z-index: 1;
+  margin: 6px -6px 2px;
+  padding: 7px 14px 5px;
+  background: #141a26;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: rgba(233, 237, 245, 0.62);
+}
+.gl-paint-list .gl-paint-list__date:first-child { margin-top: -6px; }
+.gl-paint-list .gl-paint-list__date.is-today { color: #3ddbc4; }
+.gl-paint-list .gl-paint-list__date em { margin-left: 6px; font-style: normal; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: rgba(61, 219, 196, 0.16); }

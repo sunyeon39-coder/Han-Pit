@@ -3,7 +3,8 @@ import {
   getEventCardIdFromRecord,
   parseEventInstanceDocId
 } from "../shared/tournament-event-instance.js";
-import { fetchEventCardsForSeatEdit } from "./tournament-events.js";
+import { fetchEventCardsForSeatEdit, fetchTournamentEvents } from "./tournament-events.js";
+import { getOperationalEventDate } from "../shared/tournament-event-instance.js";
 import { resolveBoxIdForEventId } from "./event-box-resolve.js";
 import { writePersistedSeatAddForm } from "./seat-add-form-persist.js";
 import { GL } from "./state.js";
@@ -242,6 +243,44 @@ export async function getSeatAddEventOptions() {
     title: String(ev.title || ev.id || ""),
     boxId: String(ev.boxId || "")
   }));
+}
+
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+/**
+ * 대회 전체 이벤트를 날짜별로 — 「Seat 배치」 이벤트 지정 목록 (seat-event-paint.js).
+ * 운영일 카드만 보여 주는 getSeatAddEventOptions 와 달리 모든 날짜를 날짜 머리글로 묶는다.
+ * @returns {Promise<Array<{ date: string, label: string, isToday: boolean, items: Array<{id,label,title,boxId}> }>>}
+ */
+export async function getSeatAddEventOptionsByDate() {
+  let events = [];
+  try {
+    events = await fetchTournamentEvents(); // 날짜 → 시작 시각 순으로 정렬돼 온다
+  } catch (err) {
+    console.warn("getSeatAddEventOptionsByDate:", err);
+    events = seatAddEventsCache;
+  }
+  const today = getOperationalEventDate();
+  const groups = new Map();
+  for (const ev of events) {
+    const date = String(ev.date || "").trim();
+    if (!groups.has(date)) groups.set(date, []);
+    groups.get(date).push({
+      id: String(ev.id || ""),
+      label: eventCardDisplayId(ev, ev.id),
+      title: String(ev.title || ev.id || ""),
+      boxId: String(ev.boxId || "")
+    });
+  }
+  const dateLabel = (date) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (!m) return date || "날짜 없음";
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return `${Number(m[2])}월 ${Number(m[3])}일 (${WEEKDAYS[d.getDay()]})`;
+  };
+  return [...groups.entries()]
+    .sort(([a], [b]) => (!a ? 1 : !b ? -1 : a.localeCompare(b)))
+    .map(([date, items]) => ({ date, label: dateLabel(date), isToday: date === today, items }));
 }
 
 /** 카드를 골랐을 때 채울 Box ID — 패널 Seat 추가와 같은 규칙 */
