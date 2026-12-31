@@ -396,7 +396,6 @@ export function maybeOpenTvModeFromUrl() {
 
 let fab = null;
 let autoOpened = false;
-let autoOpenedForWorker = false;
 
 /**
  * 근무자(운영 권한 없음) — 기기와 관계없이 처음부터 TV 화면. 닫아도 오른쪽 아래 TV 버튼으로 다시 연다.
@@ -420,13 +419,11 @@ export function syncMobileTvEntry() {
   // 관리자가 휴대폰에서 자동으로 열린 TV 를 보다가 화면을 펼치면(PC·태블릿 폭) 배치도로
   if (admin && !mobile && autoOpened && root) {
     autoOpened = false;
-    autoOpenedForWorker = false;
     closeTvMode();
     return;
   }
   if ((!admin || mobile) && !root) {
     autoOpened = true;
-    autoOpenedForWorker = !admin;
     openTvMode();
   }
 }

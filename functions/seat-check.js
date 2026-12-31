@@ -29,16 +29,24 @@ function toMillis(v) {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** seatId 로 Seat 문서 찾기 — 같은 seatId 문서가 여럿이면(이동 중 잔재) 사람이 있는 쪽 */
-async function findSeatRef(db, tid, sid) {
+/**
+ * seatId 로 Seat 문서 찾기 — 같은 seatId 문서가 여럿이면(카드 이동 중 잔재) 찍은 본인이 배정된 쪽 →
+ * 사람이 있는 쪽 → 아무거나. (예전엔 사람 있는 쪽만 골라, 본인이 다른 문서에 교대로 들어올 사람이면
+ * not_assigned 로 거절될 수 있었다)
+ */
+async function findSeatRef(db, tid, sid, uid = "") {
   const snap = await db.collection(`tournaments/${tid}/global_seats`).where("seatId", "==", sid).get();
   const docs = snap.docs || [];
   if (docs.length) {
+    const mine = uid ? docs.find((d) => {
+      const x = d.data() || {};
+      return norm(x.incomingPersonUid) === uid || norm(x.personUid) === uid;
+    }) : null;
     const withPerson = docs.find((d) => {
       const x = d.data() || {};
       return norm(x.incomingPersonUid) || (norm(x.personUid) && norm(x.person) !== "비어있음");
     });
-    return (withPerson || docs[0]).ref;
+    return (mine || withPerson || docs[0]).ref;
   }
   // 예전 형식(QR 에 문서 ID) 대비
   const direct = db.doc(`tournaments/${tid}/global_seats/${sid}`);
@@ -53,7 +61,7 @@ async function seatCheckIn(db, {uid, tournamentId, seatId, now = Date.now()}) {
   if (!uid) return {ok: false, reason: "unauthenticated"};
   if (!isValidId(tid) || !isValidId(sid)) return {ok: false, reason: "bad_request"};
 
-  const seatRef = await findSeatRef(db, tid, sid);
+  const seatRef = await findSeatRef(db, tid, sid, uid);
   if (!seatRef) return {ok: false, reason: "seat_not_found"};
 
   return db.runTransaction(async (tx) => {

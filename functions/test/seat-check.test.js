@@ -66,3 +66,13 @@ test("빈 Seat · 없는 Seat · 잘못된 경로", async () => {
   assert.equal((await seatCheckIn(db, {uid: "ua", tournamentId: TID, seatId: "a/b", now: NOW})).reason, "bad_request");
   assert.equal((await seatCheckIn(db, {uid: "", tournamentId: TID, seatId: "s4", now: NOW})).reason, "unauthenticated");
 });
+
+test("같은 seatId 문서가 둘이면(카드 이동 잔재) 찍은 본인이 배정된 문서로 확인", async () => {
+  db.docs.clear();
+  db.seed(`tournaments/${TID}/global_seats/old__box__s9`, {seatId: "s9", label: "9", person: "X", personUid: "ux", seatedAt: NOW - 3600000});
+  db.seed(`tournaments/${TID}/global_seats/new__box__s9`, {seatId: "s9", label: "9", person: "비어있음", incomingPerson: "B", incomingPersonUid: "ub", incomingAt: NOW - 60000});
+  const r = await seatCheckIn(db, {uid: "ub", tournamentId: TID, seatId: "s9", now: NOW});
+  assert.equal(r.ok, true);
+  assert.equal(r.kind, "incoming");
+  assert.equal(db.get(checkPath("s9")).seatDocId, "new__box__s9");
+});
