@@ -141,6 +141,8 @@ export function buildInlineAppUpdateSnippet(v) {
     // 배치확인 대기·저장 중·입력 중에는 새로고침을 미룬다 — 다음 폴링/복귀 때 다시 시도
     try{
       if(typeof window.hanPitAutoReloadBlocked==="function"&&window.hanPitAutoReloadBlocked())return true;
+      // QR 착석 확인 스캐너가 열려 있으면 (카메라·서버 확인 중) 새로고침으로 끊지 않는다
+      if(document.querySelector(".hp-qrscan"))return true;
       var ae=document.activeElement;
       if(ae&&(ae.tagName==="TEXTAREA"||(ae.tagName==="INPUT"&&!/^(button|checkbox|radio|submit)$/i.test(ae.type||""))))return true;
     }catch(e){}

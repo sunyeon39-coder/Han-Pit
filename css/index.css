@@ -2966,6 +2966,20 @@ button.work-summary-time-chip{
   letter-spacing:-.02em;
   color:#f3d27a;
 }
+/* QR 착석 확인 — 앱 안에서 테이블 QR 찍기 (js/shared/seat-qr-scanner.js) */
+.dealer-self-seat__qr{
+  align-self:center;
+  min-height:40px;
+  padding:0 14px;
+  border-radius:10px;
+  border:1px solid rgba(74,222,128,.6);
+  background:rgba(34,197,94,.14);
+  color:#bbf7d0;
+  font:inherit;
+  font-size:14px;
+  font-weight:800;
+  cursor:pointer;
+}
 .dealer-self-seat.is-incoming{
   border-style:dashed;
   border-color:rgba(243,210,122,.45);

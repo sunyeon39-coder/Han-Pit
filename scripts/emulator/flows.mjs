@@ -137,6 +137,10 @@ const widOf = (name) => evaluate(`(()=>{for(const el of document.querySelectorAl
 // 다른 계정으로 바꿔 로그인 — 이 사이트의 저장값(로그인 정보 포함)을 지우고 테스트 로그인
 async function loginAs(email) {
   console.log("· 로그인: " + (email.endsWith("@hanpit.test") ? email : "시스템 관리자"));
+  // 빈 페이지로 먼저 — 열려 있던 앱 화면이 저장값이 지워진 걸(로그아웃) 보고 스스로 login.html 로
+  // 옮겨 가면(emu=1 없이) 아래 이동과 겹쳐 테스트 로그인이 안 되는 경우가 있었다 (2026-12-31)
+  await send("Page.navigate", { url: "about:blank" });
+  await sleep(300);
   await send("Storage.clearDataForOrigin", { origin: BASE, storageTypes: "all" });
   await send("Page.navigate", { url: `${BASE}/login.html?emu=1&emuLogin=${encodeURIComponent(email)}` });
   await waitFor("로그인 후 허브로 이동", () => evaluate("location.pathname==='/hub.html'"), 20000).catch(async (e) => {

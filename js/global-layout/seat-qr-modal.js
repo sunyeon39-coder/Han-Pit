@@ -131,7 +131,9 @@ function renderModal() {
       켠 시각 이후의 배치만 확인합니다.
     </p>
     <p class="gl-ops-note-modal__hint">QR 은 Seat 를 다른 카드로 옮겨도 그대로 쓸 수 있습니다. Seat 를 지웠다 새로 만들면 다시 인쇄해 주세요.
-    근무자가 처음 찍을 때 휴대폰 브라우저에서 한 번 로그인해야 할 수 있습니다.</p>
+</p>
+    <p class="gl-ops-note-modal__hint">근무자는 한핏 앱 안의 <b>「QR 찍기」</b>(휴대폰 TV 화면 위 · 교대 알림 창 · index「내 자리」)로 찍는 것을 권합니다.
+    휴대폰 기본 카메라로 찍어도 되지만, iPhone 은 Safari 가 열려 홈 화면 앱과 로그인이 따로라 한 번 더 로그인해야 할 수 있습니다.</p>
     <p class="gl-ops-note-modal__hint">테이블 ${printableSeats().length}개</p>`;
   const toggle = modalEl.querySelector("[data-qr-toggle]");
   if (toggle) toggle.textContent = at ? "끄기" : "켜기";

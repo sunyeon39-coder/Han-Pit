@@ -2997,6 +2997,16 @@ body.gl-tv-open {
   background: rgba(255, 255, 255, 0.12);
 }
 
+/* QR 착석 확인 — 앱 안 스캐너 열기 (tv-mode.js) */
+.gl-tv__qr {
+  border-color: rgba(74, 222, 128, 0.6);
+  color: #bbf7d0;
+}
+
+.gl-tv__qr[hidden] {
+  display: none;
+}
+
 .gl-tv__clock {
   font-size: 3.2em;
   font-weight: 800;

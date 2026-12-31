@@ -246,6 +246,8 @@ export function createLayoutSeatNotifyController({
     overlay.className = "modal-backdrop show";
 
     const targetUrl = String(meta.targetUrl || "").trim();
+    // QR 착석 확인이 켜진 대회면 알림 창에서 바로 테이블 QR 을 찍을 수 있게 (global-layout/app.js 가 켬)
+    const showQr = typeof window.hanPitSeatQrAvailable === "function" && window.hanPitSeatQrAvailable() === true;
 
     overlay.innerHTML = `
     <div class="modal-card">
@@ -258,6 +260,7 @@ export function createLayoutSeatNotifyController({
             ? `<button id="seatAlertMoveBtn" class="btn primary">이동</button>`
             : ``
         }
+        ${showQr ? `<button id="seatAlertQrBtn" class="btn primary">QR 찍기</button>` : ``}
         <button id="seatAlertAcknowledgeBtn" class="btn ghost">확인</button>
       </div>
     </div>
@@ -271,6 +274,14 @@ export function createLayoutSeatNotifyController({
       clearPendingSettleTimer();
       stopAlertSoundLoop();
       hideSeatAlert();
+      await acknowledgeNotification();
+    });
+
+    document.getElementById("seatAlertQrBtn")?.addEventListener("click", async () => {
+      clearPendingSettleTimer();
+      stopAlertSoundLoop();
+      hideSeatAlert();
+      window.hanPitOpenSeatQrScanner?.();
       await acknowledgeNotification();
     });
 

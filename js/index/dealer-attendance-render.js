@@ -17,6 +17,7 @@ import { getDerivedAttendance, getWorkingMs } from "./dealer-attendance-derived.
 import { syncIndexOpsToolbar } from "./index-ops-chrome.js";
 import { readWorkerStatusCache, saveWorkerStatusCache } from "./worker-status-cache.js";
 import { bootstrapIndexDealerOps } from "./index-ops-bootstrap.js";
+import { isSeatCheckEnabled, watchSeatCheckEnabled } from "../shared/seat-check-enabled.js";
 import {
   adminDisplayStatus,
   isPreShiftUid,
@@ -306,6 +307,7 @@ function renderDealerSelfSeatHtml(seat) {
       <span class="dealer-self-seat__tag">${seat.incoming ? "다음 자리" : "내 자리"}</span>
       ${seat.event ? `<span class="dealer-self-seat__event">${escapeHtml(seat.event)}</span>` : ""}
       <span class="dealer-self-seat__no">SEAT ${escapeHtml(seat.label)}</span>
+      ${isSeatCheckEnabled() ? `<button type="button" class="dealer-self-seat__qr" data-seat-qr-scan>QR 찍기</button>` : ""}
     </div>`;
 }
 
@@ -476,6 +478,8 @@ export function renderDealerOps() {
 
   let selfHtml = "";
   if (!isAdmin) {
+    // 「내 자리」의 QR 찍기 버튼 — 대회에서 QR 착석 확인을 켜고 끌 때 다시 그린다
+    if (tid) watchSeatCheckEnabled(tid, () => renderDealerOps());
     const synced = Boolean(IX.globalWaitingServerSynced && IX.dealerGlobalSeatsServerSynced);
     const selfKey = myPreShift ? "pre_shift" : myStatus;
     const seat = myStatus === "checked_out" || myStatus === "off" ? null : myIndexSeat(user?.uid);

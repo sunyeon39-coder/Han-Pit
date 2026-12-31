@@ -15,6 +15,9 @@ window.hanPitAutoReloadBlocked = () =>
   GL.seatMutationInFlight ||
   GL.waitingMutationInFlight ||
   isGlobalWaitingWriteInFlight();
+// QR 착석 확인 — 배치 알림 창의「QR 찍기」(layout/seat-notify-controller.js)가 쓴다
+window.hanPitSeatQrAvailable = () => getDisplaySettings().seatCheckAt > 0;
+window.hanPitOpenSeatQrScanner = () => openSeatQrScanner();
 import { resolveLayoutAccentColor } from "../shared/layout-operator-colors.js";
 import { clearMyWaitingPick, pruneOperatorPicksWithoutOps, refreshOperatorPicksFromServer } from "./waiting-picks.js";
 import { layoutIsMobile, ALERT_VOLUME, SOUND_ENABLED_KEY } from "../layout/layout-main-route-env.js";
@@ -93,6 +96,8 @@ import { updateSwapStallBanner } from "./swap-stall-banner.js";
 import { watchOpsNote } from "./ops-note.js";
 import { watchSeatChecks } from "./seat-check.js";
 import { syncSeatQrButton } from "./seat-qr-modal.js";
+import { openSeatQrScanner } from "../shared/seat-qr-scanner.js";
+import { getDisplaySettings } from "./display-settings.js";
 import { isSystemAdminEmail } from "../shared/auth-helpers.js";
 import {
   globalLayoutTournamentMeta,

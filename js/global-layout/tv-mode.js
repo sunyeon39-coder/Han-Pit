@@ -25,6 +25,7 @@ import { holdAlertAudioSession, playIosMediaBeep } from "../shared/alert-audio-s
 import { playChime } from "../shared/alert-chime.js";
 import { myUid, isMeUid, fmtMinSec, fmtWait, clockText, computeUpcoming, seatEventTitle, seatLabel } from "./tv-upcoming.js";
 import { fitList } from "./tv-fit.js";
+import { openSeatQrScanner } from "../shared/seat-qr-scanner.js";
 
 let root = null;
 let timer = 0;
@@ -134,6 +135,12 @@ function render() {
   // 근무자는 나가기(✕) 없음 — 근무자 화면은 TV 화면 하나
   root.classList.toggle("is-worker", !canManageGlobalLayoutOps());
   root.querySelector(".gl-tv__clock").textContent = clockText(now);
+  // 「QR 찍기」 — QR 착석 확인이 켜진 대회에서, 근무자 화면이나 휴대폰에서만 (벽 TV 로 띄운 관리자 PC 에는 안 보이게)
+  const qrBtn = root.querySelector("[data-tv-qr]");
+  if (qrBtn) {
+    const showQr = getDisplaySettings().seatCheckAt > 0 && (!canManageGlobalLayoutOps() || layoutIsMobile());
+    if (qrBtn.hidden === showQr) qrBtn.hidden = !showQr;
+  }
   // 첫 데이터 전 — "교대 없음/대기자 없음/0 근무"가 잠깐 보였다 바뀌는 깜빡임 방지
   const tvSeatsReady = GL.globalSeatsSnapshotSeen === true || seats.length > 0;
   // 서버 확인 전 목록이 나 하나뿐이면(기기 캐시에 본인 행만 있던 경우) 보여 주지 않는다 — 대기에 본인만 보였다
@@ -248,6 +255,7 @@ export function openTvMode() {
     <header class="gl-tv__head">
       <div class="gl-tv__head-left">
         <button type="button" class="gl-tv__back" data-tv-back>Back</button>
+        <button type="button" class="gl-tv__back gl-tv__qr" data-tv-qr hidden>QR 찍기</button>
         <div class="gl-tv__clock"></div>
       </div>
       <div class="gl-tv__stats"></div>
@@ -269,6 +277,11 @@ export function openTvMode() {
   root.addEventListener("click", (e) => {
     const el = e.target instanceof Element ? e.target : null;
     // Back — 대회 index 로 (근무자·관리자 모두)
+    // QR 착석 확인 — 앱 안에서 테이블 QR 찍기 (js/shared/seat-qr-scanner.js)
+    if (el?.closest("[data-tv-qr]")) {
+      openSeatQrScanner();
+      return;
+    }
     if (el?.closest("[data-tv-back]")) {
       const tid = String(GL.tournamentId || "").trim();
       location.href = tid ? `./index.html?tournamentId=${encodeURIComponent(tid)}` : "./hub.html";
