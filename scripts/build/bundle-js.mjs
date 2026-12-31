@@ -38,7 +38,10 @@ export function bundleJs(jsEntries) {
     format: "esm",
     target: ["es2020", "safari14"],
     minify: true,
-    sourcemap: "linked",
+    // external — .map 은 로컬 디버깅용으로만 만들고 JS 에 sourceMappingURL 주석은 넣지 않는다.
+    // 배포에선 firebase.json 이 **/*.map 을 빼서(원본 노출 방지), 주석이 있으면 Safari·Chrome
+    // 개발자 도구에 "소스 맵 로드 오류"(404)가 청크 수만큼 떴다 (2026-12-31)
+    sourcemap: "external",
     outdir: assetsDir,
     entryNames: "[name]-[hash]",
     chunkNames: "chunk-[hash]",
