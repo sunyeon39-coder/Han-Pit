@@ -8,7 +8,7 @@
     document.documentElement.style.backgroundColor="#060c17";
     document.documentElement.style.colorScheme="dark";
   }catch(e){}
-  var BUILD="20261231100238";
+  var BUILD="20261231103652";
   var KEY="hanPitAppVersion";
   var LAST_TARGET="hanPitReloadTarget";
   var meta=document.querySelector('meta[name="han-pit-build"]');
@@ -71,6 +71,8 @@
     // 배치확인 대기·저장 중·입력 중에는 새로고침을 미룬다 — 다음 폴링/복귀 때 다시 시도
     try{
       if(typeof window.hanPitAutoReloadBlocked==="function"&&window.hanPitAutoReloadBlocked())return true;
+      // QR 착석 확인 스캐너가 열려 있으면 (카메라·서버 확인 중) 새로고침으로 끊지 않는다
+      if(document.querySelector(".hp-qrscan"))return true;
       var ae=document.activeElement;
       if(ae&&(ae.tagName==="TEXTAREA"||(ae.tagName==="INPUT"&&!/^(button|checkbox|radio|submit)$/i.test(ae.type||""))))return true;
     }catch(e){}
@@ -288,12 +290,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>HAN Pit 착석 확인</title>
-  <link rel="manifest" href="./manifest.json?v=20261231100238" />
+  <link rel="manifest" href="./manifest.json?v=20261231103652" />
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <meta name="theme-color" content="#060c17" />
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="./css/seat-check.css?v=20261231100238" />
+  <link rel="stylesheet" href="./css/seat-check.css?v=20261231103652" />
 </head>
 <body>
   <!-- han-pit-boot-dismiss -->
@@ -322,6 +324,6 @@
       <a id="seatCheckApp" class="sc__btn sc__btn--ghost" href="./hub.html">한핏 열기</a>
     </div>
   </main>
-  <script type="module" src="./js/seat-check.js?v=20261231100238"></script>
+  <script type="module" src="./js/seat-check.js?v=20261231103652"></script>
 </body>
 </html>
