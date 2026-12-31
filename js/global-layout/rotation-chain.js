@@ -118,6 +118,10 @@ export async function recordChainPlanAfterConfirm(seatId, { immediate = false, p
             createdAt: now,
             notifyAt,
             seatChanged: true,
+            // 서버가 공개 시점(5분)에 "옮겨 갈 예정"인지 확인할 머리 Seat — 옮겨 갈 자리엔 확정(10분) 전까지
+            // 앞사람이 앉아 있어, 이게 없으면 서버가 not_on_seat 로 건너뛰고 확정 뒤에야 알림이 나갔다
+            chainHeadPath: headRef.path,
+            chainForIncomingAt: result.incomingAt,
             updatedAt: now,
             updatedAtServer: serverTimestamp()
           })

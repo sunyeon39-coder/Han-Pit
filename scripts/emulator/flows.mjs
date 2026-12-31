@@ -278,6 +278,10 @@ await step("좌석 삭제 (방금 만든 99)", async () => {
   await waitFor("DB 반영", async () => !(await list("global_seats")).some((x) => x.label === "99"));
 });
 
+// 지금 대기 중(BLOCK·근무 전 아님)이고 계정이 있는 사람 — 앞 단계 결과에 기대지 않게 DB 에서 고른다
+const freeWaiting = async (skip = []) =>
+  (await list("global_waiting")).filter((w) => !w.blockChecked && !w.preShift && w.uid && !skip.includes(w.name)).map((w) => w.name);
+const seatBox = (sid) => `.pc-canvas .seat-box[data-seat-id="${sid}"]`;
 // 밀어내기 교대 — Seat 1 ▶ 2 ▶ 3 체인 (딜러01·02·03 근무 중)
 const ROT = `tournaments/${TID}/global_waiting_meta/rotationChains`;
 const fsValue = (v) =>
@@ -331,6 +335,46 @@ await step("밀어내기 교대 — 대기자 → ▶ Seat 1 즉시확인 → 1�
   const s2 = Number((await seatBy("seat_t02"))?.seatedAt) || 0;
   const s3 = Number((await seatBy("seat_t03"))?.seatedAt) || 0;
   if (!t1 || s2 !== t1 || s3 !== t2) throw new Error(`밀린 사람 착석 시각이 바뀜 · Seat2 ${s2} (원래 ${t1}) · Seat3 ${s3} (원래 ${t2})`);
+});
+// 배치확인(예약)으로 체인 교대 — 옮겨 갈 딜러 알림에 머리 Seat 정보가 남아야 서버가 공개 시점(5분)에 보낸다.
+// (없으면 옮겨 갈 자리에 아직 앞사람이 있어 not_on_seat 로 건너뛰고 10분 확정 뒤에야 나갔다 — 2026-12-31)
+await step("밀어내기 예약 — 옮겨 갈 딜러 알림에 체인 표시 → 교대 취소하면 원래 자리로 되돌림", async () => {
+  if (await has("#waitTabNormalBtn:not(.active)")) await click("#waitTabNormalBtn");
+  const [B] = await freeWaiting();
+  if (!B) throw new Error("대기자 없음");
+  const s1 = await seatBy("seat_t01");
+  const s2 = await seatBy("seat_t02");
+  await click(`[data-wid="${await widOf(B)}"]`);
+  await sleep(300);
+  await click(`[data-assign-seat="seat_t01"]`);
+  await sleep(300);
+  await click("#waitConfirmAssignBtn");
+  await waitFor("교대 예정 + 체인 계획", async () => {
+    const h = await seatBy("seat_t01");
+    return h?.incomingPerson === B && h?.rotationChain && Array.isArray(h.rotationChain.movers) && h.rotationChain.movers.length >= 1;
+  }, 30000);
+  const head = await seatBy("seat_t01");
+  const want = [[s1.personUid, "seat_t02"], [s2.personUid, "seat_t03"]];
+  await waitFor("옮겨 갈 딜러 알림에 체인 표시", async () => {
+    for (const [uid, to] of want) {
+      const n = await getDoc(`layout_notifications/${uid}`);
+      if (!n || n.seatId !== to || n.seatChanged !== true) return false;
+      if (!String(n.chainHeadPath || "").endsWith(`/global_seats/${head._id}`)) return false;
+      if (Number(n.chainForIncomingAt) !== Number(head.incomingAt)) return false;
+    }
+    return true;
+  }, 20000).catch(async (e) => {
+    const n = await getDoc(`layout_notifications/${want[0][0]}`);
+    throw new Error(`${e.message} · 알림 seatId=${n?.seatId} chainHeadPath=${n?.chainHeadPath} forAt=${n?.chainForIncomingAt} head=${head._id}/${head.incomingAt}`);
+  });
+  await sleep(800);
+  await evaluate(`(()=>{const b=document.querySelector(${JSON.stringify(seatBox("seat_t01"))});b.scrollIntoView({block:"center"});b.click();b.click();})()`);
+  await waitFor("교대 취소 · 체인 계획 지움 · 알림 되돌림", async () => {
+    const h = await seatBy("seat_t01");
+    if (!isEmpty(h?.incomingPerson) || h?.rotationChain) return false;
+    const n = await getDoc(`layout_notifications/${want[0][0]}`);
+    return n?.seatId === "seat_t01" && n?.acknowledged === true && !n?.chainHeadPath;
+  }, 20000);
   await putDoc(ROT, { enabled: false, chains: {}, blockedSeats: {}, updatedAt: Date.now() });
 });
 // 대기 자동 정리·복구 (통합 배치도를 연 관리자 화면이 출석 기록을 보고 고친다)
@@ -406,10 +450,6 @@ await step("TV 모드 열기 · 시계·대기 순서 표시 · Esc 로 닫기",
   await waitFor("TV 닫힘", async () => !(await has(".gl-tv")));
 });
 
-// 지금 대기 중(BLOCK·근무 전 아님)이고 계정이 있는 사람 — 앞 단계 결과에 기대지 않게 DB 에서 고른다
-const freeWaiting = async (skip = []) =>
-  (await list("global_waiting")).filter((w) => !w.blockChecked && !w.preShift && w.uid && !skip.includes(w.name)).map((w) => w.name);
-const seatBox = (sid) => `.pc-canvas .seat-box[data-seat-id="${sid}"]`;
 await step("배치확인(예약) — 근무 중 Seat 4 에 교대 예정 → Seat 두 번 눌러 교대 취소", async () => {
   if (await has("#waitTabNormalBtn:not(.active)")) await click("#waitTabNormalBtn");
   const [B] = await freeWaiting();

@@ -5,7 +5,7 @@
 const {onDocumentWritten} = require("firebase-functions/v2/firestore");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {FieldValue} = require("firebase-admin/firestore");
-const {seatNotifyDocPath, seatNotifySkipReason} = require("./seat-notify-guard");
+const {seatNotifyDocPath, seatNotifySkipReason, chainHeadDocPath} = require("./seat-notify-guard");
 const {
   toMillis,
   buildDedupKey,
@@ -85,7 +85,11 @@ function buildSeatNotifier({db, messaging}) {
         const seatPath = seatNotifyDocPath(cur);
         const seatSnap = seatPath ? await tx.get(db.doc(seatPath)) : null;
         const seatData = seatSnap ? (seatSnap.exists ? seatSnap.data() || {} : null) : undefined;
-        const skip = seatNotifySkipReason(uid, cur, dedupKey, (c) => buildDedupKey(uid, c), seatData);
+        // 밀어내기 교대로 옮겨 갈 예정인 사람 — 머리 Seat 의 체인 계획까지 같이 읽는다
+        const headPath = chainHeadDocPath(cur);
+        const headSnap = headPath ? await tx.get(db.doc(headPath)) : null;
+        const headData = headSnap && headSnap.exists ? headSnap.data() || {} : null;
+        const skip = seatNotifySkipReason(uid, cur, dedupKey, (c) => buildDedupKey(uid, c), seatData, headData);
         if (skip) {
           console.info("[notifyLayoutSeatAssigned] skip FCM:", skip, uid, cur.seatLabel || cur.seatId || "");
           return false;
@@ -102,6 +106,8 @@ function buildSeatNotifier({db, messaging}) {
     const userSnap = await userSnapPromise;
     const token = userSnap.exists ? String(userSnap.get("fcmToken") || "").trim() : "";
     if (!token) {
+      // 알림을 켜지 않았거나(권한 없음) 토큰이 만료돼 지워진 사람 — 예전엔 기록 없이 넘어가 원인을 알 수 없었다
+      console.info("[notifyLayoutSeatAssigned] no fcm token", uid, after.seatLabel || after.seatId || "");
       await notifyRef.set(
         {fcmSeatNotifyDedupKey: dedupKey, fcmSeatNotifySending: FieldValue.delete()},
         {merge: true}
@@ -151,6 +157,9 @@ function buildSeatNotifier({db, messaging}) {
         {fcmSeatNotifyDedupKey: dedupKey, fcmSeatNotifySending: FieldValue.delete()},
         {merge: true}
       );
+      // 언제 실제로 나갔는지 (공개 시점 대비 늦었는지) 로그로 확인할 수 있게
+      const lateSec = Math.round((Date.now() - notifyAtMs) / 1000);
+      console.info("[notifyLayoutSeatAssigned] sent", uid, after.seatLabel || after.seatId || "", after.seatChanged === true ? "changed" : "", `late=${lateSec}s`);
     } catch (err) {
       const code = String(err?.code || "");
       console.error("[notifyLayoutSeatAssigned] FCM send failed", uid, code, err?.message || err);

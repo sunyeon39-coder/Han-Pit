@@ -77,6 +77,9 @@ export function buildSeatAssignedNotificationWrite(uid, fields = {}) {
     supersededAt: now,
     // merge 쓰기라 직전 "배치 변경" 표시가 다음 일반 배치에 남지 않게 기본값을 명시한다.
     seatChanged: false,
+    // 밀어내기 교대 이동 알림 표시도 마찬가지 (rotation-chain.js 가 이동 알림에만 채운다)
+    chainHeadPath: "",
+    chainForIncomingAt: 0,
     ...fields,
     createdAt: now,
     ...seatAssignedNotificationMergeExtras()

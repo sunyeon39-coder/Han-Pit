@@ -43,3 +43,36 @@ test("좌석이 삭제됐으면 안 보낸다", () => {
 test("좌석 경로를 모르는 옛 문서는 알림 문서만 보고 보낸다", () => {
   assert.equal(seatNotifySkipReason("u1", notif, KEY, keyOf, undefined), "");
 });
+
+/* 밀어내기 교대(로테이션 체인) — 옮겨 갈 자리에는 확정 전까지 앞사람이 앉아 있다 (2026-12-31) */
+const {chainHeadDocPath} = require("../seat-notify-guard");
+const moverNotif = {...notif, seatChanged: true, chainHeadPath: "tournaments/R1/global_seats/ev__1__seat_head", chainForIncomingAt: 5000};
+const MKEY = keyOf(moverNotif);
+const head = (over = {}) => ({
+  person: "A", personUid: "u0", incomingPerson: "N", incomingPersonUid: "uN", incomingAt: 5000,
+  rotationChain: {forIncomingAt: 5000, movers: [{uid: "u0", toSeatId: "seat_x"}, {uid: "u1", toSeatId: "seat_a"}]},
+  ...over
+});
+const target = {personUid: "u2", incomingPersonUid: ""}; // 옮겨 갈 자리 — 아직 앞사람(u2)
+
+test("체인으로 옮겨 갈 예정이면 공개 시점에 보낸다", () => {
+  assert.equal(seatNotifySkipReason("u1", moverNotif, MKEY, keyOf, target, head()), "");
+});
+
+test("교대 취소로 체인 계획이 지워졌으면 안 보낸다", () => {
+  assert.equal(seatNotifySkipReason("u1", moverNotif, MKEY, keyOf, target, head({rotationChain: null})), "not_on_seat");
+  assert.equal(seatNotifySkipReason("u1", moverNotif, MKEY, keyOf, target, head({incomingPerson: ""})), "not_on_seat");
+});
+
+test("다른 교대 계획이거나 다른 자리로 옮기는 계획이면 안 보낸다", () => {
+  assert.equal(seatNotifySkipReason("u1", moverNotif, MKEY, keyOf, target, head({rotationChain: {forIncomingAt: 9999, movers: [{uid: "u1", toSeatId: "seat_a"}]}})), "not_on_seat");
+  assert.equal(seatNotifySkipReason("u1", moverNotif, MKEY, keyOf, target, head({rotationChain: {forIncomingAt: 5000, movers: [{uid: "u1", toSeatId: "seat_z"}]}})), "not_on_seat");
+  assert.equal(seatNotifySkipReason("u1", moverNotif, MKEY, keyOf, target, null), "not_on_seat");
+});
+
+test("머리 Seat 경로는 같은 대회 global_seats 만", () => {
+  assert.equal(chainHeadDocPath(moverNotif), "tournaments/R1/global_seats/ev__1__seat_head");
+  assert.equal(chainHeadDocPath({...moverNotif, chainHeadPath: "tournaments/OTHER/global_seats/x"}), "");
+  assert.equal(chainHeadDocPath({...moverNotif, chainHeadPath: "users/u1"}), "");
+  assert.equal(chainHeadDocPath(notif), "");
+});

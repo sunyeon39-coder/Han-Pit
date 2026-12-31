@@ -1,12 +1,17 @@
 /**
  * 테스트용 메모리 Firestore — functions/index.js 가 쓰는 만큼만 흉내 낸다.
- * (doc / collection.where / collectionGroup.where.limit / runTransaction get·set(merge) / FieldValue.delete)
+ * (doc / collection.where / collectionGroup.where.limit / runTransaction get·set(merge) / FieldValue.delete·increment)
  * installFakeAdmin() 을 index.js 를 require 하기 전에 불러야 firebase-admin 대신 이것이 쓰인다.
  */
 const path = require("node:path");
 
 const DELETE = Symbol("FieldValue.delete");
-const FieldValue = {delete: () => DELETE, serverTimestamp: () => Date.now()};
+class Increment {
+  constructor(n) {
+    this.n = n;
+  }
+}
+const FieldValue = {delete: () => DELETE, serverTimestamp: () => Date.now(), increment: (n) => new Increment(n)};
 
 const isPlainObject = (v) => v && typeof v === "object" && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 const clone = (v) => (v === undefined ? undefined : structuredClone(v));
@@ -14,12 +19,13 @@ const clone = (v) => (v === undefined ? undefined : structuredClone(v));
 function applyWrite(prev, data, merge) {
   if (!merge) {
     const out = {};
-    for (const [k, v] of Object.entries(data)) if (v !== DELETE) out[k] = clone(v);
+    for (const [k, v] of Object.entries(data)) if (v !== DELETE) out[k] = v instanceof Increment ? v.n : clone(v);
     return out;
   }
   const out = clone(prev) || {};
   for (const [k, v] of Object.entries(data)) {
     if (v === DELETE) delete out[k];
+    else if (v instanceof Increment) out[k] = (Number(out[k]) || 0) + v.n;
     else if (isPlainObject(v) && isPlainObject(out[k])) out[k] = applyWrite(out[k], v, true);
     else out[k] = clone(v);
   }
