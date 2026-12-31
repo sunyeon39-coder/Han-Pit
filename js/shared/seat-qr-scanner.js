@@ -47,18 +47,24 @@ async function makeDetector() {
   const jsQR = await loadJsQr();
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  let n = 0;
+  // 번갈아: 가운데 네모(빠름) / 화면 전체(네모 밖에 걸친 QR) — 4번에 1번은 반전(어두운 화면에 띄운 QR)도
   return async (video) => {
     const vw = video.videoWidth;
     const vh = video.videoHeight;
     if (!vw || !vh) return "";
-    // 가운데 정사각형만, 640px 이하로 줄여 빠르게
-    const side = Math.min(vw, vh);
-    const size = Math.min(640, side);
-    canvas.width = size;
-    canvas.height = size;
-    ctx.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, size, size);
-    const img = ctx.getImageData(0, 0, size, size);
-    const code = jsQR(img.data, size, size, { inversionAttempts: "dontInvert" });
+    n += 1;
+    const full = n % 2 === 0;
+    const sw = full ? vw : Math.min(vw, vh);
+    const sh = full ? vh : Math.min(vw, vh);
+    const scale = Math.min(1, (full ? 960 : 720) / Math.max(sw, sh));
+    const w = Math.round(sw * scale);
+    const h = Math.round(sh * scale);
+    canvas.width = w;
+    canvas.height = h;
+    ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, w, h);
+    const img = ctx.getImageData(0, 0, w, h);
+    const code = jsQR(img.data, w, h, { inversionAttempts: n % 4 === 3 ? "attemptBoth" : "dontInvert" });
     return code?.data || "";
   };
 }
@@ -77,6 +83,7 @@ function injectStyle() {
 .hp-qrscan__stage{position:relative;flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .hp-qrscan__video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .hp-qrscan__frame{position:relative;width:min(70vw,70vh,300px);aspect-ratio:1;border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.5);border:3px solid rgba(255,255,255,.9)}
+.hp-qrscan__msg.is-bad{color:#fbbf24;font-weight:800}
 .hp-qrscan__msg{padding:14px 16px 22px;text-align:center;font-size:15px;line-height:1.5;color:rgba(238,242,255,.8);min-height:60px}
 .hp-qrscan__result{position:absolute;inset:0;background:#060c17;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 16px;text-align:center}
 .hp-qrscan__result[hidden]{display:none}
@@ -184,6 +191,8 @@ export function openSeatQrScanner() {
       if (state.lastBad !== text) {
         state.lastBad = text;
         msg.textContent = "한핏 테이블 QR 이 아닙니다. 테이블에 놓인 QR 을 찍어 주세요.";
+        msg.classList.add("is-bad");
+        console.warn("[seat-qr-scanner] not a seat QR:", String(text).slice(0, 120));
       }
       return false;
     }
@@ -207,6 +216,7 @@ export function openSeatQrScanner() {
   const start = async () => {
     result.hidden = true;
     state.lastBad = "";
+    msg.classList.remove("is-bad");
     msg.textContent = "카메라를 여는 중…";
     if (!navigator.mediaDevices?.getUserMedia) {
       showResult({ tone: "bad", icon: "!", title: "카메라를 쓸 수 없습니다", detail: cameraErrorText(null), retry: false });

@@ -23,13 +23,24 @@ export async function callSeatCheckIn(tournamentId, seatId) {
 }
 
 /**
+ * 한핏이 열리는 주소들 — 관리자가 web.app 에서 인쇄한 QR 을 근무자가 github.io 로 연 앱에서 찍어도 받는다.
+ * (예전엔 같은 출처만 받아 주소가 다르면 "한핏 테이블 QR 이 아닙니다" 로 거절됐다, 2026-12-31)
+ * 대회·seatId 는 서버(seatCheckIn)가 본인 배정과 대조하므로 주소는 한핏 것인지만 본다.
+ */
+export const SEAT_CHECK_ORIGINS = [
+  "https://hanagency-c2c0e.web.app",
+  "https://hanagency-c2c0e.firebaseapp.com",
+  "https://sunyeon39-coder.github.io",
+];
+
+/**
  * 찍은 QR 글자 → { t, s } — 한핏 테이블 QR(…/seat-check.html?t=&s=)이 아니면 null.
- * 다른 사이트 주소는 받지 않는다(같은 출처만).
+ * 지금 앱과 같은 출처 또는 SEAT_CHECK_ORIGINS 만 받는다.
  */
 export function parseSeatCheckQr(text, origin = typeof location !== "undefined" ? location.origin : "") {
   try {
     const u = new URL(String(text || "").trim());
-    if (origin && u.origin !== origin) return null;
+    if (origin && u.origin !== origin && !SEAT_CHECK_ORIGINS.includes(u.origin)) return null;
     if (!/\/seat-check\.html$/i.test(u.pathname)) return null;
     const t = String(u.searchParams.get("t") || "").trim();
     const s = String(u.searchParams.get("s") || "").trim();

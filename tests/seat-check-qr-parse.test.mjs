@@ -16,3 +16,12 @@ test("다른 사이트·다른 페이지·빠진 값·글자는 받지 않는다
   assert.equal(parseSeatCheckQr(`그냥 글자`, O), null);
   assert.equal(parseSeatCheckQr(``, O), null);
 });
+
+test("web.app 에서 인쇄한 QR 을 github.io 로 연 앱에서 찍어도 받는다 (반대도)", () => {
+  const G = "https://sunyeon39-coder.github.io";
+  assert.deepEqual(parseSeatCheckQr(`${O}/seat-check.html?t=T1&s=seat_t01`, G), { t: "T1", s: "seat_t01" });
+  assert.deepEqual(parseSeatCheckQr(`${G}/Han-Pit/seat-check.html?t=T1&s=seat_t02`, O), { t: "T1", s: "seat_t02" });
+  assert.deepEqual(parseSeatCheckQr(`https://hanagency-c2c0e.firebaseapp.com/seat-check.html?t=T1&s=a`, G), { t: "T1", s: "a" });
+  assert.equal(parseSeatCheckQr(`https://evil.example/seat-check.html?t=T1&s=x`, G), null);
+  assert.equal(parseSeatCheckQr(`http://sunyeon39-coder.github.io/Han-Pit/seat-check.html?t=T1&s=x`, O), null);
+});
