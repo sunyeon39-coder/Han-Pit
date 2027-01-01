@@ -10,7 +10,7 @@
   }catch(e){}
   var BUILD="20261231132356";
   var KEY="hanPitAppVersion";
-  var LAST_TARGET="hanPitReloadTarget";
+  var RELOAD_TRY="hanPitReloadTry";
   var meta=document.querySelector('meta[name="han-pit-build"]');
   var pageBuild=meta?String(meta.getAttribute("content")||"").trim():BUILD;
   var lastCheckAt=0;
@@ -60,11 +60,18 @@
     try{history.replaceState(null,"",loc.toString());}catch(e){}
   }
 
-  function lastTarget(){
-    try{return sessionStorage.getItem(LAST_TARGET)||"";}catch(e){return "";}
-  }
-  function setLastTarget(ver){
-    try{sessionStorage.setItem(LAST_TARGET,String(ver||""));}catch(e){}
+  // 버전 번호만 새것이고 화면 파일(HTML)은 아직 예전 것이면(github.io 는 둘을 따로 최대 10분 캐시)
+  // 새로고침해도 그대로다 — 같은 버전은 30초·1분·2분·4분·5분 간격으로만 다시 시도해 무한 새로고침을 막는다.
+  function takeReloadTurn(ver){
+    var now=Date.now(),t=null;
+    try{t=JSON.parse(sessionStorage.getItem(RELOAD_TRY)||"null");}catch(e){}
+    var n=t&&t.v===ver?Number(t.n)||1:0;
+    if(n){
+      var gap=now-Number(t.at||0);
+      if(gap>=0&&gap<Math.min(300000,30000*Math.pow(2,n-1)))return false;
+    }
+    try{sessionStorage.setItem(RELOAD_TRY,JSON.stringify({v:ver,n:Math.min(n+1,9),at:now}));}catch(e){}
+    return true;
   }
 
   function reloadBlocked(){
@@ -81,15 +88,15 @@
 
   function reloadTo(ver){
     ver=String(ver||"").trim();
-    if(!ver||ver===pageBuild)return;
-    if(reloadBlocked())return;
-    if(!IS_PWA&&lastTarget()===ver)return;
-    setLastTarget(ver);
+    if(!ver||ver===pageBuild)return false;
+    if(reloadBlocked())return false;
+    if(!takeReloadTurn(ver))return false;
     persist(ver);
     var loc=new URL(location.href);
     loc.searchParams.set("_hanpit_v",ver);
     if(IS_PWA)loc.searchParams.set("_hanpit_pwa",String(Date.now()));
     location.replace(loc.toString());
+    return true;
   }
 
   function syncManifestForPwa(){
@@ -214,8 +221,8 @@
         var remote=String((d&&(d.v||d.version))||"").trim();
         if(!remote||remote===pageBuild)return true;
         updateSw();
-        reloadTo(remote);
-        return false;
+        // 새로고침을 못 하는 상황(방금 시도함·입력 중)이면 막지 않는다 — 막으면 출근하기가 아무 반응 없이 끝난다
+        return !reloadTo(remote);
       })
       .catch(function(){return true;});
   }

@@ -5837,3 +5837,19 @@ body.page-global-layout:not(.gl-mobile-mode) .pc-canvas .seat-box .seat-person {
 .gl-tv__qr-big-text { display: flex; flex-direction: column; gap: 0.15em; min-width: 0; }
 .gl-tv__qr-big-text b { font-size: 1.35em; font-weight: 900; letter-spacing: -0.01em; }
 .gl-tv__qr-big-text small { font-size: 0.78em; font-weight: 700; opacity: 0.75; }
+
+/* 휴대폰(늘 TV 화면) — 뒤에 깔린 상단 버튼 줄이 화면보다 넓으면 페이지 폭 전체가 늘어나 TV 오른쪽이 잘린다.
+   버튼이 많아져도 줄 안에서만 옆으로 밀리게 한다. */
+body.page-global-layout.gl-mobile-mode .topbar .top-right {
+  flex: 0 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+body.page-global-layout.gl-mobile-mode .topbar .top-right::-webkit-scrollbar {
+  display: none;
+}
+body.page-global-layout.gl-mobile-mode .topbar .top-right > * {
+  flex-shrink: 0;
+}

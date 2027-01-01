@@ -39,9 +39,26 @@ const messaging = firebase.messaging();
 const NOTIFY_ICON = "./icons/icon-192.png";
 
 /** GitHub Pages 서브경로(/Han-Pit/) — 상대 targetUrl 을 SW scope 기준 절대 URL 로 */
+/**
+ * 한핏이 열리는 주소들 (js/shared/seat-check-call.js 와 같은 목록). 서버가 이 중 하나로 만든 절대 주소를 보내도
+ * 이 앱이 설치된 주소로 바꿔 연다 — 안 그러면 web.app 으로 설치한 앱이 알림을 누를 때 github.io 로 나가 다시 로그인해야 한다.
+ */
+const HANPIT_HOSTS = ["hanagency-c2c0e.web.app", "hanagency-c2c0e.firebaseapp.com", "sunyeon39-coder.github.io"];
+
+function toOwnScope(abs) {
+  try {
+    const u = new URL(abs);
+    const scope = String(self.registration?.scope || "").trim();
+    if (!scope || !HANPIT_HOSTS.includes(u.hostname)) return abs;
+    return new URL(`./${u.pathname.split("/").pop()}${u.search}${u.hash}`, scope).href;
+  } catch (_) {
+    return abs;
+  }
+}
+
 function resolveNotificationTargetUrl(raw) {
   const rel = String(raw || "").trim() || "./global-layout.html";
-  if (/^https?:\/\//i.test(rel)) return rel;
+  if (/^https?:\/\//i.test(rel)) return toOwnScope(rel);
   const scope = String(self.registration?.scope || "").trim();
   try {
     if (scope) return new URL(rel, scope).href;
