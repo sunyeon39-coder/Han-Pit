@@ -30,6 +30,27 @@ export function isStaleOperationalDayAttendance(attendance = {}, nowMs = Date.no
   return hasStaleOperationalDayCheckIn(attendance, nowMs);
 }
 
+/**
+ * 어제(이전 운영일) 출근이 퇴근 없이 남았고 오늘 상태 변화도 없는 사람 — 오늘은 아직 출근 전이다.
+ * 06:00 전에 출근해 밤새 일하다 오늘 Seat 에서 나온 사람은 statusChangedAt 이 오늘이라 해당하지 않는다.
+ */
+export function isLeftoverFromPreviousDay(attendance = {}, nowMs = Date.now()) {
+  return (
+    isStaleOperationalDayAttendance(attendance, nowMs) &&
+    !resolveAttendanceWaitingStatusChangedMs(attendance, nowMs)
+  );
+}
+
+/**
+ * 대기 줄이 "오늘 이미 나와 있다"는 근거가 되나 — 어제부터 남은 줄이나, 어제 출석만 보고
+ * 자동 복구가 만든 줄은 근거가 아니다(출근 버튼이 사라졌다, 2027-01-02).
+ */
+export function isWaitingRowProofOfToday(row = {}, joinMs = 0, attendance = {}, nowMs = Date.now()) {
+  const ms = Number(joinMs || 0);
+  if (!ms || !isAttendanceFromCurrentOperationalDay({ checkedInAt: ms }, nowMs)) return false;
+  return String(row?.source || "").trim() !== "attendance_restore" || !isLeftoverFromPreviousDay(attendance, nowMs);
+}
+
 function resetAttendanceToOff(attendance = {}) {
   return {
     ...attendance,

@@ -12,6 +12,7 @@ import {
   waitingRowBelongsToTournament
 } from "./waiting-person-identity.js";
 import { dedupeWaitingDisplayRows } from "./waiting-row-dedupe.js";
+import { isLeftoverFromPreviousDay } from "./attendance-operational-day.js";
 
 // 예전 import 경로 유지
 export { buildSeatedIdentitySet, getWaitingRowJoinMs, findGlobalWaitingRowForUid, hasFreshGlobalWaitingForUid, personIdentityMatches, isPersonSeatedInGlobalSeats, isPersonSeatedInIdentitySet, personExistsInGlobalWaiting, waitingRowBelongsToTournament, waitingPersonIdentityKey } from "./waiting-person-identity.js";
@@ -345,6 +346,9 @@ export function buildMissingGlobalWaitingRestoreList({
   for (const item of attendanceWaitingRows || []) {
     const uid = String(item?.uid || "").trim();
     if (uid && terminal.has(uid)) continue;
+    // 어제 퇴근을 안 누른 사람을 오늘 대기자로 되살리지 않는다 — 출근 전인데 대기에 끼고,
+    // 딜러 화면은 그 줄을 보고 "이미 출근"으로 바뀌어 출근 버튼이 사라졌다 (2027-01-02)
+    if (isLeftoverFromPreviousDay(item)) continue;
     const person = {
       uid,
       email: String(item?.email || "").trim(),

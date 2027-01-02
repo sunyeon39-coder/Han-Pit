@@ -14,13 +14,14 @@ import { getAttendanceDocId, getAttendanceRef } from "./dealer-attendance-refs.j
 import { normalizeAttendanceDoc } from "./dealer-attendance-derived.js";
 import {
   applyOperationalDayToAttendance,
-  isStaleOperationalDayAttendance
+  isActiveAttendanceStatus,
+  isStaleOperationalDayAttendance,
+  isWaitingRowProofOfToday
 } from "../shared/attendance-operational-day.js";
 import {
   findGlobalWaitingRowForUid,
   getWaitingRowJoinMs,
-  globalWaitingCollectionRef,
-  hasFreshGlobalWaitingForUid
+  globalWaitingCollectionRef
 } from "../shared/tournament-waiting-queue.js";
 import { removeFromSharedWaitingOnCheckOut } from "./dealer-attendance-waiting.js";
 import { writeAttendanceLog } from "./dealer-attendance-logs.js";
@@ -129,27 +130,17 @@ export async function persistOperationalDayResetForUid(uid = "", prevRow = null)
   if (await isUidSeatedOnServer(tournamentId, safeUid)) return false;
 
   const globalWaiting = await loadGlobalWaitingRows(tournamentId);
-  if (hasFreshGlobalWaitingForUid(globalWaiting, tournamentId, safeUid)) {
-    const waitRow = findGlobalWaitingRowForUid(globalWaiting, tournamentId, safeUid);
-    resetInflight.add(safeUid);
-    try {
-      const payload = buildWaitingHealPayload(current, waitRow || {}, tournamentId);
-      await setDoc(getAttendanceRef(tournamentId, safeUid), payload, { merge: true });
-      IX.dealerAttendanceMap.set(docId, payload);
-      return true;
-    } catch (err) {
-      console.warn("persistOperationalDayResetForUid heal:", err?.code || err);
-      return false;
-    } finally {
-      resetInflight.delete(safeUid);
-    }
-  }
+  // 서버를 읽는 사이 본인이 출근을 눌렀으면 어제 기준으로 덮어쓰지 않는다
+  if (!isStaleOperationalDayAttendance(IX.dealerAttendanceMap.get(docId) || current)) return false;
+
+  const waitRow = findGlobalWaitingRowForUid(globalWaiting, tournamentId, safeUid);
+  // 어제부터 남은 대기 줄 — 오늘 나온 근거가 아니다. 그대로 두고 출근 버튼을 보여 준다(출근하면 이 줄을 새로 쓴다)
+  if (waitRow && !isWaitingRowProofOfToday(waitRow, getWaitingRowJoinMs(waitRow), current)) return false;
 
   resetInflight.add(safeUid);
   try {
-    const stillQueued = findGlobalWaitingRowForUid(globalWaiting, tournamentId, safeUid);
-    if (stillQueued) {
-      const payload = buildWaitingHealPayload(current, stillQueued, tournamentId);
+    if (waitRow) {
+      const payload = buildWaitingHealPayload(current, waitRow, tournamentId);
       await setDoc(getAttendanceRef(tournamentId, safeUid), payload, { merge: true });
       IX.dealerAttendanceMap.set(docId, payload);
       return true;
@@ -157,6 +148,9 @@ export async function persistOperationalDayResetForUid(uid = "", prevRow = null)
 
     const payload = buildOperationalDayResetPayload(current);
     await setDoc(getAttendanceRef(tournamentId, safeUid), payload, { merge: true });
+    // 저장하는 사이 출근을 눌렀으면 방금 만든 출근·대기 줄을 지우지 않는다
+    const latest = IX.dealerAttendanceMap.get(docId);
+    if (isActiveAttendanceStatus(latest?.status) && !isStaleOperationalDayAttendance(latest)) return true;
     IX.dealerAttendanceMap.set(docId, payload);
     await removeFromSharedWaitingOnCheckOut({ uid: safeUid });
     void writeAttendanceLog({

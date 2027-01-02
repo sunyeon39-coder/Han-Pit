@@ -132,6 +132,28 @@ function scheduleRecoverRemovedSeatPeople(removedSeats, currentSeats) {
   }, 600);
 }
 
+/**
+ * Seat 에 앉아 있어 화면 대기 목록에서 뺀 줄. 서버 대기 목록은 그대로라 새 스냅샷이 오지 않으므로,
+ * 그 사람이 Seat 에서 나오면 직접 다시 읽어야 대기·근무 전 탭에 나타난다 (2027-01-02).
+ */
+let hiddenSeatedWaitingRows = [];
+let hiddenWaitingRestoreTimer = null;
+function restoreHiddenWaitingWhenUnseated() {
+  if (hiddenWaitingRestoreTimer) return;
+  if (!hiddenSeatedWaitingRows.some((w) => !isPersonSeatedInGlobalSeats(GL.globalSeats, w))) return;
+  // 좌석과 대기가 같이 바뀐 경우엔 곧 오는 대기 스냅샷이 목록을 비워 다시 읽지 않는다
+  hiddenWaitingRestoreTimer = setTimeout(() => {
+    hiddenWaitingRestoreTimer = null;
+    if (GL.waitingMutationInFlight || isSeatMutationBusy()) {
+      restoreHiddenWaitingWhenUnseated();
+      return;
+    }
+    if (hiddenSeatedWaitingRows.some((w) => !isPersonSeatedInGlobalSeats(GL.globalSeats, w))) {
+      void refreshGlobalWaitingFromServer();
+    }
+  }, 500);
+}
+
 function purgeSeatedPeopleFromGlobalWaitingLocal() {
   if (!Array.isArray(GL.globalWaiting) || !GL.globalWaiting.length) return false;
   const next = GL.globalWaiting.filter(
@@ -143,6 +165,7 @@ function purgeSeatedPeopleFromGlobalWaitingLocal() {
       })
   );
   if (next.length === GL.globalWaiting.length) return false;
+  hiddenSeatedWaitingRows.push(...GL.globalWaiting.filter((w) => !next.includes(w)));
   GL.globalWaiting = next;
   GL._waitingListCache = null;
   GL._waitingListCacheRev = -1;
@@ -196,6 +219,7 @@ function applyGlobalSeatsFromSnapshot(snap, prevSeatsRef = { value: [] }) {
   GL.globalSeats = mergedSeats;
   GL.globalSeatsSnapshotSeen = true;
   const purgedSeatedWaiting = purgeSeatedPeopleFromGlobalWaitingLocal();
+  restoreHiddenWaitingWhenUnseated();
   bumpGlobalLayoutDataRevision();
   prevSeatsRef.value = mergedSeats;
   if (!snap?.metadata?.fromCache || mergedSeats.length) {
@@ -234,6 +258,7 @@ async function refreshGlobalWaitingFromServerOnce() {
     const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const nextWaiting = mergeIncomingGlobalWaiting(rows, GL.globalWaiting);
     GL.globalWaiting = nextWaiting;
+    hiddenSeatedWaitingRows = [];
     GL.globalWaitingServerSynced = true;
     purgeSeatedPeopleFromGlobalWaitingLocal();
     bumpGlobalLayoutDataRevision();
@@ -452,6 +477,9 @@ export function bindRealtime() {
   resetAttendanceRealtimeState();
   lastSeatsUiFingerprint = "";
   lastWaitingUiFingerprint = "";
+  hiddenSeatedWaitingRows = [];
+  clearTimeout(hiddenWaitingRestoreTimer);
+  hiddenWaitingRestoreTimer = null;
   seatSnapshotReceived = false;
   globalSeatsServerSynced = false;
 
@@ -611,6 +639,7 @@ export function bindRealtime() {
       const nextFp = globalWaitingUiFingerprint(nextWaiting);
 
       GL.globalWaiting = nextWaiting;
+      hiddenSeatedWaitingRows = [];
       GL.globalWaitingSnapshotSeen = true;
       const purgedSeatedWaiting = purgeSeatedPeopleFromGlobalWaitingLocal();
       rebuildGlobalLayoutAttendanceInactiveUids();

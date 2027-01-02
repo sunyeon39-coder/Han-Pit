@@ -299,8 +299,9 @@ const scenarios = {
   }],
   16: ["어제 퇴근 안 하고 남은 딜러08(어제 출근·대기 줄) → 오늘 index 열고 출근 → 근무 전", async () => {
     const y = Date.now() - 30 * 60 * 60 * 1000;
-    await patchDoc(`dealer_attendance/${TID}__test-dealer-08`, { status: "waiting", checkedInAt: y, statusChangedAt: y, updatedAt: y });
+    // 대기 줄을 먼저 — 출석만 먼저 어제로 바뀌면 열려 있는 딜러 화면이 "오늘 대기 줄이 있다"고 보고 출석을 오늘로 고친다
     await patchDoc(`tournaments/${TID}/global_waiting/w_test-dealer-08`, { joinedAt: y, addedAt: y, createdAt: y });
+    await patchDoc(`dealer_attendance/${TID}__test-dealer-08`, { status: "waiting", checkedInAt: y, statusChangedAt: y, updatedAt: y });
     await D.send("Page.reload");
     await sleep(12000);
     if (process.env.MULTI_PROBE) {
@@ -312,6 +313,30 @@ const scenarios = {
     await sleep(800);
     await D.click(`[data-self-action="waiting"]`);
     await expectPreShift("test-dealer-08");
+  }],
+  17: ["어제 퇴근 안 한 딜러08, 대기 줄은 없음 · 관리자 화면 열려 있음 → 대기로 안 되살아나고 출근 → 근무 전", async () => {
+    const y = Date.now() - 30 * 60 * 60 * 1000;
+    await deleteDoc(`tournaments/${TID}/global_waiting/w_test-dealer-08`);
+    await patchDoc(`dealer_attendance/${TID}__test-dealer-08`, { status: "waiting", checkedInAt: y, statusChangedAt: y, updatedAt: y });
+    await sleep(5000);
+    if ((await list("global_waiting")).some((w) => w.uid === "test-dealer-08")) throw new Error("출근 전인데 대기 줄이 되살아남");
+    await D.send("Page.reload");
+    await waitFor("출근 버튼", () => D.has(`[data-self-action="waiting"]:not([disabled])`), 30000);
+    await sleep(800);
+    await D.click(`[data-self-action="waiting"]`);
+    await expectPreShift("test-dealer-08");
+  }],
+  18: ["Seat 에 앉아 숨어 있던 근무 전 줄(딜러08) → Seat 에서 나오면 관리자 화면에 다시 보임", async () => {
+    const seat = (await list("global_seats")).find((s) => (!s.person || s.person === "비어있음") && !s.incomingPerson);
+    const path = `tournaments/${TID}/global_seats/${seat._id}`;
+    await patchDoc(path, { person: "딜러08", personUid: "test-dealer-08", personEmail: "dealer08@hanpit.test" });
+    await sleep(2000);
+    await patchDoc(`tournaments/${TID}/global_waiting/w_test-dealer-08`, { preShift: true, preShiftAt: Date.now() });
+    await sleep(2000);
+    await patchDoc(path, { person: "비어있음", personUid: "", personEmail: "" });
+    await sleep(5000);
+    const inA = await A.eval(`(async()=>{document.querySelector("#waitTabPreShiftBtn")?.click();await new Promise(r=>setTimeout(r,800));return [...document.querySelectorAll(".wait-panel-row")].some(el=>el.textContent.includes("딜러08"))})()`);
+    if (!inA) throw new Error("Seat 에서 나왔는데 관리자 화면 근무 전 탭에 없음");
   }]
 };
 

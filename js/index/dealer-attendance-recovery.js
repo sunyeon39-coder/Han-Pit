@@ -10,7 +10,7 @@ import { getLayoutEventDocByEventAndBox } from "./layout-events.js";
 import { getAttendanceRef } from "./dealer-attendance-refs.js";
 import { joinSharedWaitingOnCheckIn } from "./dealer-attendance-waiting.js";
 import { getBaseAttendance, getDerivedAttendance } from "./dealer-attendance-derived.js";
-import { isStaleOperationalDayAttendance } from "../shared/attendance-operational-day.js";
+import { isStaleOperationalDayAttendance, isWaitingRowProofOfToday } from "../shared/attendance-operational-day.js";
 import {
   getWaitingRowJoinMs,
   globalWaitingCollectionRef,
@@ -125,7 +125,11 @@ async function ensureMeRecoveredOnce(user) {
   if (isStaleOperationalDayAttendance(raw) && inWaiting) {
     const waitRow =
       waitingList.find((item) => String(item?.uid || "").trim() === String(user.uid).trim()) || {};
-    const joinMs = getWaitingRowJoinMs(waitRow) || Date.now();
+    const joinMs = getWaitingRowJoinMs(waitRow);
+    // 오늘 나온 근거가 없는 줄이면 그대로 둔다 — 화면엔 출근 버튼이 보인다
+    if (!isWaitingRowProofOfToday(waitRow, joinMs, raw)) return;
+    // 위에서 대기 목록을 읽는 사이 출근을 눌렀으면 덮어쓰지 않는다
+    if (!isStaleOperationalDayAttendance(getBaseAttendance(user))) return;
     const nickname =
       String(IX.currentUserProfile?.nickname || raw?.nickname || user.displayName || "").trim() ||
       String(user.email || "").trim();
