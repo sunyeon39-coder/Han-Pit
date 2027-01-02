@@ -4,7 +4,7 @@
  * 예전엔 배치 모드에서도 빈 곳을 끌면 화면 전체가 움직였다. 이제 배치 모드에서는
  *  - 빈 곳을 끌면 사각형 안의 Seat 이 선택된다 (Shift/⌘ 로 더하기) → 「카드 변경」「선택 삭제」 그대로 사용
  *  - 상단 「이벤트 지정」에서 이벤트를 고르면, Seat 을 클릭하거나 여러 개를 끌어 감싸는 즉시 그 이벤트로 바뀐다
- *    (「미지정(회색)으로」 도 있음 — 사람이 앉은 Seat 은 빼고)
+ *    (「미지정(회색)으로」 도 있음 — 사람이 앉았거나 교대 예약이 있는 Seat 은 빼고)
  *  - 화면 이동은 휠·트랙패드(⌘/Ctrl+휠 = 확대·축소), 또는 스페이스바를 누른 채 끌기
  * 평소 운영 화면(배치 모드 꺼짐)의 동작은 그대로다. (2026-12-31)
  */
@@ -175,10 +175,12 @@ async function applyPaintTo(seatIds) {
     return;
   }
   const seated = targets.filter((s) => !isEmptyPerson(String(s.person || "").trim()));
-  if (toUnassigned && seated.length) {
-    // 사람이 앉은 Seat 은 미지정으로 못 바꾼다 (알림·출석이 카드에 묶여 있다)
-    targets = targets.filter((s) => isEmptyPerson(String(s.person || "").trim()));
-    showToast(`사람이 앉아 있는 Seat ${seated.length}개는 미지정으로 바꾸지 않았어요.`, { durationMs: 4000 });
+  const hasIncoming = (s) => !!(String(s.incomingPerson || "").trim() || String(s.incomingPersonUid || "").trim());
+  const locked = targets.filter((s) => !isEmptyPerson(String(s.person || "").trim()) || hasIncoming(s));
+  if (toUnassigned && locked.length) {
+    // 사람이 앉았거나 교대 예약이 있는 Seat 은 미지정으로 못 바꾼다 (알림·출석이 카드에 묶여 있다)
+    targets = targets.filter((s) => !locked.includes(s));
+    showToast(`사람이 앉아 있거나 교대 예약이 있는 Seat ${locked.length}개는 미지정으로 바꾸지 않았어요.`, { durationMs: 4000 });
     if (!targets.length) return;
   } else if (seated.length) {
     if (!window.confirm(`Seat ${targets.length}개를 「${label}」 이벤트로 바꿀까요?\n앉아 있는 ${seated.length}명은 자리에 그대로 있고, 새 이벤트로 알림이 갑니다.`)) return;
